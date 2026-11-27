@@ -21,7 +21,7 @@ class FieldsReflectionsSpecChecks {
     class string fieldSwitch(JSONValue recipe) {  // the parameter that splits a tall frame into fields, for a preset of an interlacing family; "" for any other
         string sources = SemuJson.textAt(recipe, "reference.path");
         JSONValue passes = recipe.get("passes");
-        for (int index = 0; passes != null && passes.isArray() && index < passes.size(); index++) { sources = sources + " " + SemuJson.textAt(passes.at(index), "path"); }
+        for (int index = 0; passes != null && passes.isArray() && index < passes.length; index++) { sources = sources + " " + SemuJson.textAt(passes.at(index), "path"); }
         if (sources.contains("crt-easymode-halation")) { return "INTERLACING_TOGGLE"; }
         if (sources.contains("crt-royale")) { return "interlace_detect_toggle"; }
         if (sources.contains("crt-guest-advanced")) { return "interm"; }  // guest's Interlace Mode: 0 is off
@@ -34,7 +34,7 @@ class FieldsReflectionsSpecChecks {
         Vector<string> covered = [];
         for systemId in fixture.model.systemIds() {
             JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
                 string logical = SemuJson.textAt(variants.at(index), "screen");
                 JSONValue recipe = manifest.get("assets").get(logical);
                 if (recipe == null) { continue; }
@@ -57,7 +57,7 @@ class FieldsReflectionsSpecChecks {
         int checked = 0;
         for systemId in fixture.model.systemIds() {
             JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
                 string logical = SemuJson.textAt(variants.at(index), "screen");
                 JSONValue recipe = manifest.get("assets").get(logical);
                 if (recipe == null || !SemuJson.textAt(recipe, "reference.path").contains("crt-guest-advanced-ntsc")) { continue; }

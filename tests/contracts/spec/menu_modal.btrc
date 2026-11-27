@@ -239,7 +239,7 @@ class MenuModalWiring {  // the kernel grab and every exit path, by source
         contract.contains(modal, "(unsigned long)EVIOCGRAB", "the menu grabs with EVIOCGRAB");
         contract.contains(modal, "ioctl(device->descriptor, request, hold ? 1 : 0)", "the grab asks the kernel to hold and to let go");
         string supervisor = FileSystem.readText(PathTools.join(fixture.project, "src/launch/supervisor.btrc"));
-        contract.expect(Strings.split(supervisor, "SemuPadModal.leave();").size() - 1 == 4, "the end, the emulator's exit, a stop signal and quit each let the pads go");
+        contract.expect(Strings.split(supervisor, "SemuPadModal.leave();").length - 1 == 4, "the end, the emulator's exit, a stop signal and quit each let the pads go");
         string devices = FileSystem.readText(PathTools.join(fixture.project, "src/launch/input_devices.btrc"));
         int adopt = Strings.find(devices, "class void adopt(", 0);
         int vacate = Strings.find(devices, "class void vacate(", 0);

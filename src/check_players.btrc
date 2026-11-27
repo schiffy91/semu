@@ -15,13 +15,13 @@ class SemuPlayersChecker {
         JSONValue declared = SemuJson.get(system.definition, "players.max");
         if (declared != null && !declared.isNull() && (!declared.isInt() || declared.asInt() < 1)) { diagnostics.add(system.file, "players.max", "must be a whole number of at least 1"); }
         JSONValue layouts = SemuPlayers.layouts(system);
-        if (layouts.size() == 1) { diagnostics.add(system.file, "controllers.layouts", "declare two or more layouts, or none"); }
-        if (layouts.size() > 0 && SemuPlayers.layoutIndex(system, SemuJson.textAt(system.definition, "controllers.default")) < 0) { diagnostics.add(system.file, "controllers.default", "names no declared layout"); }
+        if (layouts.length == 1) { diagnostics.add(system.file, "controllers.layouts", "declare two or more layouts, or none"); }
+        if (layouts.length > 0 && SemuPlayers.layoutIndex(system, SemuJson.textAt(system.definition, "controllers.default")) < 0) { diagnostics.add(system.file, "controllers.default", "names no declared layout"); }
         for binding in system.bindingsFor(plan.platform) {
             SemuEmulator? emulator = model.emulator(binding.emulator);
             if (emulator == null || !SemuJson.get(emulator.profile, "controller_layouts").isArray()) { continue; }
             bool unlinks = false;
-            for (int index = 0; index < layouts.size(); index++) {
+            for (int index = 0; index < layouts.length; index++) {
                 string layout = SemuJson.textAt(layouts.at(index), "id");
                 JSONValue? row = SemuPlayers.layoutRow(emulator, layout);
                 string apply = row == null ? "" : SemuJson.textAt(row, "apply");
@@ -50,7 +50,7 @@ class SemuPlayersChecker {
         if (unlinks) { groups.push("connection_hotkeys"); }  // a layout unlinks the controller: each player needs the key that links it back
         for group in groups {
             JSONValue hotkeys = SemuJson.get(emulator.profile, group);
-            if (hotkeys == null || !hotkeys.isArray() || hotkeys.size() < players) { diagnostics.add(emulator.profileFile, group, f"needs a key for each of the {players} players"); continue; }
+            if (hotkeys == null || !hotkeys.isArray() || hotkeys.length < players) { diagnostics.add(emulator.profileFile, group, f"needs a key for each of the {players} players"); continue; }
             for (int index = 0; index < players; index++) {
                 if (SemuJson.textAt(hotkeys.at(index), "native_chord").isEmpty()) { diagnostics.add(emulator.profileFile, group, f"player {index + 1} has no native_chord"); }
             }

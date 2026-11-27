@@ -124,12 +124,12 @@ class SemuPadRoster {
             int sameName = 0;
             int sameGuid = 0;
             int sameRyujinx = 0;
-            for (int earlier = 0; earlier < result.size(); earlier++) {
+            for (int earlier = 0; earlier < result.length; earlier++) {
                 if (SemuJson.textAt(result.at(earlier), "name") == SemuJson.textAt(entry, "name")) { sameName++; }
                 if (SemuJson.textAt(result.at(earlier), "guid") == SemuJson.textAt(entry, "guid")) { sameGuid++; }
                 if (SemuJson.textAt(result.at(earlier), "ryujinx_guid") == SemuJson.textAt(entry, "ryujinx_guid")) { sameRyujinx++; }
             }
-            entry.set("index", JSONValue.makeInt(result.size()));
+            entry.set("index", JSONValue.makeInt(result.length));
             entry.set("same_name_index", JSONValue.makeInt(sameName));
             entry.set("same_guid_index", JSONValue.makeInt(sameGuid));
             entry.set("same_ryujinx_index", JSONValue.makeInt(sameRyujinx));  // Ryujinx counts the GUID without its CRC

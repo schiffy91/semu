@@ -238,7 +238,7 @@ class TvCutoutChecks {
         Vector<string> wrong = [];
         for systemId in fixture.model.systemIds() {
             JSONValue variants = fixture.systemOf(systemId).bezels.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
                 string variantId = SemuJson.textAt(variants.at(index), "id");
                 JSONValue package = SemuBezelPackage.load(fixture.plan, SemuJson.textAt(variants.at(index), "bezel"));
                 struct RendererVariantConfig variant;

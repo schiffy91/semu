@@ -188,13 +188,13 @@ class EsDeSpecSettingsProtocol {  // the semu-settings-v2 limits ES-DE's patch e
         int total = 0;
         for systemId in fixture.plan.systems {
             SemuSystem system = fixture.systemOf(systemId);
-            if (SemuSettingsUi.variantIds(system.bezels).size() + SemuSettingsUi.variantIds(system.shaders).size() > 0) { total++; }
+            if (SemuSettingsUi.variantIds(system.bezels).length + SemuSettingsUi.variantIds(system.shaders).length > 0) { total++; }
         }
         return total;
     }
 
     class void page(Contract contract, JSONValue page) {
-        int fields = page.get("fields") != null && page.get("fields").isArray() ? page.get("fields").size() : 0;
+        int fields = page.get("fields") != null && page.get("fields").isArray() ? page.get("fields").length : 0;
         contract.expect(SemuJson.textAt(page, "kind") == "page" && fields > 0 && fields <= 32, "page has 1..32 fields: " + SemuJson.textAt(page, "id"));
     }
 
@@ -203,23 +203,23 @@ class EsDeSpecSettingsProtocol {  // the semu-settings-v2 limits ES-DE's patch e
         JSONValue sections = document.get("sections");
         JSONValue commands = document.get("commands");
         contract.expect(SemuJson.intAt(document, "schema_version", 0) == 2, "settings document schema version 2");
-        contract.expect(sections.size() > 0 && sections.size() <= 32 && commands.size() > 0 && commands.size() <= 32, "sections and commands within ES-DE's 32-row limits");
-        for (int index = 0; index < sections.size(); index++) {
+        contract.expect(sections.length > 0 && sections.length <= 32 && commands.length > 0 && commands.length <= 32, "sections and commands within ES-DE's 32-row limits");
+        for (int index = 0; index < sections.length; index++) {
             JSONValue section = sections.at(index);
             if (SemuJson.textAt(section, "kind") == "page") { EsDeSpecSettingsProtocol.page(contract, section); continue; }
             JSONValue pages = section.get("sections");
-            contract.expect(SemuJson.textAt(section, "kind") == "menu" && pages.size() <= 32, "menu within ES-DE's section limit: " + SemuJson.textAt(section, "id"));
-            if (SemuJson.textAt(section, "id") == "systems") { contract.expect(pages.size() == EsDeSpecSettingsProtocol.systemsWithChoices(fixture), "one page per system that has a look to choose"); }
-            for (int nested = 0; nested < pages.size(); nested++) { EsDeSpecSettingsProtocol.page(contract, pages.at(nested)); }
+            contract.expect(SemuJson.textAt(section, "kind") == "menu" && pages.length <= 32, "menu within ES-DE's section limit: " + SemuJson.textAt(section, "id"));
+            if (SemuJson.textAt(section, "id") == "systems") { contract.expect(pages.length == EsDeSpecSettingsProtocol.systemsWithChoices(fixture), "one page per system that has a look to choose"); }
+            for (int nested = 0; nested < pages.length; nested++) { EsDeSpecSettingsProtocol.page(contract, pages.at(nested)); }
         }
         JSONValue manifest = SemuSettingsUi.manifest("/home/deck/Applications/Semu/bin/semu");
         JSONValue allowed = SemuJson.get(manifest, "entry.actions.commands");
         contract.expect(SemuJson.intAt(manifest, "schema_version", 0) == 2 && SemuJson.textAt(manifest, "entry.protocol") == "semu-settings-v2", "manifest schema 2 speaks semu-settings-v2");
-        contract.expect(allowed.size() == commands.size(), "the manifest allows exactly the document's commands");
-        for (int index = 0; index < commands.size(); index++) {
+        contract.expect(allowed.length == commands.length, "the manifest allows exactly the document's commands");
+        for (int index = 0; index < commands.length; index++) {
             string argv = commands.at(index).get("argv").stringify();
             bool listed = false;
-            for (int entry = 0; entry < allowed.size(); entry++) { if (allowed.at(entry).stringify() == argv) { listed = true; } }
+            for (int entry = 0; entry < allowed.length; entry++) { if (allowed.at(entry).stringify() == argv) { listed = true; } }
             contract.expect(listed, "document command is on the manifest allow-list: " + argv);
         }
     }
@@ -229,7 +229,7 @@ class EsDeSpecPackage {  // the patched ES-DE side of the protocol: bounds, laun
     class void run(Contract contract, Fixture fixture) {
         string patch = FileSystem.readText(PathTools.join(fixture.project, "packaging/esde/settings-menu.patch"));
         string packageText = FileSystem.readText(PathTools.join(fixture.project, "packaging/esde/package.nix"));
-        contract.expect(Strings.split(patch, "addEntry(GuiSemuSettings::menuLabel()").size() == 2, "the main menu gains exactly one SEMU SETTINGS entry");
+        contract.expect(Strings.split(patch, "addEntry(GuiSemuSettings::menuLabel()").length == 2, "the main menu gains exactly one SEMU SETTINGS entry");
         Vector<string> required = [
             "const bool installed", "document.MemberCount() != 2", "entry.MemberCount() != 5", "launcher.find(\"${\")",
             "lstat(launcher.c_str(), &fileStatus) == 0", "S_ISREG(fileStatus.st_mode)", "MAX_ROOT_ROW_COUNT {32}",

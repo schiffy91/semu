@@ -4,7 +4,6 @@
 // (`shell`, which sets the recolour's Fit: Bezel step). The writer once
 // rebuilt each ring from four fields and the renderer's missing-bevel default put the lit chamfer on every LCD lip.
 
-import Library.System.Terminal.Console;
 import Library.System.FileSystem;
 import Library.System.Process;
 import Library.Core.Text.Strings;
@@ -30,7 +29,7 @@ class BezelEmitSpecContract {
     class string droppedRingFields(JSONValue committed, JSONValue emitted) {  // ring keys the committed package has and the emitted one lacks
         Vector<string> dropped = [];
         JSONValue screens = committed.get("screens");
-        for (int index = 0; screens != null && screens.isArray() && index < screens.size(); index++) {
+        for (int index = 0; screens != null && screens.isArray() && index < screens.length; index++) {
             JSONValue ring = screens.at(index).get("ring");
             JSONValue kept = SemuJson.get(emitted, f"screens.{index}.ring");
             if (ring == null || !ring.isObject()) { continue; }
@@ -52,7 +51,7 @@ class BezelEmitSpecContract {
         BezelRepository repository = BezelRepository(copy);
         BezelPackageWriter writer = BezelPackageWriter(repository, MegaBezelTree(copy, root));
         writer.emitAll(wanted);
-        contract.expect(writer.tree.ready && writer.failed.isEmpty() && writer.written.size() > 0, label + ": semu bezel emit writes every package: " + Strings.join(writer.failed, "; ") + writer.tree.failure);
+        contract.expect(writer.tree.ready && writer.failed.isEmpty() && writer.written.length > 0, label + ": semu bezel emit writes every package: " + Strings.join(writer.failed, "; ") + writer.tree.failure);
         return writer;
     }
 
@@ -114,13 +113,13 @@ class BezelEmitSpecContract {
 
     class JSONValue packageOf(BezelRepository repository, string id) {  // a staged package a contract edits; missing means a broken fixture
         JSONValue? package = repository.package(id);
-        if (package == null) { Console.fatal("contracts: no bezel package " + id); }
+        if (package == null) { throw "contracts: no bezel package " + id; }
         return package;
     }
 
     class string visibility(JSONValue package, string layerId) {  // "true", "false" or "missing"
         JSONValue? layers = package == null ? null : package.get("layers");
-        for (int index = 0; layers != null && layers.isArray() && index < layers.size(); index++) {
+        for (int index = 0; layers != null && layers.isArray() && index < layers.length; index++) {
             if (SemuJson.textAt(layers.at(index), "id") == layerId) { return SemuJson.boolAt(layers.at(index), "visible", true) ? "true" : "false"; }
         }
         return "missing";
@@ -131,7 +130,7 @@ class BezelEmitSpecContract {
         BezelRepository repository = BezelRepository(copy);
         JSONValue shell = BezelEmitSpecContract.packageOf(repository, "nds-shell");
         JSONValue layers = shell.get("layers");
-        for (int index = 0; layers != null && layers.isArray() && index < layers.size(); index++) {
+        for (int index = 0; layers != null && layers.isArray() && index < layers.length; index++) {
             if (SemuJson.textAt(layers.at(index), "id") == "background") { layers.at(index).set("visible", JSONValue.makeBool(false)); }
         }
         contract.expect(repository.save("nds-shell", shell), "nds-shell with its backdrop hidden by hand is staged");

@@ -144,7 +144,7 @@ class SemuPlayerSets {
     class Vector<string> nativeChords(SemuEmulator? emulator, string group) {  // per player: the native_chord of each row of profile.json GROUP
         Vector<string> result = [];
         JSONValue? rows = emulator == null ? null : SemuJson.get(emulator.profile, group);
-        for (int index = 0; rows != null && rows.isArray() && index < rows.size(); index++) { result.push(SemuJson.textAt(rows.at(index), "native_chord")); }
+        for (int index = 0; rows != null && rows.isArray() && index < rows.length; index++) { result.push(SemuJson.textAt(rows.at(index), "native_chord")); }
         return result;
     }
 
@@ -157,10 +157,10 @@ class SemuPlayerSets {
         set.launchLayouts = [];
         set.runningLayouts = [];
         set.linked = [];
-        set.count = rows.size();
+        set.count = rows.length;
         JSONValue? roster = plan.pads;
-        set.padCount = roster != null && roster.isArray() ? roster.size() : 0;
-        for (int index = 0; index < rows.size(); index++) {
+        set.padCount = roster != null && roster.isArray() ? roster.length : 0;
+        for (int index = 0; index < rows.length; index++) {
             JSONValue row = rows.at(index);
             set.pads.push(Strings.toInt(SemuJson.textAt(row, "pad")));
             set.layouts.push(Strings.toInt(SemuJson.textAt(row, "layout_index")));
@@ -171,7 +171,7 @@ class SemuPlayerSets {
         for (int index = 0; index < set.count; index++) { set.linked.push(true); }  // the emulator links every controller at boot, whatever the layout
         set.defaultLayout = SemuPlayers.layoutIndex(system, SemuPlayers.defaultLayout(system));
         JSONValue declared = SemuPlayers.layouts(system);
-        for (int index = 0; index < declared.size(); index++) {
+        for (int index = 0; index < declared.length; index++) {
             string layout = SemuJson.textAt(declared.at(index), "id");
             JSONValue? fields = SemuPlayers.layoutRow(emulator, layout);
             set.layoutIds.push(layout);

@@ -71,12 +71,12 @@ class SteamInputRules {  // what a definition must satisfy before it becomes VDF
             SteamInputRules.radial(problems, document, slots, document.center(radial + "_center"), "radial." + radial + "_slots");
         }
         for page in document.pageNames() {
-            if (document.action(page).size() > 0) { problems.push("radial.pages." + page + " is also an action: a slot either types a chord or switches a preset"); }
+            if (document.action(page).length > 0) { problems.push("radial.pages." + page + " is also an action: a slot either types a chord or switches a preset"); }
             if (!SteamInputRules.safeText(document.label(page)) || !SteamInputRules.safeText(document.icon(page)) || !document.icon(page).endsWith(".png")) { problems.push("radial.pages." + page + " needs a semantic Semu icon and label"); }
             if (document.pagePreset(page).isEmpty()) { problems.push("radial.pages." + page + " names no preset to switch to"); }
         }
         JSONValue layers = document.layers();
-        for (int index = 0; layers.isArray() && index < layers.size(); index++) {
+        for (int index = 0; layers.isArray() && index < layers.length; index++) {
             SteamInputRules.radial(problems, document, SemuJson.strings(layers.at(index).get("slots")), SemuJson.textAt(layers.at(index), "center"), "radial.system_layers");
         }
         for action in document.boundActions() {
@@ -88,9 +88,9 @@ class SteamInputRules {  // what a definition must satisfy before it becomes VDF
 
     class void templates(Vector<string> problems, SteamInputDocument document) {
         JSONValue templates = document.templates();
-        if (!templates.isArray() || templates.size() == 0) { problems.push("templates must declare at least one template"); return; }
+        if (!templates.isArray() || templates.length == 0) { problems.push("templates must declare at least one template"); return; }
         int defaults = 0;
-        for (int index = 0; index < templates.size(); index++) {
+        for (int index = 0; index < templates.length; index++) {
             JSONValue template = templates.at(index);
             string where = "template " + SemuJson.textAt(template, "id");
             SteamInputController controller = SteamInputController(document, SemuJson.textAt(template, "controller"));
@@ -121,7 +121,7 @@ class SteamInputRules {  // what a definition must satisfy before it becomes VDF
         int window = SemuJson.intAt(document.root, "quit_chord.window_ms", 250);
         if (window < 50 || window > 1000) { problems.push("quit_chord.window_ms must be within 50..1000 ms"); }
         JSONValue actions = document.root.get("actions");
-        if (actions == null || !actions.isObject() || actions.size() == 0) {
+        if (actions == null || !actions.isObject() || actions.length == 0) {
             problems.push("actions must declare the input vocabulary");
             return problems;
         }

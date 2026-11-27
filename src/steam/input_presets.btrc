@@ -59,7 +59,7 @@ class SteamInputPresets {  // the layout's presets, then each layer its grips re
     class Vector<SteamInputPreset> ordered(SteamInputDocument document, SteamInputController controller) {
         Vector<SteamInputPreset> presets = [];
         JSONValue declared = SemuJson.get(controller.layout, "presets");
-        for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) {
+        for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) {
             JSONValue row = declared.at(index);
             SteamInputPreset preset = SteamInputPreset(presets.length, SemuJson.textAt(row, "id"), SemuJson.textAt(row, "title"), row.get("sources"), SemuJson.boolAt(row, "hotkeys", false), -1);
             JSONValue holds = row.get("held_by");
@@ -69,7 +69,7 @@ class SteamInputPresets {  // the layout's presets, then each layer its grips re
             presets.push(preset);
         }
         JSONValue layers = document.layers();
-        for (int index = 0; layers.isArray() && index < layers.size(); index++) {
+        for (int index = 0; layers.isArray() && index < layers.length; index++) {
             Vector<string> activators = SemuJson.strings(layers.at(index).get("activators"));
             bool reachable = !activators.isEmpty();
             for activator in activators { if (controller.grip(activator).isEmpty()) { reachable = false; } }

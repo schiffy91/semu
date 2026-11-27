@@ -35,7 +35,7 @@ class LaunchSpecTools {
 
     class string source(Fixture fixture, string relative) { return FileSystem.readText(PathTools.join(fixture.project, relative)); }
 
-    class int lines(string text) { return Strings.split(text, "\n").size(); }
+    class int lines(string text) { return Strings.split(text, "\n").length; }
 }
 
 class LaunchSpecQuitChord {  // pure state machine over synthetic evdev events
@@ -66,7 +66,7 @@ class LaunchSpecQuitChord {  // pure state machine over synthetic evdev events
         contract.expect(!SemuQuitChord.configure(&chord, unknown, 250), "an unknown button name disables the chord");
         SemuLaunchPlan launch = LaunchSpecTools.retroarchPlan(fixture);
         contract.expect(launch.ok(), "the RetroArch launch plan resolves: " + launch.error);
-        contract.expect(launch.quitButtons.size() == configured.length && launch.quitButtons.get(0) == configured.get(0) && launch.chordWindowMs == window, "the launch plan carries the configured chord and window");
+        contract.expect(launch.quitButtons.length == configured.length && launch.quitButtons.get(0) == configured.get(0) && launch.chordWindowMs == window, "the launch plan carries the configured chord and window");
         string supervisor = LaunchSpecTools.source(fixture, "src/launch/supervisor.btrc");
         contract.lacks(supervisor, "BTN_SELECT", "the supervisor names no quit button");
         contract.lacks(supervisor, "select_at", "the old hardcoded chord timestamps are gone");
@@ -169,7 +169,7 @@ class LaunchSpecSettingsUi {  // controller modes come from config; the launcher
         contract.lacks(source, "input.systems.wii", "the settings UI names no system setting");
         SemuSystem wii = fixture.systemOf("wii");
         string setting = "input.systems.wii.players.1.layout";
-        contract.expect(SemuJson.get(wii.definition, "controllers.layouts").size() == 4 && SemuJson.textAt(wii.definition, "controllers.default") == "nunchuk", "wii system.json declares its four controller layouts and the default");
+        contract.expect(SemuJson.get(wii.definition, "controllers.layouts").length == 4 && SemuJson.textAt(wii.definition, "controllers.default") == "nunchuk", "wii system.json declares its four controller layouts and the default");
         string document = SemuSettingsUi.document(fixture.model, fixture.plan).stringify();
         contract.contains(document, "\"key\":\"" + setting + "\"", "the INPUT page offers player 1's Wii layout");
         contract.contains(document, "\"nunchuk\"", "the choices come from the emulator's package");

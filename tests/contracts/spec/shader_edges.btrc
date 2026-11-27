@@ -60,7 +60,7 @@ class ShaderEdgeSpecLooks {  // the handheld looks: every shader variant of the 
         Vector<JSONValue> found = [];
         for systemId in ["gb", "gbc", "gba", "nds", "n3ds"] {
             JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) { found.push(variants.at(index)); }
+            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) { found.push(variants.at(index)); }
         }
         return found;
     }
@@ -147,7 +147,7 @@ class ShaderEdgeSpecContract {
         Fixture fixture = Fixture("linux-desktop");
         JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
         JSONValue patches = manifest.get("patches");
-        contract.expect(patches != null && patches.isObject() && patches.keys().size() >= 3, "shaders.json declares the edge patches of the pinned slang tree");
+        contract.expect(patches != null && patches.isObject() && patches.keys().length >= 3, "shaders.json declares the edge patches of the pinned slang tree");
         if (patches == null || !patches.isObject()) { return; }
         for name in patches.keys().sorted() {
             JSONValue patch = patches.get(name);

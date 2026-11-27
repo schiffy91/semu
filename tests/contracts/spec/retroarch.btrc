@@ -73,7 +73,7 @@ class RetroArchSpecProfile {  // retroarch.cfg per target: fullscreen, shader ow
         JSONValue keymap = SemuJson.get(emulator.profile, "hotkeys.keymap");
         bool saveRow = false;
         bool loadRow = false;
-        for (int index = 0; keymap.isArray() && index < keymap.size(); index++) {
+        for (int index = 0; keymap.isArray() && index < keymap.length; index++) {
             string setting = SemuJson.textAt(keymap.at(index), "setting");
             string action = SemuJson.textAt(keymap.at(index), "action");
             if (setting == "input_save_state" && action == "state.save") { saveRow = true; }
@@ -270,10 +270,10 @@ class RetroArchSpecSystems {  // N64 and DS RetroArch bindings and DS core optio
         contract.expect(orientation.contains("upright bottom-left-origin game frame in GL space") && !orientation.contains("top-left"), "N64 composes with the upright bottom-left frame contract");
         SemuSystem nds = fixture.systemOf("nds");
         JSONValue screens = SemuJson.get(nds.definition, "display.screens");
-        contract.expect(screens.isArray() && screens.size() == 2 && SemuJson.textAt(screens.at(0), "id") == "top" && SemuJson.textAt(screens.at(1), "id") == "bottom", "DS declares top then bottom screens");
+        contract.expect(screens.isArray() && screens.length == 2 && SemuJson.textAt(screens.at(0), "id") == "top" && SemuJson.textAt(screens.at(1), "id") == "bottom", "DS declares top then bottom screens");
         contract.expect(nds.bindingFor("linux", "retroarch", "desmume") != null, "DS binds RetroArch desmume on Linux");
         JSONValue desmume = SemuJson.get(fixture.emulatorOf("retroarch").platform("linux"), "retroarch.core_options.desmume");
-        contract.expect(desmume.isArray() && desmume.size() == 5 && SemuJson.textAt(desmume.at(0), "source.value") == "top/bottom" && SemuJson.textAt(desmume.at(1), "source.value") == "0", "desmume stacks top/bottom with no gap (and reads the pointer as touch, right_trackpad.btrc)");
+        contract.expect(desmume.isArray() && desmume.length == 5 && SemuJson.textAt(desmume.at(0), "source.value") == "top/bottom" && SemuJson.textAt(desmume.at(1), "source.value") == "0", "desmume stacks top/bottom with no gap (and reads the pointer as touch, right_trackpad.btrc)");
     }
 }
 
@@ -282,8 +282,8 @@ class RetroArchSpecDeckInput {  // Steam Virtual Gamepad autoconfig, native VDF 
         JSONValue document = SemuJson.readFile(PathTools.join(fixture.project, "config/input/steam-deck/retroarch_autoconfig.json"));
         JSONValue mapping = SemuJson.get(document, "contract.gameplay_mapping");
         JSONValue profiles = document.get("profiles");
-        contract.expect(profiles != null && profiles.isArray() && profiles.size() == 2, "two autoconfig profiles cover both SDL names");
-        for (int index = 0; profiles != null && profiles.isArray() && index < profiles.size(); index++) {
+        contract.expect(profiles != null && profiles.isArray() && profiles.length == 2, "two autoconfig profiles cover both SDL names");
+        for (int index = 0; profiles != null && profiles.isArray() && index < profiles.length; index++) {
             JSONValue profile = profiles.at(index);
             Vector<string> lines = SemuJson.strings(profile.get("lines"));
             string device = SemuJson.textAt(profile, "device_name");
@@ -302,7 +302,7 @@ class RetroArchSpecDeckInput {  // Steam Virtual Gamepad autoconfig, native VDF 
         SteamInputDocument document = SteamInputDocument(root);
         string vdf = "";
         JSONValue templates = root.get("templates");
-        for (int index = 0; templates != null && templates.isArray() && index < templates.size(); index++) {
+        for (int index = 0; templates != null && templates.isArray() && index < templates.length; index++) {
             if (SemuJson.boolAt(templates.at(index), "default", false)) { vdf = SteamInputVdf.render(document, templates.at(index)); }
         }
         contract.expect(!vdf.isEmpty(), "the default Deck template renders");

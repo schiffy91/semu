@@ -16,7 +16,7 @@ class EditorSpecContract {
     class JSONValue preview(BezelRepository repository, string packageId, string system, JSONValue settings) {  // the first preview a system gives the package
         Vector<string> systems = [system];
         JSONValue previews = BezelPreview.all(repository, packageId, systems, settings);
-        return previews.size() > 0 ? previews.at(0) : JSONValue.makeNull();
+        return previews.length > 0 ? previews.at(0) : JSONValue.makeNull();
     }
 
     class void previews(Contract contract, BezelRepository repository, JSONValue settings) {
@@ -35,7 +35,7 @@ class EditorSpecContract {
         Map<string, Vector<string>> bindings = repository.bindings();
         Vector<string> shared = [];
         if (bindings.has("tv-soqueroeu-generic")) { shared = bindings.get("tv-soqueroeu-generic"); }
-        contract.expect(BezelPreview.all(repository, "tv-soqueroeu-generic", shared, settings).size() >= 6, "the shared speakers TV previews as each system that uses it");
+        contract.expect(BezelPreview.all(repository, "tv-soqueroeu-generic", shared, settings).length >= 6, "the shared speakers TV previews as each system that uses it");
     }
 
     class void lanes(Contract contract, BezelRepository repository, JSONValue settings) {  // the endpoint is RendererLayout.computed itself

@@ -3,7 +3,7 @@
 import Library.System.Terminal.Console;
 import Library.System.FileSystem;
 import Library.System.Platform;
-import Library.Steam.SteamShortcuts;
+import Steam.SteamShortcuts;
 import Library.Core.Text.Strings;
 import ./support.btrc;
 import ../../src/lib/json.btrc;
@@ -96,11 +96,11 @@ class ModelContract {
     class void run(Contract contract) {
         Fixture fixture = Fixture("linux-desktop");
         contract.expect(fixture.diagnostics.ok(), "model loads without diagnostics: " + fixture.diagnostics.render());
-        contract.expect(fixture.model.systemIds().size() == 17, "seventeen systems are declared");
+        contract.expect(fixture.model.systemIds().length == 17, "seventeen systems are declared");
         contract.expect(fixture.model.target("steam-deck") != null, "steam-deck target exists");
         contract.expect(fixture.model.target("linux-desktop") != null, "linux-desktop target exists");
         contract.expect(SemuChecker.check(fixture.model, fixture.plan, fixture.diagnostics), "checker passes: " + fixture.diagnostics.render());
-        contract.expect(fixture.plan.systems.size() == 17, "every system serves linux");
+        contract.expect(fixture.plan.systems.length == 17, "every system serves linux");
         contract.expect(fixture.plan.emulators.contains("retroarch"), "retroarch is selected");
         contract.expect(!fixture.plan.emulators.contains("ares"), "ares is macOS only and not selected");
         contract.lacks(fixture.plan.romsRoot(), "/run/media/deck", "desktop ROM root is not the Deck SD card");
@@ -121,7 +121,7 @@ class ModelContract {
                 string text = state == null || !state.isObject() ? "" : state.get("seeds") == null ? "" : state.get("seeds").stringify();
                 contract.expect(!text.contains("${emulation_root}") && !text.contains("${semu_home}") && !text.contains("${content_root}"), emulatorId + " " + platformName + " seeds its keys and firmware only from the library's bios folder");
                 JSONValue links = SemuJson.get(declared.platform(platformName), "state.links");
-                for (int index = 0; links != null && links.isArray() && index < links.size(); index++) {
+                for (int index = 0; links != null && links.isArray() && index < links.length; index++) {
                     string target = SemuJson.textAt(links.at(index), "target");
                     string shelf = SemuJson.textAt(links.at(index), "library");
                     contract.expect(!SemuJson.textAt(links.at(index), "purpose").isEmpty() && target.startsWith("${state_root}/") && !target.contains("..") && (shelf.startsWith("${saves}/" + emulatorId) || shelf.startsWith("${states}/" + emulatorId)), emulatorId + " " + platformName + " link " + target + " leads from its state into its own folder of the library's saves or states: " + shelf);
@@ -187,7 +187,7 @@ class EsDeContract {
         string duplicate = PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/horizon-es-de");
         FileSystem.mkdirp(duplicate);
         FileSystem.writeText(PathTools.join(duplicate, "theme.xml"), "<theme />");
-        contract.expect(SemuSettingsUi.themes(fixture.plan).size() == 2, "a local theme with the same name is listed once");
+        contract.expect(SemuSettingsUi.themes(fixture.plan).length == 2, "a local theme with the same name is listed once");
         contract.expect(fixture.diagnostics.ok(), "ES-DE emit has no diagnostics: " + fixture.diagnostics.render());
     }
 }
@@ -269,7 +269,7 @@ class LaunchPlanContract {
         fixture.plan.tokens.put("roms", roms);
         SemuLaunchPlan launch = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Tetris.zip", fixture.diagnostics);
         contract.expect(launch.ok(), "launch plan resolves: " + launch.error);
-        contract.expect(launch.argv.size() > 0 && launch.argv.get(0) == PathTools.join(assets, "bin/retroarch"), "argv starts with the bundled retroarch");
+        contract.expect(launch.argv.length > 0 && launch.argv.get(0) == PathTools.join(assets, "bin/retroarch"), "argv starts with the bundled retroarch");
         contract.expect(launch.argv.contains("-f"), "fullscreen flag");
         contract.expect(launch.argv.contains("--config"), "explicit config file");
         contract.expect(launch.argv.contains("-L"), "core loader flag");
@@ -467,8 +467,8 @@ class ShaderPipelineContract {  // screen presets: native-size passes before the
         string climb = "";
         for (int index = 0; index < relative.length; index++) { if (relative.charAt(index) == '/') { climb = climb + "../"; } }
         JSONValue passes = recipe.get("passes");
-        string text = f"shaders = \"{passes.size()}\"\n\n";
-        for (int index = 0; index < passes.size(); index++) {
+        string text = f"shaders = \"{passes.length}\"\n\n";
+        for (int index = 0; index < passes.length; index++) {
             JSONValue pass = passes.at(index);
             string stage = SemuJson.textAt(manifest, "trees." + SemuJson.textAt(pass, "tree") + ".stage");
             text = text + f"shader{index} = \"{climb}{stage}/{SemuJson.textAt(pass, "path")}\"\n";
@@ -497,7 +497,7 @@ class ShaderPipelineContract {  // screen presets: native-size passes before the
             if (type == "slang_pipeline") {
                 pipelines++;
                 JSONValue passes = recipe.get("passes");
-                for (int index = 0; index + 1 < passes.size(); index++) {  // lcd-grid-v2 takes its LCD cell from SourceSize
+                for (int index = 0; index + 1 < passes.length; index++) {  // lcd-grid-v2 takes its LCD cell from SourceSize
                     JSONValue pass = passes.at(index);
                     contract.expect(SemuJson.textAt(pass, "scale_type") == "source" && SemuJson.intAt(pass, "scale", 0) == 1 && !SemuJson.boolAt(pass, "filter_linear", true), logical + f": pass {index} stays at the native surface, unfiltered, so the last pass sees game pixels");
                 }
@@ -507,7 +507,7 @@ class ShaderPipelineContract {  // screen presets: native-size passes before the
         }
         contract.expect(pipelines > 0, f"the multi-pass screen presets were checked: {pipelines}");
         JSONValue pspPasses = SemuJson.get(assets.get("assets/shaders/psp/screen.slangp"), "passes");
-        bool oneSided = pspPasses.isArray() && pspPasses.size() > 0 && SemuJson.textAt(pspPasses.at(pspPasses.size() - 1), "path") == "handheld/shaders/lcd3x.slang";
+        bool oneSided = pspPasses.isArray() && pspPasses.length > 0 && SemuJson.textAt(pspPasses.at(pspPasses.length - 1), "path") == "handheld/shaders/lcd3x.slang";
         contract.expect(oneSided, "the PSP grid ends in lcd3x: lcd1x_psp's quarter-pixel phase samples sine zeros at 2x and draws no grid");
         contract.expect(GameBoySpecJson.number(assets.get("assets/shaders/nds/top.slangp"), "params.BRIGHTEN_LCD") >= 12.0, "the DS grid stays shallow: the shell fits both screens at a fractional scale, where a deep grid beats into bands");
     }
@@ -537,13 +537,13 @@ class BezelPackageContract {  // every calibrated package: the picture sits insi
             if (variants == null || !variants.isArray()) { continue; }
             JSONValue display = system.definition.get("display");
             JSONValue screens = display.get("screens");
-            for (int index = 0; index < variants.size(); index++) {
+            for (int index = 0; index < variants.length; index++) {
                 JSONValue variant = variants.at(index);
                 JSONValue package = SemuBezelPackage.load(fixture.plan, SemuJson.textAt(variant, "bezel"));
                 if (!package.isObject()) { continue; }
-                for (int screenIndex = 0; screenIndex < screens.size(); screenIndex++) {
+                for (int screenIndex = 0; screenIndex < screens.length; screenIndex++) {
                     JSONValue native = screens.at(screenIndex).get("native");
-                    JSONValue screen = SemuBezelPackage.screen(package, screens.size() == 1 ? "main" : SemuJson.textAt(screens.at(screenIndex), "id"));
+                    JSONValue screen = SemuBezelPackage.screen(package, screens.length == 1 ? "main" : SemuJson.textAt(screens.at(screenIndex), "id"));
                     JSONValue? image = screen.isObject() ? screen.get("image") : null;
                     string where = SemuJson.textAt(package, "id") + "/" + SemuJson.textAt(screen, "id");
                     bool derived = package.has("upstream") || !SemuJson.textAt(package, "geometry_from").isEmpty();
@@ -551,7 +551,7 @@ class BezelPackageContract {  // every calibrated package: the picture sits insi
                     calibrated++;
                     contract.expect(BezelPackageContract.inside(screen.get("image"), screen.get("tube")), where + ": the picture sits inside the opening");
                     double declared = BezelPackageContract.aspectOf(native);
-                    if (screens.size() == 1) {
+                    if (screens.length == 1) {
                         JSONValue aspect = display.get("aspect");
                         if (aspect != null && aspect.isObject()) { declared = BezelPackageContract.aspectOf(aspect); }
                         double drawn = BezelPreview.outputAspect(system.definition, SemuJson.textAt(variant, "output"));  // a variant drawn for a second output: that output's shape
@@ -638,9 +638,9 @@ class LibrarySettingsContract {  // the ROM folder is chosen from ES-DE, and a l
         JSONValue document = SemuSettingsUi.document(fixture.model, plan);
         bool offered = false;
         JSONValue sections = document.get("sections");
-        for (int index = 0; index < sections.size(); index++) {
+        for (int index = 0; index < sections.length; index++) {
             JSONValue fields = sections.at(index).get("fields");
-            for (int field = 0; fields != null && fields.isArray() && field < fields.size(); field++) {
+            for (int field = 0; fields != null && fields.isArray() && field < fields.length; field++) {
                 if (SemuJson.textAt(fields.at(field), "key") == "paths.roms" && SemuJson.textAt(fields.at(field), "type") == "path" && SemuJson.textAt(fields.at(field), "value") == link) { offered = true; }
             }
         }
@@ -660,7 +660,7 @@ class InheritedDefinitionContract {  // "extends": a definition refines another;
         JSONValue value = SemuModel.readObject(refined, SemuDiagnostics());
         contract.expect(SemuJson.intAt(value, "a.x", 0) == 1 && SemuJson.intAt(value, "a.y", 0) == 5, "extends merges objects key by key");
         contract.expect(SemuJson.intAt(value, "b", 0) == 1 && SemuJson.intAt(value, "d", 0) == 4 && !value.has("c") && !value.has("extends"), "extends keeps the base, adds new keys, and a null removes an inherited one");
-        contract.expect(value.get("list").size() == 1, "extends replaces arrays whole");
+        contract.expect(value.get("list").length == 1, "extends replaces arrays whole");
         contract.expect(fixture.inputOf("macos").definition.stringify() == fixture.inputOf("linux-desktop").definition.stringify(), "macOS input is the desktop's, inherited");
         contract.expect(SemuJson.textAt(fixture.inputOf("steam-deck").definition, "device") == "steam-deck" && SemuJson.textAt(fixture.inputOf("steam-deck").definition, "device_identities.retroarch_input_driver") == "sdl2", "the Deck input refines the desktop's device and pad identities and keeps the rest");
     }
@@ -689,7 +689,7 @@ class MacTargetContract {  // the macOS target: RetroArch with Cocoa input, HID 
         contract.expect(mac.plan.systems.contains("gb") && mac.plan.systems.contains("n64"), "the RetroArch systems serve macOS");
         for systemId in mac.model.systemIds() {  // a macOS binding needs a core flake that builds for darwin
             JSONValue bindings = mac.systemOf(systemId).definition.get("emulators");
-            for (int index = 0; bindings != null && index < bindings.size(); index++) {
+            for (int index = 0; bindings != null && index < bindings.length; index++) {
                 JSONValue binding = bindings.at(index);
                 if (SemuJson.textAt(binding, "emulator") != "retroarch" || !SemuJson.strings(binding.get("platforms")).contains("macos")) { continue; }
                 string flake = FileSystem.readText(PathTools.join(mac.project, "config/emulators/retroarch/cores/" + SemuJson.textAt(binding, "core") + "/flake.nix"));
@@ -702,7 +702,7 @@ class MacTargetContract {  // the macOS target: RetroArch with Cocoa input, HID 
         }
         for systemId in mac.model.systemIds() {  // a game window appears on ES-DE's Space, never a small window sliding to a black fullscreen Space
             JSONValue bindings = mac.systemOf(systemId).definition.get("emulators");
-            for (int index = 0; bindings != null && index < bindings.size(); index++) {
+            for (int index = 0; bindings != null && index < bindings.length; index++) {
                 string emulatorId = SemuJson.textAt(bindings.at(index), "emulator");
                 Vector<string> platforms = SemuJson.strings(bindings.at(index).get("platforms"));
                 if (emulatorId == "retroarch" || !mac.emulatorOf(emulatorId).supports("macos") || (!platforms.isEmpty() && !platforms.contains("macos"))) { continue; }
@@ -773,15 +773,8 @@ class RenderResolutionContract {  // the upscaling 3D cores render at the system
 }
 
 class HelpContract {  // help on any command prints usage and writes nothing
-    class bool quiet(char* flag) {  // prepare with a help flag, into a home that must stay absent
-        char* arguments[6];
-        arguments[0] = "semu";
-        arguments[1] = "prepare";
-        arguments[2] = flag;
-        arguments[3] = "--es-de-home";
-        arguments[4] = "/tmp/semu-help-contract-es-de-home";
-        arguments[5] = "--project";
-        return SemuCli(CLIArgs(6, arguments)).run() == 0 && !FileSystem.exists("/tmp/semu-help-contract-es-de-home");
+    class bool quiet(string flag) {  // prepare with a help flag, into a home that must stay absent
+        return SemuCli(CLIArgs.from(["prepare", flag, "--es-de-home", "/tmp/semu-help-contract-es-de-home", "--project"], "semu")).run() == 0 && !FileSystem.exists("/tmp/semu-help-contract-es-de-home");
     }
 
     class void run(Contract contract) {
@@ -832,7 +825,7 @@ class BezelPlacementContract {  // the Mega Bezel port against the last render-b
         contract.expect(gamecube.value("HSM_NON_INTEGER_SCALE") == "64.370285", "a key assigned twice in one preset keeps its first value, as RetroArch's config_file does");
         MegaBezelPreset dmg = MegaBezelPreset(tree.presetPath("duimon_mega_bezel", "Presets/Standard/Nintendo_Game_Boy/Gameboy_DMG01-[STD]-[LCD-GRID].slangp"));
         contract.expect(dmg.value("HSM_ASPECT_RATIO_MODE") == "1.000000" && dmg.value("HSM_ASPECT_RATIO_EXPLICIT") == "1.110000", "a referencing preset overrides the base it references");
-        contract.expect(dmg.missing.size() == 0 && dmg.textures.has("DeviceImage") && dmg.textures.has("CabinetGlassImage"), "every texture the DMG preset draws resolves to a file");
+        contract.expect(dmg.missing.length == 0 && dmg.textures.has("DeviceImage") && dmg.textures.has("CabinetGlassImage"), "every texture the DMG preset draws resolves to a file");
         BezelRepository repository = BezelRepository(fixture.plan.configRoot);
         JSONValue? dmgPackage = repository.package("gb-dmg-shell");
         if (dmgPackage == null) { contract.expect(false, "gb-dmg-shell is in the repository"); return; }
@@ -840,7 +833,7 @@ class BezelPlacementContract {  // the Mega Bezel port against the last render-b
         contract.expect(geometry.failure.isEmpty() && geometry.canvasLayerId() == "device" && geometry.canvasWidth() == 3440 && geometry.canvasHeight() == 6115, "the DMG device layer is the canvas at its own 3440x6115");
         BezelLayer? topPlate = geometry.layer("top");
         BezelLayer? cutouts = geometry.layer("cutouts");
-        contract.expect(geometry.layers.size() == 7 && cutouts != null && topPlate != null && topPlate.order > cutouts.order, "the DMG stack has seven layers with the top plate above the cutouts");
+        contract.expect(geometry.layers.length == 7 && cutouts != null && topPlate != null && topPlate.order > cutouts.order, "the DMG stack has seven layers with the top plate above the cutouts");
         contract.expect(geometry.plateRect(geometry.screens[0].picture).rounded().stringify() == "{\"x\":1012,\"y\":1512,\"w\":1416,\"h\":1275}", "the DMG picture lands at Duimon's placement in device pixels");
     }
 }
@@ -869,16 +862,16 @@ class SettingsUiContract {  // the document ES-DE's SEMU SETTINGS menu validates
     }
 
     class void page(Contract contract, JSONValue page, Vector<string> keys, Vector<string> commands) {
-        contract.expect(page.get("fields").isArray() && page.get("fields").size() > 0, "page " + SemuJson.textAt(page, "id") + " has fields");
-        contract.expect(page.size() == (page.has("commands") ? 5 : 4), "page " + SemuJson.textAt(page, "id") + " has exact members");
+        contract.expect(page.get("fields").isArray() && page.get("fields").length > 0, "page " + SemuJson.textAt(page, "id") + " has fields");
+        contract.expect(page.length == (page.has("commands") ? 5 : 4), "page " + SemuJson.textAt(page, "id") + " has exact members");
         JSONValue fields = page.get("fields");
-        for (int index = 0; index < fields.size(); index++) {
+        for (int index = 0; index < fields.length; index++) {
             JSONValue field = fields.at(index);
             string key = SemuJson.textAt(field, "key");
             string type = SemuJson.textAt(field, "type");
             contract.expect(SettingsUiContract.validKey(key) && !keys.contains(key), "field key is valid and unique: " + key);
             keys.push(key);
-            contract.expect(field.size() == (type == "choice" ? 5 : 4), "field has exact members: " + key);
+            contract.expect(field.length == (type == "choice" ? 5 : 4), "field has exact members: " + key);
             if (type == "boolean") { contract.expect(field.get("value").isBool(), "boolean value: " + key); }
             if (type == "integer") { contract.expect(field.get("value").isNumber(), "integer value: " + key); }
             if (type == "choice") {
@@ -888,7 +881,7 @@ class SettingsUiContract {  // the document ES-DE's SEMU SETTINGS menu validates
         }
         if (!page.has("commands")) { return; }
         JSONValue declared = page.get("commands");
-        for (int index = 0; index < declared.size(); index++) {
+        for (int index = 0; index < declared.length; index++) {
             string id = SemuJson.textAt(declared.at(index), "id");
             contract.expect(!commands.contains(id), "command placed once: " + id);
             commands.push(id);
@@ -898,38 +891,38 @@ class SettingsUiContract {  // the document ES-DE's SEMU SETTINGS menu validates
     class void run(Contract contract) {
         Fixture fixture = Fixture("linux-desktop");
         JSONValue document = SemuSettingsUi.document(fixture.model, fixture.plan);
-        contract.expect(document.size() == 7, "settings ui document has exactly seven members");
+        contract.expect(document.length == 7, "settings ui document has exactly seven members");
         contract.expect(SemuJson.textAt(document, "protocol") == "semu-settings-v2", "settings ui protocol");
         contract.expect(SemuJson.textAt(document, "title") == SemuSettingsUi.title(), "settings ui title matches the manifest label");
         contract.expect(SemuJson.textAt(document, "save.strategy") == "apply_last_changed_write" && SemuJson.textAt(document, "save.apply_flag") == "--apply", "save protocol");
         Vector<string> keys = [];
         Vector<string> placed = [];
         JSONValue sections = document.get("sections");
-        contract.expect(sections.isArray() && sections.size() >= 3, "settings ui has visuals, per-system and interface sections");
-        for (int index = 0; index < sections.size(); index++) {
+        contract.expect(sections.isArray() && sections.length >= 3, "settings ui has visuals, per-system and interface sections");
+        for (int index = 0; index < sections.length; index++) {
             JSONValue section = sections.at(index);
             if (SemuJson.textAt(section, "kind") == "page") {
                 SettingsUiContract.page(contract, section, keys, placed);
                 continue;
             }
-            contract.expect(section.size() == 4 && section.get("sections").isArray() && section.get("sections").size() > 0, "menu " + SemuJson.textAt(section, "id") + " has pages");
+            contract.expect(section.length == 4 && section.get("sections").isArray() && section.get("sections").length > 0, "menu " + SemuJson.textAt(section, "id") + " has pages");
             JSONValue pages = section.get("sections");
-            for (int page = 0; page < pages.size(); page++) { SettingsUiContract.page(contract, pages.at(page), keys, placed); }
+            for (int page = 0; page < pages.length; page++) { SettingsUiContract.page(contract, pages.at(page), keys, placed); }
         }
         contract.expect(keys.contains("visual.bezels") && keys.contains("visual.systems.gb.bezel_variant") && keys.contains("ui.theme"), "settings ui exposes bezels, the gb variant and the theme");
         string fitLabel = "";
         string fitChoices = "";
         bool integerSwitch = false;
         JSONValue visuals = sections.at(0).get("fields");
-        for (int index = 0; index < visuals.size(); index++) {
+        for (int index = 0; index < visuals.length; index++) {
             if (SemuJson.textAt(visuals.at(index), "key") == "visual.placement") { fitLabel = SemuJson.textAt(visuals.at(index), "label"); fitChoices = visuals.at(index).get("choices").stringify(); }
             if (SemuJson.textAt(visuals.at(index), "key") == "visual.integer_scaling") { integerSwitch = true; }
         }
         contract.expect(fitLabel == "FIT (UNLESS A SYSTEM CHOOSES)" && fitChoices == "[\"game\",\"bezel\",\"game_fractional\",\"bezel_fractional\"]" && !integerSwitch,
             "the settings offer Fit's four states as the radial cycles them, and no separate integer switch: with the bezel off the Fit state's whole step or not decides (M16 item 7); label " + fitLabel + ", choices " + fitChoices);
-        contract.expect(placed.length == document.get("commands").size() && placed.contains("reset-settings"), "every declared command is placed exactly once");
+        contract.expect(placed.length == document.get("commands").length && placed.contains("reset-settings"), "every declared command is placed exactly once");
         JSONValue manifest = SemuSettingsUi.manifest("/nix/store/x-semu/bin/semu");
-        contract.expect(manifest.size() == 2 && manifest.get("entry").size() == 5 && manifest.get("entry").get("actions").size() == 3, "manifest has the exact member counts ES-DE checks");
+        contract.expect(manifest.length == 2 && manifest.get("entry").length == 5 && manifest.get("entry").get("actions").length == 3, "manifest has the exact member counts ES-DE checks");
         contract.expect(SemuJson.textAt(manifest, "entry.label") == SemuJson.textAt(document, "title"), "manifest label equals the document title");
         contract.expect(SemuSettingsUi.upper("Nintendo Game Boy") == "NINTENDO GAME BOY", "labels are uppercased");
     }
@@ -947,12 +940,12 @@ class SteamContract {  // Semu's entry in the file Library.Steam reads and write
         seeded.ensure("Semu", "/an/older/semu", "/home/u");
         seeded.write(file);
         Bytes other = seeded.entries.get(0).body();
-        contract.expect(SemuShortcut.files(root).size() == 1 && SemuShortcut.files(root).get(0) == file, "profile discovery finds userdata/<id>/config");
+        contract.expect(SemuShortcut.files(root).length == 1 && SemuShortcut.files(root).get(0) == file, "profile discovery finds userdata/<id>/config");
         string launcher = SemuShortcut.launcher(fixture.plan);
         contract.expect(launcher == "/run/current-system/sw/bin/semu-es-de", "desktop target names the stable launcher");
         contract.expect(SemuShortcut.install(fixture.plan, root, false) == 0, "semu shortcut installed beside another");
         SteamShortcuts parsed = SteamShortcuts.read(file);
-        contract.expect(parsed.entries.size() == 2, f"the stale Semu entry is replaced, not kept beside the new one ({parsed.entries.size()})");
+        contract.expect(parsed.entries.length == 2, f"the stale Semu entry is replaced, not kept beside the new one ({parsed.entries.length})");
         contract.expect(parsed.entries.get(0).body() == other, "foreign entry preserved byte for byte");
         SteamShortcut ours = parsed.entries.get(1);
         contract.expect(ours.name == "Semu" && ours.runs(launcher) && ours.startDirectory == SteamShortcut.quoted(SemuShortcut.startDir(fixture.plan)), "semu entry parsed back");
@@ -973,7 +966,7 @@ class UnifiedInputContract {  // one action vocabulary: chords parse, routes are
         contract.expect(save.length == 2 && save.get(0) == KEY_LEFTCTRL && save.get(1) == KEY_S, "Ctrl+S parses to left control then S");
         Vector<int> wii = SemuKeyNames.chord("Ctrl+Shift+F9");
         contract.expect(wii.length == 3 && wii.get(2) == KEY_F9, "Ctrl+Shift+F9 parses with two modifiers");
-        contract.expect(SemuKeyNames.chord("Ctrl++").size() == 2 && SemuKeyNames.chord("Ctrl+Bogus").isEmpty(), "plus is a key and unknown keys reject the chord");
+        contract.expect(SemuKeyNames.chord("Ctrl++").length == 2 && SemuKeyNames.chord("Ctrl+Bogus").isEmpty(), "plus is a key and unknown keys reject the chord");
         contract.expect(SemuKeyNames.button("north") == BTN_NORTH && SemuKeyNames.button("select") == BTN_SELECT && SemuKeyNames.button("dpad_left") == BTN_DPAD_LEFT, "gamepad button names map to evdev codes");
         contract.expect(SemuActionRouter.route("state.save", true, true) == "udp:SAVE_STATE_SLOT", "RetroArch actions go through the command port even from a keyboard chord, saves naming Semu's slot");
         contract.expect(SemuActionRouter.route("state.save", false, false) == "inject", "native emulators get the chord typed for a gamepad chord");
@@ -992,7 +985,7 @@ class UnifiedInputContract {  // one action vocabulary: chords parse, routes are
         fixture.plan.tokens.put("roms", roms);
         SemuLaunchPlan launch = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Tetris.zip", fixture.diagnostics);
         contract.expect(launch.ok(), "launch plan for the input contract resolves: " + launch.error);
-        contract.expect(launch.menuLabels.size() == 9 && launch.menuActions.get(0) == "ui.menu.back" && launch.menuActions.get(6) == "visual.placement.next" && launch.menuActions.get(7) == "system.reset" && launch.menuActions.get(8) == "app.quit" && !launch.menuActions.contains("visual.output.next"), "menu items reach the supervisor in order: gb shows FIT (a bezel to place) and no ASPECT (one output)");
+        contract.expect(launch.menuLabels.length == 9 && launch.menuActions.get(0) == "ui.menu.back" && launch.menuActions.get(6) == "visual.placement.next" && launch.menuActions.get(7) == "system.reset" && launch.menuActions.get(8) == "app.quit" && !launch.menuActions.contains("visual.output.next"), "menu items reach the supervisor in order: gb shows FIT (a bezel to place) and no ASPECT (one output)");
         contract.expect(launch.environment.contains("SEMU_MENU_ITEMS=" + launch.menuLabels.join("|")), "menu labels reach the renderer");
         contract.expect(launch.chordModifier == "select" && launch.chordButtons.contains("north") && launch.chordActions.get(launch.chordButtons.indexOf("north")) == "ui.menu", "Select+Y opens the Semu menu");
         contract.expect(launch.actionChords.contains("state.save=Ctrl+S") && launch.pauseAction == "ui.pause", "action chords and the pause action are carried");

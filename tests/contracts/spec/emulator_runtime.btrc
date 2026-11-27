@@ -166,7 +166,7 @@ class EmulatorRuntimeSpecControllerModes {
 class EmulatorRuntimeSpecInput {
     class void run(Contract contract, string targetId) {  // every emulator inherits the shared quit and action chords
         Fixture fixture = Fixture(targetId);
-        contract.expect(fixture.plan.emulators.size() == 9, f"{targetId}: nine linux emulators, found {fixture.plan.emulators.size()}");
+        contract.expect(fixture.plan.emulators.length == 9, f"{targetId}: nine linux emulators, found {fixture.plan.emulators.length}");
         contract.expect(fixture.plan.input != null, f"{targetId}: input definition resolves");
         if (fixture.plan.input == null) { return; }
         Vector<string> quit = fixture.input().quitChord().sorted();
@@ -182,13 +182,13 @@ class EmulatorRuntimeSpecInput {
             contract.expect(!EmulatorRuntimeSpecTools.environment(launch.environment, "SEMU_MENU_ITEMS").isEmpty(), label + ": supervisor input is configured");
             contract.expect(fixture.input().chordWindowMs() == 250, label + ": quit chord window is 250 ms");
             contract.expect(quit.length == 2 && quit.get(0) == "select" && quit.get(1) == "start", label + ": quit chord is select and start");
-            contract.expect(launch.actionChords.size() == declared, label + ": supervisor bindings are the declared chords");
+            contract.expect(launch.actionChords.length == declared, label + ": supervisor bindings are the declared chords");
             contract.expect(launch.actionChords.contains("state.save=Ctrl+S") && launch.actionChords.contains("state.load=Ctrl+A") && launch.actionChords.contains("app.quit=Ctrl+Q"), label + ": save, load and quit chords");
-            contract.expect(launch.emulatorActions.size() == emulator.actions.size() && launch.emulatorActions.contains("app.quit"), label + ": the supervisor knows what the emulator declares, so nothing else reaches it");
+            contract.expect(launch.emulatorActions.length == emulator.actions.length && launch.emulatorActions.contains("app.quit"), label + ": the supervisor knows what the emulator declares, so nothing else reaches it");
             contract.expect(launch.xpadLayoutIds.contains("28de:11ff") && launch.xpadLayoutIds.contains("045e:*"), label + ": Steam's virtual pad and Microsoft pads are xpad-ordered");
         }
         JSONValue directories = SemuJson.get(fixture.emulatorOf("retroarch").platform("linux"), "core_loader.directories");
-        contract.expect(directories.isArray() && directories.size() == 1 && SemuJson.text(directories.at(0)) == "${asset_root}/lib/retroarch/cores", f"{targetId}: retroarch cores load only from the bundle");
+        contract.expect(directories.isArray() && directories.length == 1 && SemuJson.text(directories.at(0)) == "${asset_root}/lib/retroarch/cores", f"{targetId}: retroarch cores load only from the bundle");
     }
 }
 

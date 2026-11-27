@@ -88,10 +88,10 @@ class RenderScaleSpecData {  // every declared list starts native and rises; 2D 
             SemuSystem system = fixture.systemOf(systemId);
             JSONValue choices = SemuJson.get(system.definition, "display.render_scale.choices");
             if (!choices.isArray()) { continue; }
-            bool rising = choices.size() >= 1 && choices.at(0).isInt() && choices.at(0).asInt() == 1;
-            for (int index = 1; index < choices.size(); index++) { rising = rising && choices.at(index).isInt() && choices.at(index).asInt() > choices.at(index - 1).asInt(); }
+            bool rising = choices.length >= 1 && choices.at(0).isInt() && choices.at(0).asInt() == 1;
+            for (int index = 1; index < choices.length; index++) { rising = rising && choices.at(index).isInt() && choices.at(index).asInt() > choices.at(index - 1).asInt(); }
             bool listed = false;
-            for (int index = 0; index < choices.size(); index++) { if (choices.at(index).isInt() && choices.at(index).asInt() == SemuRenderScale.defaultScale(system)) { listed = true; } }
+            for (int index = 0; index < choices.length; index++) { if (choices.at(index).isInt() && choices.at(index).asInt() == SemuRenderScale.defaultScale(system)) { listed = true; } }
             contract.expect(rising && listed && !SemuJson.textAt(system.definition, "display.render_scale.doc").isEmpty(), systemId + ": its render scales start at native and rise, its default among them, the GPU cost stated");
         }
         for systemId in ["gb", "gbc", "gba", "nes", "snes", "genesis", "wiiu"] { contract.expect(!SemuJson.get(fixture.systemOf(systemId).definition, "display.render_scale").isObject(), systemId + " declares no render scale"); }
@@ -297,7 +297,7 @@ class RenderScaleSpecMenu {  // the renderer's SCALE row and toasts from 88 reco
 class RenderScaleSpecSettingsPage {  // SEMU SETTINGS' per-system page offers the system's declared scales, saved where the radial saves them
     class string field(JSONValue? page, string key) {  // FIELD's value and choices as "value:choice,choice"; "" when the page lacks it
         JSONValue? fields = page == null ? null : page.get("fields");
-        for (int index = 0; fields != null && fields.isArray() && index < fields.size(); index++) {
+        for (int index = 0; fields != null && fields.isArray() && index < fields.length; index++) {
             JSONValue entry = fields.at(index);
             if (SemuJson.textAt(entry, "key") == key) { return SemuJson.textAt(entry, "value") + ":" + SemuJson.strings(entry.get("choices")).join(","); }
         }

@@ -88,7 +88,7 @@ class CemuSpecContract {
     class bool hasAction(JSONValue profile, string group, string action, string chord) {
         JSONValue rows = SemuJson.get(profile, "actions." + group);
         if (!rows.isArray()) { return false; }
-        for (int index = 0; index < rows.size(); index++) {
+        for (int index = 0; index < rows.length; index++) {
             JSONValue row = rows.at(index);
             bool reason = group != "unsupported" || !SemuJson.textAt(row, "reason").isEmpty();
             if (SemuJson.textAt(row, "action") == action && SemuJson.textAt(row, "chord") == chord && reason) { return true; }
@@ -120,7 +120,7 @@ class CemuSpecContract {
         contract.expect(wiiu.bindingFor("linux", "cemu", "") != null && wiiu.bindingFor("macos", "cemu", "") == null, "wiiu binds cemu on linux only");
         JSONValue seeds = SemuJson.get(linux, "state.seeds");
         JSONValue keys = JSONValue.makeObject();
-        for (int index = 0; index < seeds.size(); index++) {
+        for (int index = 0; index < seeds.length; index++) {
             if (SemuJson.textAt(seeds.at(index), "purpose") == "wiiu_disc_and_title_keys") { keys = seeds.at(index); }
         }
         contract.expect(SemuJson.textAt(keys, "target") == "${state_root}/data/Cemu/keys.txt", "cemu keys land in its data directory");
@@ -140,7 +140,7 @@ class CemuSpecContract {
         JSONValue mappings = SemuJson.get(cemu.profile, "controller.mappings");
         Vector<string> rows = [];
         bool unbound = true;
-        for (int index = 0; index < mappings.size(); index++) {
+        for (int index = 0; index < mappings.length; index++) {
             JSONValue row = mappings.at(index);
             rows.push(Strings.fromInt(SemuJson.intAt(row, "mapping", -1)) + ":" + SemuJson.textAt(row, "control") + ":" + SemuJson.textAt(row, "source") + ":" + Strings.fromInt(SemuJson.intAt(row, "button", -1)));
             if (row.has("action")) { unbound = false; }

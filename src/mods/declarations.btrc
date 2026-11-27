@@ -34,7 +34,7 @@ class SemuModDeclarations {
         SemuProfileContext context = SemuProfileContext(model, plan, emulator, SemuDiagnostics());
         SemuBindings bindings = context.bindings();
         JSONValue files = emulator.profile.get("files");
-        for (int index = 0; files != null && files.isArray() && index < files.size(); index++) {
+        for (int index = 0; files != null && files.isArray() && index < files.length; index++) {
             string relative = SemuProfiles.relativePath(context, SemuJson.textAt(files.at(index), "path"), bindings);
             if (!relative.isEmpty()) { result.push("${state_root}/" + relative); }
         }
@@ -43,11 +43,11 @@ class SemuModDeclarations {
     }
 
     class void checkLevels(JSONValue levels, string file, string field, SemuDiagnostics diagnostics) {
-        if (!levels.isArray() || levels.size() < 1 || levels.size() > 3) {
+        if (!levels.isArray() || levels.length < 1 || levels.length > 3) {
             diagnostics.add(file, field, "needs one to three folder levels, the last one linked");
             return;
         }
-        for (int index = 0; index < levels.size(); index++) {
+        for (int index = 0; index < levels.length; index++) {
             JSONValue level = levels.at(index);
             string place = f"{field}.{index}";
             if (!level.isObject()) {
@@ -72,7 +72,7 @@ class SemuModDeclarations {
             diagnostics.add(file, field, "must be an array");
             return;
         }
-        for (int index = 0; index < checks.size(); index++) {
+        for (int index = 0; index < checks.length; index++) {
             JSONValue check = checks.at(index);
             string place = f"{field}.{index}";
             string named = SemuJson.textAt(check, "file");
@@ -94,7 +94,7 @@ class SemuModDeclarations {
         if (SemuJson.textAt(kind, "install") != "link") { diagnostics.add(file, field + ".install", "must be link: Semu links mods and never copies them"); }
         SemuModDeclarations.checkLevels(SemuJson.get(kind, "levels"), file, field + ".levels", diagnostics);
         Vector<string> reads = SemuJson.strings(SemuJson.get(kind, "reads"));
-        if (reads.isEmpty() || reads.length != SemuJson.get(kind, "reads").size()) { diagnostics.add(file, field + ".reads", "names what the emulator reads in an entry: * anything, / any folder, x/ a folder, .ext a suffix, or a file"); }
+        if (reads.isEmpty() || reads.length != SemuJson.get(kind, "reads").length) { diagnostics.add(file, field + ".reads", "names what the emulator reads in an entry: * anything, / any folder, x/ a folder, .ext a suffix, or a file"); }
         SemuModDeclarations.checkChecks(SemuJson.get(kind, "checks"), file, field + ".checks", diagnostics);
         string setting = SemuJson.textAt(kind, "setting");
         if (kind.has("setting") && (setting.isEmpty() || !SemuJson.get(settings, setting).isObject())) { diagnostics.add(file, field + ".setting", "names no group in state.mods.settings: " + setting); }
@@ -114,7 +114,7 @@ class SemuModDeclarations {
         }
         if (kind.has("migrate_from")) {
             JSONValue places = kind.get("migrate_from");
-            bool valid = places.isArray() && SemuJson.strings(places).size() == places.size();
+            bool valid = places.isArray() && SemuJson.strings(places).length == places.length;
             for place in SemuJson.strings(places) { valid = valid && place.startsWith("${emulation_root}/") && place.length > 18 && !place.contains(".."); }
             if (!valid) { diagnostics.add(file, field + ".migrate_from", "the old trees to move entries out of, each under ${emulation_root}/ without .."); }
         }
@@ -137,14 +137,14 @@ class SemuModDeclarations {
     class void checkTargets(SemuModel model, SemuPlan plan, SemuEmulator emulator, JSONValue kinds, string file, string field, SemuDiagnostics diagnostics) {  // one library folder and one target per kind, clear of each other, the seeds and the profile files
         Vector<string> taken = [];
         JSONValue seeds = SemuJson.get(emulator.platform(plan.platform), "state.seeds");
-        for (int index = 0; seeds.isArray() && index < seeds.size(); index++) { taken.push(SemuJson.textAt(seeds.at(index), "target")); }
+        for (int index = 0; seeds.isArray() && index < seeds.length; index++) { taken.push(SemuJson.textAt(seeds.at(index), "target")); }
         JSONValue links = SemuJson.get(emulator.platform(plan.platform), "state.links");  // a save folder linked into the library is taken like a seed
-        for (int index = 0; links.isArray() && index < links.size(); index++) { taken.push(SemuJson.textAt(links.at(index), "target")); }
+        for (int index = 0; links.isArray() && index < links.length; index++) { taken.push(SemuJson.textAt(links.at(index), "target")); }
         for path in SemuModDeclarations.profilePaths(model, plan, emulator) { taken.push(path); }
         int fixed = taken.length;
         Vector<string> ids = [];
         Vector<string> libraries = [];
-        for (int index = 0; index < kinds.size(); index++) {
+        for (int index = 0; index < kinds.length; index++) {
             string identifier = SemuJson.textAt(kinds.at(index), "id");
             string library = SemuJson.textAt(kinds.at(index), "library");
             string target = SemuJson.textAt(kinds.at(index), "target");
@@ -176,7 +176,7 @@ class SemuModDeclarations {
 
     class void checkEntryGroups(SemuEmulator emulator, JSONValue kinds, SemuDiagnostics diagnostics) {  // every @lines:mods.<kind> the profile writes is a kind with entry_lines
         Vector<string> listed = [];
-        for (int index = 0; kinds.isArray() && index < kinds.size(); index++) {
+        for (int index = 0; kinds.isArray() && index < kinds.length; index++) {
             if (SemuJson.get(kinds.at(index), "entry_lines").isObject()) { listed.push(SemuJson.textAt(kinds.at(index), "id")); }
         }
         Vector<string> parts = Strings.split(emulator.profile.stringify(), "\"@lines:mods.");
@@ -245,7 +245,7 @@ class SemuModDeclarations {
         }
         SemuModDeclarations.known(mods, ["kinds", "settings", "doc"], file, field, diagnostics);
         SemuModDeclarations.checkSettings(settings, file, field + ".settings", diagnostics);
-        for (int index = 0; index < kinds.size(); index++) {
+        for (int index = 0; index < kinds.length; index++) {
             if (!kinds.at(index).isObject()) { diagnostics.add(file, f"{field}.kinds.{index}", "must be an object"); }
             else { SemuModDeclarations.checkKind(kinds.at(index), settings, file, f"{field}.kinds.{index}", diagnostics); }
         }

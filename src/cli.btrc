@@ -284,7 +284,7 @@ class SemuCli {
                 JSONValue? package = repository.package(packageId);
                 if (package == null) { Console.error(f"{packageId}: no such package"); continue; }
                 MegaBezelPreset preset = MegaBezelPreset(tree.packagePreset(package));
-                Console.log(f"{packageId}: {preset.chain.size()} files, {preset.values.size()} values, {preset.textures.size()} textures" + (preset.missing.size() > 0 ? ", MISSING " + Strings.join(preset.missing, ", ") : ""));
+                Console.log(f"{packageId}: {preset.chain.length} files, {preset.values.length} values, {preset.textures.length} textures" + (preset.missing.length > 0 ? ", MISSING " + Strings.join(preset.missing, ", ") : ""));
                 for name in ["HSM_NON_INTEGER_SCALE", "HSM_ASPECT_RATIO_MODE", "HSM_SCREEN_POSITION_X", "HSM_SCREEN_POSITION_Y", "HSM_DUALSCREEN_MODE", "HSM_FLIP_VIEWPORT_VERTICAL", "HSM_BZL_WIDTH", "HSM_BZL_HEIGHT", "HSM_TUBE_BLACK_EDGE_THICKNESS", "HSM_DEVICE_SCALE", "HSM_DEVICE_POS_Y"] {
                     if (preset.has(name)) { Console.log(f"    {name} = {preset.value(name)}"); }
                 }

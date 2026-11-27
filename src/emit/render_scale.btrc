@@ -66,7 +66,7 @@ class SemuRenderScale {
     class int frameWidth(SemuSystem system) {  // the stacked screens' frame: the widest screen across
         JSONValue screens = SemuJson.get(system.definition, "display.screens");
         int width = 0;
-        for (int index = 0; screens.isArray() && index < screens.size(); index++) {
+        for (int index = 0; screens.isArray() && index < screens.length; index++) {
             int screen = SemuJson.intAt(screens.at(index), "native.w", 0);
             if (screen > width) { width = screen; }
         }
@@ -76,7 +76,7 @@ class SemuRenderScale {
     class int frameHeight(SemuSystem system) {  // and every screen's lines down
         JSONValue screens = SemuJson.get(system.definition, "display.screens");
         int height = 0;
-        for (int index = 0; screens.isArray() && index < screens.size(); index++) { height += SemuJson.intAt(screens.at(index), "native.h", 0); }
+        for (int index = 0; screens.isArray() && index < screens.length; index++) { height += SemuJson.intAt(screens.at(index), "native.h", 0); }
         return height;
     }
 
@@ -90,7 +90,7 @@ class SemuRenderScale {
         Vector<int> result = [];
         JSONValue declared = SemuJson.get(system.definition, "display.render_scale.choices");
         if (!spec.supported() || !declared.isArray()) { return result; }
-        for (int index = 0; index < declared.size(); index++) {
+        for (int index = 0; index < declared.length; index++) {
             JSONValue entry = declared.at(index);
             int scale = entry.isInt() ? entry.asInt() : 0;
             if (scale < 1 || scale > 8 || result.contains(scale)) { continue; }

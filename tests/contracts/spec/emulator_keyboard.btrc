@@ -149,16 +149,16 @@ class EmulatorKeyboardGrips {  // the Deck's grips switch Steam presets; no emul
         Vector<string> sources = ["button_back_left_upper", "button_back_right_upper", "button_back_left", "button_back_right"];
         Vector<string> deckNames = ["L4", "R4", "L5", "R5"];
         Vector<string> held = [];
-        for (int index = 0; presets.isArray() && index < presets.size(); index++) {
+        for (int index = 0; presets.isArray() && index < presets.length; index++) {
             JSONValue holders = presets.at(index).get("held_by");
-            for (int holder = 0; holders != null && holders.isArray() && holder < holders.size(); holder++) {
+            for (int holder = 0; holders != null && holders.isArray() && holder < holders.length; holder++) {
                 int grip = sources.indexOf(SemuJson.textAt(holders.at(holder), "input"));
                 if (grip >= 0 && !held.contains(deckNames.get(grip))) { held.push(deckNames.get(grip)); }
             }
         }
         JSONValue grips = SemuJson.get(root, "layouts.deck.grips");
         JSONValue layers = SemuJson.get(root, "radial.system_layers");
-        for (int index = 0; layers.isArray() && index < layers.size(); index++) {  // a system layer is held on the grips its activators name
+        for (int index = 0; layers.isArray() && index < layers.length; index++) {  // a system layer is held on the grips its activators name
             for activator in SemuJson.strings(layers.at(index).get("activators")) {
                 int grip = sources.indexOf(SemuJson.textAt(grips, activator));
                 if (grip >= 0 && !held.contains(deckNames.get(grip))) { held.push(deckNames.get(grip)); }

@@ -138,7 +138,7 @@ class SemuLayoutMigration {
 
     public void entries(string base, string list) {
         JSONValue moves = self.table.get(list);
-        for (int index = 0; moves != null && moves.isArray() && index < moves.size(); index++) { self.entry(base, moves.at(index)); }
+        for (int index = 0; moves != null && moves.isArray() && index < moves.length; index++) { self.entry(base, moves.at(index)); }
     }
 
     public void sweep() {  // everything else at the top of the root is the old layout's: under _legacy, for the owner to look through

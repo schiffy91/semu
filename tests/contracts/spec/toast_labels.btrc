@@ -9,7 +9,7 @@ import ../../../src/emit/render_choices.btrc;
 
 class ToastLabelsSpecContract {
     class void labels(JSONValue variants, string template, string where, Vector<string> cut, Vector<int> counted) {  // each variant's label composed into TEMPLATE, as the renderer draws it
-        for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+        for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
             string label = SemuJson.textAt(variants.at(index), "label");
             if (label.isEmpty()) { continue; }
             string toast = template.replace("{label}", SemuRenderLabels.toastSafe(label, 31));

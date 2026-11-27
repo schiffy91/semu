@@ -93,7 +93,7 @@ class BezelEditor {
         string what = rest.substring(slash + 1, rest.length - slash - 1);
         string logical = what == "background" ? SemuJson.textAt(package, "background") : "";
         JSONValue screens = package.get("screens");
-        for (int index = 0; what.startsWith("glass/") && screens != null && screens.isArray() && index < screens.size(); index++) {
+        for (int index = 0; what.startsWith("glass/") && screens != null && screens.isArray() && index < screens.length; index++) {
             if (SemuJson.textAt(screens.at(index), "id") == what.substring(6, what.length - 6)) { logical = SemuJson.textAt(screens.at(index), "glass.asset"); }
         }
         if (!logical.startsWith("assets/") || logical.contains("..")) { return HTTPResponse.notFound(); }
@@ -136,7 +136,7 @@ class BezelEditor {
         JSONValue? layers = package == null ? null : package.get("layers");
         if (layers == null || !layers.isArray()) { return HTTPResponse.notFound(); }
         string reference = "";
-        for (int index = 0; index < layers.size(); index++) { if (SemuJson.textAt(layers.at(index), "id") == layerId) { reference = SemuJson.textAt(layers.at(index), "file"); } }
+        for (int index = 0; index < layers.length; index++) { if (SemuJson.textAt(layers.at(index), "id") == layerId) { reference = SemuJson.textAt(layers.at(index), "file"); } }
         JSONValue ambient = SemuJson.get(package, "ambient");
         if (layerId == "ambient" && ambient != null && ambient.isObject()) { reference = SemuJson.textAt(ambient, "file"); }  // the night plate the renderer multiplies in
         if (reference.isEmpty()) { return HTTPResponse.notFound(); }
@@ -157,7 +157,7 @@ class BezelEditor {
 
     class JSONValue? find(JSONValue? array, string id) {
         if (array == null || !array.isArray()) { return null; }
-        for (int index = 0; index < array.size(); index++) { if (SemuJson.textAt(array.at(index), "id") == id) { return array.at(index); } }
+        for (int index = 0; index < array.length; index++) { if (SemuJson.textAt(array.at(index), "id") == id) { return array.at(index); } }
         return null;
     }
 
@@ -172,7 +172,7 @@ class BezelEditor {
         JSONValue layers = payload.get("layers");
         JSONValue existing = package.get("layers");
         if (layers != null && layers.isArray() && existing != null && existing.isArray()) {
-            for (int index = 0; index < layers.size(); index++) {
+            for (int index = 0; index < layers.length; index++) {
                 JSONValue edited = layers.at(index);
                 JSONValue? layer = BezelEditor.find(existing, SemuJson.textAt(edited, "id"));
                 if (layer == null) { continue; }
@@ -191,7 +191,7 @@ class BezelEditor {
         JSONValue screens = payload.get("screens");
         JSONValue targets = package.get("screens");
         if (screens != null && screens.isArray() && targets != null && targets.isArray()) {
-            for (int index = 0; index < screens.size(); index++) {
+            for (int index = 0; index < screens.length; index++) {
                 JSONValue edited = screens.at(index);
                 JSONValue? screen = BezelEditor.find(targets, SemuJson.textAt(edited, "id"));
                 if (screen == null) { continue; }
@@ -272,7 +272,7 @@ class BezelPreview {  // what the launcher gives the renderer when a system show
             JSONValue shaders = SemuJson.readFile(PathTools.join(folder, "shaders.json"));
             JSONValue variants = bezels.get("variants");
             if (definition == null || variants == null || !variants.isArray()) { continue; }
-            for (int index = 0; index < variants.size(); index++) {
+            for (int index = 0; index < variants.length; index++) {
                 if (SemuJson.textAt(variants.at(index), "bezel") == packageId) { previews.push(BezelPreview.one(system, definition, bezels, shaders, variants.at(index), settings)); }
             }
         }
@@ -287,7 +287,7 @@ class BezelPreview {  // what the launcher gives the renderer when a system show
         preview.set("label", JSONValue.makeString(SemuJson.textAt(definition, "name") + " · " + SemuJson.textAt(variant, "label")));
         JSONValue screens = JSONValue.makeArray();
         JSONValue declared = SemuJson.get(definition, "display.screens");
-        for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) {  // SEMU_RENDER_SURFACE_<n>_NATIVE, less its _CROP
+        for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) {  // SEMU_RENDER_SURFACE_<n>_NATIVE, less its _CROP
             JSONValue screen = JSONValue.makeObject();
             JSONValue entry = declared.at(index);
             int frameWidth = SemuJson.intAt(entry, "native.w", 0);
@@ -320,7 +320,7 @@ class BezelPreview {  // what the launcher gives the renderer when a system show
 
     class double outputAspect(JSONValue definition, string outputId) {  // the declared output's width over height, 0 for the system's own
         JSONValue outputs = SemuJson.get(definition, "display.outputs");
-        for (int index = 0; !outputId.isEmpty() && outputs.isArray() && index < outputs.size(); index++) {
+        for (int index = 0; !outputId.isEmpty() && outputs.isArray() && index < outputs.length; index++) {
             JSONValue output = outputs.at(index);
             int height = SemuJson.intAt(output, "aspect.h", 0);
             if (SemuJson.textAt(output, "id") == outputId && height > 0) { return (double)SemuJson.intAt(output, "aspect.w", 0) / (double)height; }
@@ -333,7 +333,7 @@ class BezelPreview {  // what the launcher gives the renderer when a system show
         string id = SemuJson.textAt(shaders, "default_variant");
         JSONValue chosen = JSONValue.makeNull();
         JSONValue variants = shaders.get("variants");
-        for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) { if (SemuJson.textAt(variants.at(index), "id") == id) { chosen = variants.at(index); } }
+        for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) { if (SemuJson.textAt(variants.at(index), "id") == id) { chosen = variants.at(index); } }
         string preset = chosen.isObject() ? SemuJson.textAt(chosen, "screen") : SemuJson.textAt(shaders, "screen");
         if (id == "none" || preset.isEmpty()) { return JSONValue.makeNull(); }
         JSONValue result = JSONValue.makeObject();
@@ -378,8 +378,8 @@ class BezelComputedLayout {  // the computed DS/3DS layouts by the renderer's ow
         geometry.lane_count = 2;
         for (int index = 0; index < 2; index++) {
             Vector<string> size = Strings.split(natives[index], "x");
-            geometry.lanes[index].native_width = size.size() == 2 ? Strings.toInt(size[0]) : 0;
-            geometry.lanes[index].native_height = size.size() == 2 ? Strings.toInt(size[1]) : 0;
+            geometry.lanes[index].native_width = size.length == 2 ? Strings.toInt(size[0]) : 0;
+            geometry.lanes[index].native_height = size.length == 2 ? Strings.toInt(size[1]) : 0;
             if (geometry.lanes[index].native_width < 1 || geometry.lanes[index].native_height < 1) { result.set("error", JSONValue.makeString("native sizes are WxH")); return result; }
         }
         int frameWidth = frameFraction > 0.0f ? (int)(frameFraction * (float)areaHeight + 0.5f) : 0;  // RendererGeometry.resolve: the frame, then the room the screens leave it

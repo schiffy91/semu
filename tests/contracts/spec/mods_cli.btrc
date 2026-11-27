@@ -45,13 +45,13 @@ class ModsSpecReport {
 
     class JSONValue? entry(JSONValue report, string emulatorId, string kindId, string relative) {  // null when absent
         JSONValue emulators = report.get("emulators");
-        for (int index = 0; index < emulators.size(); index++) {
+        for (int index = 0; index < emulators.length; index++) {
             if (SemuJson.textAt(emulators.at(index), "emulator") != emulatorId) { continue; }
             JSONValue kinds = emulators.at(index).get("kinds");
-            for (int which = 0; which < kinds.size(); which++) {
+            for (int which = 0; which < kinds.length; which++) {
                 if (SemuJson.textAt(kinds.at(which), "kind") != kindId) { continue; }
                 JSONValue entries = kinds.at(which).get("entries");
-                for (int position = 0; position < entries.size(); position++) { if (SemuJson.textAt(entries.at(position), "entry") == relative) { return entries.at(position); } }
+                for (int position = 0; position < entries.length; position++) { if (SemuJson.textAt(entries.at(position), "entry") == relative) { return entries.at(position); } }
             }
         }
         return null;
@@ -64,7 +64,7 @@ class ModsSpecReport {
 
     class string warnings(JSONValue report, string emulatorId) {
         JSONValue emulators = report.get("emulators");
-        for (int index = 0; index < emulators.size(); index++) { if (SemuJson.textAt(emulators.at(index), "emulator") == emulatorId) { return SemuJson.strings(emulators.at(index).get("warnings")).join("\n"); } }
+        for (int index = 0; index < emulators.length; index++) { if (SemuJson.textAt(emulators.at(index), "emulator") == emulatorId) { return SemuJson.strings(emulators.at(index).get("warnings")).join("\n"); } }
         return "(absent)";
     }
 

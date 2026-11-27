@@ -59,7 +59,7 @@ class Ps2PictureSpecContract {
         contract.expect(Ps2PictureSpecText.ordered(patch, fallback), "when Semu composes nothing, PCSX2's own picture is drawn on a cleared window, as without the hook");
         Vector<string> larger = ["+\t\treturn;\n", " \tDrawStretchRect(flip_sr, dRect, ds);\n", "+\t// A picture larger than the window", "+\tif (semu_content)\n", "+\t\tSemuPublishFrame(m_gl_context.get(), content_left, content_bottom,"];
         contract.expect(Ps2PictureSpecText.ordered(patch, larger), "PCSX2's own rectangle is published only for a picture larger than the window, after the native path has returned");
-        contract.expect(Strings.split(patch, "semu_render_game_gl(&s_semu_frame)").size() == 2, "one call publishes every frame (SemuPublishFrame)");
+        contract.expect(Strings.split(patch, "semu_render_game_gl(&s_semu_frame)").length == 2, "one call publishes every frame (SemuPublishFrame)");
     }
 
     class void run(Contract contract) {

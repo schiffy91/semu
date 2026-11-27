@@ -30,7 +30,7 @@ class SemuPlayers {
 
     class int layoutIndex(SemuSystem? system, string layout) {
         JSONValue declared = SemuPlayers.layouts(system);
-        for (int index = 0; index < declared.size(); index++) {
+        for (int index = 0; index < declared.length; index++) {
             if (!layout.isEmpty() && SemuJson.textAt(declared.at(index), "id") == layout) { return index; }
         }
         return -1;
@@ -40,7 +40,7 @@ class SemuPlayers {
         string declared = system == null ? "" : SemuJson.textAt(system.definition, "controllers.default");
         if (SemuPlayers.layoutIndex(system, declared) >= 0) { return declared; }
         JSONValue declaredLayouts = SemuPlayers.layouts(system);
-        return declaredLayouts.size() > 0 ? SemuJson.textAt(declaredLayouts.at(0), "id") : "";
+        return declaredLayouts.length > 0 ? SemuJson.textAt(declaredLayouts.at(0), "id") : "";
     }
 
     class string settingPath(string systemId, int player, string field) { return "input.systems." + systemId + ".players." + Strings.fromInt(player) + "." + field; }
@@ -89,7 +89,7 @@ class SemuPlayers {
 
     class JSONValue? layoutRow(SemuEmulator? emulator, string layout) {  // the emulator's controller_layouts row for LAYOUT, else null
         JSONValue? rows = emulator == null ? null : SemuJson.get(emulator.profile, "controller_layouts");
-        for (int index = 0; rows != null && rows.isArray() && index < rows.size(); index++) {
+        for (int index = 0; rows != null && rows.isArray() && index < rows.length; index++) {
             if (SemuJson.textAt(rows.at(index), "layout") == layout) { return rows.at(index); }
         }
         return null;
@@ -125,7 +125,7 @@ class SemuPlayers {
         int count = SemuPlayers.count(system, emulator);
         JSONValue? roster = plan.pads;  // the roster a launch took, null otherwise
         bool known = SemuPlayers.known(plan);
-        int padCount = roster != null && roster.isArray() ? roster.size() : 0;
+        int padCount = roster != null && roster.isArray() ? roster.length : 0;
         string systemId = system == null ? "" : system.id;
         Vector<int> pads = SemuPlayers.assign(plan.settings, systemId, count, padCount);
         JSONValue definition = plan.input == null ? JSONValue.makeObject() : plan.input.definition;
@@ -166,10 +166,10 @@ class SemuPlayers {
         JSONValue result = JSONValue.makeArray();
         JSONValue players = SemuPlayers.rows(plan, system, emulator);
         JSONValue declared = SemuPlayers.layouts(system);
-        for (int index = 0; index < players.size(); index++) {
+        for (int index = 0; index < players.length; index++) {
             JSONValue player = players.at(index);
             if (SemuJson.textAt(player, "connected").isEmpty()) { continue; }
-            for (int layout = 0; layout < declared.size(); layout++) {
+            for (int layout = 0; layout < declared.length; layout++) {
                 JSONValue? fields = SemuPlayers.layoutRow(emulator, SemuJson.textAt(declared.at(layout), "id"));
                 if (fields == null || SemuJson.textAt(fields, "apply") != "live") { continue; }
                 JSONValue row = JSONValue.parse(player.stringify());

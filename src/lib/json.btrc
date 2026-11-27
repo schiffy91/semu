@@ -42,7 +42,7 @@ class SemuJson {
     class Vector<string> strings(JSONValue? value) {
         Vector<string> result = [];
         if (value == null || !value.isArray()) { return result; }
-        for (int index = 0; index < value.size(); index++) {
+        for (int index = 0; index < value.length; index++) {
             string item = SemuJson.text(value.at(index));
             if (!item.isEmpty()) { result.push(item); }
         }

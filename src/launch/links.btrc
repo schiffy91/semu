@@ -21,7 +21,7 @@ class SemuStateLinks {
         JSONValue links = SemuJson.get(platform, "state.links");
         if (links == null || !links.isArray()) { return true; }
         string stateRoot = plan.path("state_root");
-        for (int index = 0; index < links.size(); index++) {
+        for (int index = 0; index < links.length; index++) {
             JSONValue link = links.at(index);
             string target = SemuPaths.normalize(plan.tokens.resolve(SemuJson.textAt(link, "target")));
             string library = SemuPaths.normalize(plan.tokens.resolve(SemuJson.textAt(link, "library")));

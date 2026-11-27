@@ -105,7 +105,7 @@ class SemuLaunchPlan {
         result.set("notice", JSONValue.makeString(self.notice));
         result.set("mods", SemuJson.array(self.mods));
         Vector<string> players = [];
-        for (int player0 = 0; player0 < self.players.count && player0 < self.players.pads.size(); player0++) { players.push(self.players.row(player0)); }
+        for (int player0 = 0; player0 < self.players.count && player0 < self.players.pads.length; player0++) { players.push(self.players.row(player0)); }
         result.set("players", SemuJson.array(players));  // the players page's rows as dealt at launch
         result.set("quit_chord_window_ms", JSONValue.makeInt(self.chordWindowMs));
         JSONValue quitButtons = JSONValue.makeArray();
@@ -142,7 +142,7 @@ class SemuLauncher {
         JSONValue options = SemuJson.get(platform, "retroarch.core_options." + core);
         int scale = system == null ? 1 : SemuRenderScale.current(plan, system, SemuRenderScale.choices(plan, system, SemuRenderScaleSpec(platform, core)));  // 1 where the core takes none
         if (options != null && options.isArray()) {
-            for (int index = 0; index < options.size(); index++) {
+            for (int index = 0; index < options.length; index++) {
                 JSONValue option = options.at(index);
                 if (option.has("aspect") && SemuJson.textAt(option, "aspect") != "standard") { continue; }
                 string kind = SemuJson.textAt(option, "source.kind");
@@ -217,7 +217,7 @@ class SemuLauncher {
         Vector<string> result = [];
         for group in ["hotkeys.keymap", "actions.native", "actions.external"] {
             JSONValue rows = SemuJson.get(emulator.profile, group);
-            for (int index = 0; rows.isArray() && index < rows.size(); index++) {
+            for (int index = 0; rows.isArray() && index < rows.length; index++) {
                 string action = SemuJson.textAt(rows.at(index), "action");
                 string chord = SemuJson.textAt(rows.at(index), "native_chord");
                 if (!action.isEmpty() && !chord.isEmpty() && emulator.actions.contains(action)) { result.push(action + "=" + chord); }

@@ -43,7 +43,7 @@ class SteamControllerSpecText {  // pieces of a rendered template
 
     class JSONValue template(SteamInputDocument document, string identifier) {
         JSONValue templates = document.templates();
-        for (int index = 0; index < templates.size(); index++) { if (SemuJson.textAt(templates.at(index), "id") == identifier) { return templates.at(index); } }
+        for (int index = 0; index < templates.length; index++) { if (SemuJson.textAt(templates.at(index), "id") == identifier) { return templates.at(index); } }
         return JSONValue.makeObject();
     }
 }
@@ -76,12 +76,12 @@ class SteamControllerSpecRadial {  // the quick ring, the menu radial and how a 
             string radial = SteamControllerSpecText.group(vdf, identifier);
             contract.contains(radial, "\"touchmenu_button_fire_type\" \"1\"", "a slot fires when the pad click on its icon is released (Steam's button release)");
             contract.contains(radial, "\"settings\" { \"haptic_intensity\" \"2\" }", "each radial button ticks as Steam's own radials do");
-            contract.expect(SteamControllerSpecText.icons(radial).size() >= 4 && SteamControllerSpecText.distinct(SteamControllerSpecText.icons(radial)), "radial " + identifier + " shows a different icon on every button: " + SteamControllerSpecText.icons(radial).join(" "));
+            contract.expect(SteamControllerSpecText.icons(radial).length >= 4 && SteamControllerSpecText.distinct(SteamControllerSpecText.icons(radial)), "radial " + identifier + " shows a different icon on every button: " + SteamControllerSpecText.icons(radial).join(" "));
         }
         for needle in ["key_press LEFT_SHIFT, Next Bezel, semu-bezel.png", "key_press B, Next Bezel, semu-bezel.png", "key_press LEFT_SHIFT, Next Shader, semu-shader.png", "key_press V, Next Shader, semu-shader.png"] { contract.contains(quick, needle, "Next Bezel and Next Shader press Ctrl+Shift+B and Ctrl+Shift+V"); }
         contract.contains(menu, "key_press R, Reset to Default, semu-reset.png", "Reset to Default presses Ctrl+Shift+R");
         JSONValue templates = document.templates();
-        for (int index = 0; index < templates.size(); index++) { contract.lacks(SteamInputVdf.render(document, templates.at(index)), "key_press ESCAPE", "no template presses Esc, which exits RetroArch"); }
+        for (int index = 0; index < templates.length; index++) { contract.lacks(SteamInputVdf.render(document, templates.at(index)), "key_press ESCAPE", "no template presses Esc, which exits RetroArch"); }
     }
 }
 
@@ -144,7 +144,7 @@ class SteamControllerSpecLayouts {  // the new controller carries the Deck layou
             contract.contains(SteamControllerSpecText.group(vdf, "5"), "TRIGGER_RIGHT, , \" } } } } } \"settings\" { \"output_trigger\" \"2\" }", "the right trigger stays analog, as in Valve's templates");
         }
         JSONValue templates = document.templates();
-        for (int index = 0; index < templates.size(); index++) {
+        for (int index = 0; index < templates.length; index++) {
             SteamInputController controller = SteamInputController(document, SemuJson.textAt(templates.at(index), "controller"));
             Vector<string> problems = SteamInputVocabulary.problems(controller, SteamInputVdf.render(document, templates.at(index)), "");
             contract.expect(problems.isEmpty() && !SteamInputVocabulary.inputs(gordon).isEmpty(), "every input and source " + SemuJson.textAt(templates.at(index), "id") + " emits is in its controller's vocabulary: " + problems.join("; "));

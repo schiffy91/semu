@@ -84,7 +84,7 @@ class SemuSystem {
         self.bindings = [];
         JSONValue emulators = definition.get("emulators");
         if (emulators != null && emulators.isArray()) {
-            for (int index = 0; index < emulators.size(); index++) { self.bindings.push(SemuSystemBinding(emulators.at(index))); }
+            for (int index = 0; index < emulators.length; index++) { self.bindings.push(SemuSystemBinding(emulators.at(index))); }
         }
     }
 
@@ -148,14 +148,14 @@ class SemuInput {
     public Vector<string> menuItems(string field) {  // one field of every menu.items row, in menu order
         Vector<string> every = [];
         JSONValue items = SemuJson.get(self.definition, "menu.items");
-        for (int index = 0; items != null && items.isArray() && index < items.size(); index++) { every.push(SemuJson.textAt(items.at(index), "when")); }
+        for (int index = 0; items != null && items.isArray() && index < items.length; index++) { every.push(SemuJson.textAt(items.at(index), "when")); }
         return self.menuItemsShown(field, every);
     }
 
     public Vector<string> menuItemsShown(string field, Vector<string> shown) {  // the rows this launch shows: a row with `when` only where that choice offers two or more
         Vector<string> result = [];
         JSONValue items = SemuJson.get(self.definition, "menu.items");
-        for (int index = 0; items != null && items.isArray() && index < items.size(); index++) {
+        for (int index = 0; items != null && items.isArray() && index < items.length; index++) {
             string when = SemuJson.textAt(items.at(index), "when");
             if (when.isEmpty() || shown.contains(when)) { result.push(SemuJson.textAt(items.at(index), field)); }
         }

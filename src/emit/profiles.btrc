@@ -321,7 +321,7 @@ class SemuProfileContext {
             if (!rows.isArray() || format.isEmpty()) {
                 self.diagnostics.add(self.emulator.profileFile, "compiler.line_groups." + name, "rows must be an array and format non-empty");
             } else {
-                for (int index = 0; index < rows.size(); index++) {
+                for (int index = 0; index < rows.length; index++) {
                     JSONValue row = rows.at(index);
                     if (!SemuKeyCollisions.rendered(row, self.plan.platform, self.emulator.actions)) { continue; }  // an undeclared action, or a row for another platform
                     string line = self.renderRow(format, row, index, spec.get("chord_encoding"), bindings);
@@ -349,7 +349,7 @@ class SemuProfileContext {
         Vector<SemuBindings> result = [];
         JSONValue rows = self.rowSet(SemuJson.textAt(spec, "for_each"));
         Vector<string> when = Strings.split(SemuJson.textAt(spec, "when"), ",");  // "others,connected": every named field set
-        for (int index = 0; index < rows.size(); index++) {
+        for (int index = 0; index < rows.length; index++) {
             JSONValue row = rows.at(index);
             bool shown = true;
             for field in when { if (!field.trim().isEmpty() && SemuJson.textAt(row, field.trim()).isEmpty()) { shown = false; } }
@@ -383,7 +383,7 @@ class SemuProfileContext {
         if (line.startsWith("@block:")) {
             JSONValue block = SemuJson.get(self.emulator.profile, "blocks." + bindings.render(line.substring(7, line.length - 7)));  // a row may pick its block, e.g. wiimote_${dolphin_aim}_body
             if (block.isArray()) {
-                for (int index = 0; index < block.size(); index++) { self.renderLine(output, block.at(index), bindings, groups); }
+                for (int index = 0; index < block.length; index++) { self.renderLine(output, block.at(index), bindings, groups); }
             }
             return;
         }
@@ -403,7 +403,7 @@ class SemuProfileContext {
         }
         if (value.isArray()) {
             JSONValue result = JSONValue.makeArray();
-            for (int index = 0; index < value.size(); index++) {
+            for (int index = 0; index < value.length; index++) {
                 JSONValue item = value.at(index);
                 if (item.isObject() && item.has("for_each")) {  // one element per row
                     for rowBindings in self.each(item, bindings) { result.push(self.renderJson(item.get("item"), rowBindings)); }
@@ -470,7 +470,7 @@ class SemuProfiles {
         SemuBindings groups = context.lineGroups(bindings);
         JSONValue files = emulator.profile.get("files");
         if (files == null || !files.isArray()) { return result; }
-        for (int index = 0; index < files.size(); index++) {
+        for (int index = 0; index < files.length; index++) {
             JSONValue file = files.at(index);
             if (!file.has("for_each")) {
                 SemuProfiles.renderFile(result, context, file, index, bindings, groups);
@@ -497,7 +497,7 @@ class SemuProfiles {
             Vector<string> lines = [];
             JSONValue declared = file.get("lines");
             if (declared != null && declared.isArray()) {
-                for (int line = 0; line < declared.size(); line++) { context.renderLine(lines, declared.at(line), bindings, groups); }
+                for (int line = 0; line < declared.length; line++) { context.renderLine(lines, declared.at(line), bindings, groups); }
             }
             content = lines.join("\n") + "\n";
         }

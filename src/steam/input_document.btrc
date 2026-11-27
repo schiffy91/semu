@@ -42,7 +42,7 @@ class SteamInputDocument {  // the shared Steam Input definition: actions, radia
     public string hotkeyAction(string button) {
         JSONValue bindings = self.root.get("hotkey_bindings");
         if (bindings == null || !bindings.isArray()) { return ""; }
-        for (int index = 0; index < bindings.size(); index++) {
+        for (int index = 0; index < bindings.length; index++) {
             if (SemuJson.textAt(bindings.at(index), "button") == button) { return SemuJson.textAt(bindings.at(index), "action"); }
         }
         return "";
@@ -63,7 +63,7 @@ class SteamInputDocument {  // the shared Steam Input definition: actions, radia
 
     public JSONValue? defaultTemplate() {  // the one template installed as every user's profile
         JSONValue templates = self.templates();
-        for (int index = 0; templates.isArray() && index < templates.size(); index++) {
+        for (int index = 0; templates.isArray() && index < templates.length; index++) {
             if (SemuJson.boolAt(templates.at(index), "default", false)) { return templates.at(index); }
         }
         return null;
@@ -74,14 +74,14 @@ class SteamInputDocument {  // the shared Steam Input definition: actions, radia
     public Vector<string> boundActions() {  // all a binding can send as keys: hotkeys, rings, centres (pages switch presets)
         Vector<string> actions = [];
         JSONValue bindings = self.root.get("hotkey_bindings");
-        for (int index = 0; bindings != null && bindings.isArray() && index < bindings.size(); index++) { actions.push(SemuJson.textAt(bindings.at(index), "action")); }
+        for (int index = 0; bindings != null && bindings.isArray() && index < bindings.length; index++) { actions.push(SemuJson.textAt(bindings.at(index), "action")); }
         for radial in self.radials() {
             for slot in self.slots(radial + "_slots") { if (self.page(slot) == null) { actions.push(slot); } }
             string center = self.center(radial + "_center");
             if (!center.isEmpty() && self.page(center) == null) { actions.push(center); }
         }
         JSONValue layers = self.layers();
-        for (int index = 0; layers.isArray() && index < layers.size(); index++) {
+        for (int index = 0; layers.isArray() && index < layers.length; index++) {
             for slot in SemuJson.strings(layers.at(index).get("slots")) { actions.push(slot); }
             if (!SemuJson.textAt(layers.at(index), "center").isEmpty()) { actions.push(SemuJson.textAt(layers.at(index), "center")); }
         }

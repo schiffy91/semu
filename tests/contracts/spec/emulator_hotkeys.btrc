@@ -24,7 +24,7 @@ class EmulatorHotkeyTools {
             JSONValue spec = groups.get(name);
             if (SemuJson.textAt(spec, "kind") == "collisions") { continue; }
             JSONValue rows = SemuJson.get(emulator.profile, SemuJson.textAt(spec, "rows"));
-            for (int index = 0; rows.isArray() && index < rows.size(); index++) { result.push(rows.at(index)); }
+            for (int index = 0; rows.isArray() && index < rows.length; index++) { result.push(rows.at(index)); }
         }
         return result;
     }
@@ -53,7 +53,7 @@ class EmulatorHotkeyOwnership {  // ui.menu*, visual.* and (where the supervisor
                 contract.expect(!SemuActionRouter.semuOwned(action) || action == "app.quit", emulatorId + " declares no Semu-owned action but quit: " + action);
             }
             JSONValue rows = EmulatorHotkeyTools.compiled(emulator);
-            for (int index = 0; index < rows.size(); index++) {
+            for (int index = 0; index < rows.length; index++) {
                 string action = SemuJson.textAt(rows.at(index), "action");
                 if (!SemuActionRouter.semuOwned(action)) { continue; }
                 Vector<string> platforms = SemuJson.strings(rows.at(index).get("platforms"));
@@ -85,16 +85,16 @@ class EmulatorHotkeyDefaults {  // a native default that shares a Semu chord is 
         contract.expect(bound == own.length, f"{target} azahar binds exactly Semu's {own.length} rows: {bound}");
         contract.lacks(main, "[Shortcuts]", target + " azahar writes no [Shortcuts] group, which it never reads");
         JSONValue defaults = SemuJson.get(emulator.profile, "native_shortcuts.defaults");
-        contract.expect(defaults.isArray() && defaults.size() == 43, target + " azahar vendors all 43 default_hotkeys rows");
+        contract.expect(defaults.isArray() && defaults.length == 43, target + " azahar vendors all 43 default_hotkeys rows");
         int blanked = 0;
-        for (int index = 0; defaults.isArray() && index < defaults.size(); index++) {
+        for (int index = 0; defaults.isArray() && index < defaults.length; index++) {
             string setting = SemuJson.textAt(defaults.at(index), "setting");
             if (!chords.contains(SemuJson.textAt(defaults.at(index), "key")) || own.contains(setting)) { continue; }
             blanked++;
             contract.contains(main, "Shortcuts\\" + setting + "\\KeySeq=\nShortcuts\\" + setting + "\\KeySeq\\default=false\n", target + " azahar writes its colliding default empty");
         }
         Vector<string> pinned = [];
-        for (int index = 0; defaults.isArray() && index < defaults.size(); index++) { pinned.push(SemuJson.textAt(defaults.at(index), "setting") + "=" + SemuJson.textAt(defaults.at(index), "key")); }
+        for (int index = 0; defaults.isArray() && index < defaults.length; index++) { pinned.push(SemuJson.textAt(defaults.at(index), "setting") + "=" + SemuJson.textAt(defaults.at(index), "key")); }
         for pair in ["Main%20Window\\Audio%20Mute\\Unmute=Ctrl+M", "Main%20Window\\Decrease%203D%20Factor=Ctrl+-", "Main%20Window\\Increase%203D%20Factor=Ctrl++", "Main%20Window\\Multiplayer%20Browse%20Public%20Rooms=Ctrl+B", "Main%20Window\\Toggle%20Frame%20Advancing=Ctrl+A", "Main%20Window\\Toggle%20Status%20Bar=Ctrl+S", "Main%20Window\\Exit%20Fullscreen=Esc", "Main%20Window\\Exit%20Azahar=Ctrl+Q"] {
             contract.expect(pinned.contains(pair), target + " azahar vendors config.cpp:59-102's colliding default " + pair);
         }
@@ -133,7 +133,7 @@ class EmulatorHotkeyFixed {  // compiled-in shortcuts: the same action as the Se
             SemuEmulator emulator = fixture.emulatorOf(emulatorId);
             JSONValue fixed = SemuJson.get(emulator.profile, "native_shortcuts.fixed");
             Vector<string> fixedKeys = [];
-            for (int index = 0; fixed.isArray() && index < fixed.size(); index++) {
+            for (int index = 0; fixed.isArray() && index < fixed.length; index++) {
                 JSONValue row = fixed.at(index);
                 string key = SemuJson.textAt(row, "key");
                 fixedKeys.push(key + "=" + SemuJson.textAt(row, "action"));
@@ -145,7 +145,7 @@ class EmulatorHotkeyFixed {  // compiled-in shortcuts: the same action as the Se
             }
             for group in ["hotkeys.keymap", "actions.native", "actions.external"] {
                 JSONValue rows = SemuJson.get(emulator.profile, group);
-                for (int index = 0; rows.isArray() && index < rows.size(); index++) {
+                for (int index = 0; rows.isArray() && index < rows.length; index++) {
                     string native = SemuJson.textAt(rows.at(index), "native_chord");
                     if (native.isEmpty()) { continue; }
                     string action = SemuJson.textAt(rows.at(index), "action");
@@ -170,7 +170,7 @@ class EmulatorHotkeySteam {  // Esc quits RetroArch on macOS and leaves Cemu's f
         JSONValue root = SemuJson.readFile(PathTools.join(fixture.project, "config/input/steam/steam_input.json"));
         JSONValue bindings = root.get("hotkey_bindings");
         string rightStick = "";
-        for (int index = 0; index < bindings.size(); index++) {
+        for (int index = 0; index < bindings.length; index++) {
             contract.expect(SemuJson.textAt(bindings.at(index), "action") != "ui.escape", "no hotkey binding sends Escape");
             if (SemuJson.textAt(bindings.at(index), "button") == "R3") { rightStick = SemuJson.textAt(bindings.at(index), "action"); }
         }
@@ -179,7 +179,7 @@ class EmulatorHotkeySteam {  // Esc quits RetroArch on macOS and leaves Cemu's f
         contract.expect(!quick.contains("ui.escape") && quick.contains("state.prev") && quick.contains("state.next"), "the quick radial steps the slot both ways and sends no Escape");
         SteamInputDocument document = SteamInputDocument(root);
         JSONValue templates = root.get("templates");
-        for (int index = 0; index < templates.size(); index++) {
+        for (int index = 0; index < templates.length; index++) {
             string vdf = SteamInputVdf.render(document, templates.at(index));
             contract.lacks(vdf, "key_press ESCAPE", "the rendered template presses no Esc");
             contract.contains(vdf, "key_press J, Previous State Slot, semu-previous.png", "the radial's previous slot presses Ctrl+J");

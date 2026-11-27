@@ -117,7 +117,7 @@ class VisualCycleNothing {  // Wii U (M14 item 5): no bezel and no shader to cho
 class VisualCycleMenu {  // the BEZEL and SHADER rows: confirm or right steps on, left steps back, the menu stays open
     class void run(Contract contract, Fixture fixture) {
         SemuLaunchPlan launch = VisualCycleBed.launch(fixture, "menu", "");
-        contract.expect(launch.menuActions.size() == 9 && launch.menuActions.get(4) == "visual.bezel.next" && launch.menuActions.get(5) == "visual.shader.next" && launch.menuLabels.get(4) == "BEZEL" && launch.menuLabels.get(5) == "SHADER" && launch.menuLabels.get(6) == "FIT" && launch.menuLabels.get(7) == "RESET TO DEFAULT", "the nds menu's fifth to eighth rows are BEZEL, SHADER, FIT and RESET TO DEFAULT, nine rows in all (no ASPECT: one output)");
+        contract.expect(launch.menuActions.length == 9 && launch.menuActions.get(4) == "visual.bezel.next" && launch.menuActions.get(5) == "visual.shader.next" && launch.menuLabels.get(4) == "BEZEL" && launch.menuLabels.get(5) == "SHADER" && launch.menuLabels.get(6) == "FIT" && launch.menuLabels.get(7) == "RESET TO DEFAULT", "the nds menu's fifth to eighth rows are BEZEL, SHADER, FIT and RESET TO DEFAULT, nine rows in all (no ASPECT: one output)");
         struct SemuInputDevice pad;
         memset(&pad, 0, sizeof(pad));
         pad.gamepad = 1;
@@ -204,7 +204,7 @@ class VisualCycleToasts {  // input.json's toast templates reach the renderer; t
         SemuLaunchPlan launch = LaunchSpecTools.retroarchPlan(fixture);
         contract.expect(launch.environment.contains("SEMU_MENU_ACTIONS=" + launch.menuActions.join("|")) && launch.environment.contains("SEMU_MENU_ITEMS=" + launch.menuLabels.join("|")), "the renderer gets the menu's labels and actions in the same order");
         contract.expect(launch.environment.contains("SEMU_MENU_TOASTS=" + toasts), "the renderer gets every toast template");
-        contract.expect(launch.variants.written && launch.variants.bezel.ids.size() == 2 && launch.variants.bezel.current() == "dmg" && launch.variants.shader.current() == "dmg", "a RetroArch gb launch carries its choices: dmg, none");
+        contract.expect(launch.variants.written && launch.variants.bezel.ids.length == 2 && launch.variants.bezel.current() == "dmg" && launch.variants.shader.current() == "dmg", "a RetroArch gb launch carries its choices: dmg, none");
         contract.expect(FileSystem.isFile(PathTools.join(launch.stateDir, RendererActionJournal.variantsFileName())), "the launch writes the variants file beside the action journal");
     }
 }

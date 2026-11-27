@@ -57,20 +57,12 @@ class LiveVariantTools {
     }
 
     class string cliOutput(Vector<string> words, string path) {  // runs semu with stdout in PATH; its text, "" on failure
-        char storage[8192];
-        char* arguments[16];
-        int offset = 0;
-        for (int index = 0; index < words.length && index < 16; index++) {
-            snprintf(storage + offset, (size_t)(8192 - offset), "%s", words.get(index));
-            arguments[index] = storage + offset;
-            offset += (int)strlen(storage + offset) + 1;
-        }
         fflush(stdout);
         int saved = dup(1);
         int flags = (int)O_WRONLY | (int)O_CREAT | (int)O_TRUNC;
         int sink = open(path, flags, 0o644);
         dup2(sink, 1);
-        int code = SemuCli(CLIArgs(words.length, arguments)).run();
+        int code = SemuCli(CLIArgs.from(words.drop(1), words.first())).run();
         fflush(stdout);
         dup2(saved, 1);
         close(saved);

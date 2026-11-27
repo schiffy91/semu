@@ -14,7 +14,7 @@ class SemuKeyCollisions {
 
     class Vector<string> settings(JSONValue rows, string platform, Vector<string> actions) {  // settings of the rows rendered here, e.g. Semu's keymap
         Vector<string> result = [];
-        for (int index = 0; rows != null && rows.isArray() && index < rows.size(); index++) {
+        for (int index = 0; rows != null && rows.isArray() && index < rows.length; index++) {
             JSONValue row = rows.at(index);
             string setting = SemuJson.textAt(row, "setting");
             if (!setting.isEmpty() && SemuKeyCollisions.rendered(row, platform, actions)) { result.push(setting); }
@@ -28,7 +28,7 @@ class SemuKeyCollisions {
 
     class Vector<string> lines(JSONValue rows, Vector<string> chordKeys, Vector<string> excluded, Vector<string> always, string format) {  // one line per colliding default, in vendored order
         Vector<string> result = [];
-        for (int index = 0; rows != null && rows.isArray() && index < rows.size(); index++) {
+        for (int index = 0; rows != null && rows.isArray() && index < rows.length; index++) {
             JSONValue row = rows.at(index);
             string setting = SemuJson.textAt(row, "setting");
             if (setting.isEmpty() || excluded.contains(setting) || !SemuKeyCollisions.collides(row, chordKeys, always)) { continue; }

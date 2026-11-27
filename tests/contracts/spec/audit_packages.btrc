@@ -18,7 +18,7 @@ class AuditPackagesSpecContract {
 
     class string declared(Fixture fixture, string systemId, string variantId) {  // the variant's own package, "" when the system declares no such variant
         JSONValue variants = fixture.systemOf(systemId).bezels.get("variants");
-        for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+        for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == variantId) { return SemuJson.textAt(variants.at(index), "bezel"); }
         }
         return "";
@@ -70,7 +70,7 @@ class AuditPackagesSpecContract {
         Vector<string> absent = [];
         for systemId in fixture.model.systemIds() {
             JSONValue variants = fixture.systemOf(systemId).bezels.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
                 for state in ["game", "bezel", "game_fractional", "bezel_fractional"] {  // the four Fit states (M16 item 5), each at both sizes
                     string cell = systemId + ":" + SemuJson.textAt(variants.at(index), "id") + ":" + state;
                     int rows = 0;

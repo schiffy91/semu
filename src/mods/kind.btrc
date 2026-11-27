@@ -136,7 +136,7 @@ class SemuModKind {
         self.titlePath = SemuJson.textAt(definition, "title_settings.path");
         self.titleLines = [];
         JSONValue lines = SemuJson.get(definition, "title_settings.lines");
-        for (int index = 0; lines.isArray() && index < lines.size(); index++) { self.titleLines.push(SemuJson.text(lines.at(index))); }
+        for (int index = 0; lines.isArray() && index < lines.length; index++) { self.titleLines.push(SemuJson.text(lines.at(index))); }
         self.entryFormat = SemuJson.textAt(definition, "entry_lines.format");
         self.entryEscape = SemuJson.textAt(definition, "entry_lines.escape");
         self.migrateFrom = [];
@@ -148,7 +148,7 @@ class SemuModKind {
     class Vector<SemuModKind> declared(SemuPlan plan, SemuEmulator emulator) {  // the caller has bound state_root to this emulator
         Vector<SemuModKind> result = [];
         JSONValue kinds = SemuJson.get(SemuModKind.declaration(plan, emulator), "kinds");
-        for (int index = 0; kinds.isArray() && index < kinds.size(); index++) {
+        for (int index = 0; kinds.isArray() && index < kinds.length; index++) {
             if (kinds.at(index).isObject()) { result.push(SemuModKind(emulator.id, kinds.at(index), plan.tokens)); }
         }
         return result;

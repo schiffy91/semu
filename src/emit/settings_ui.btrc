@@ -78,7 +78,7 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
         Vector<string> result = [];
         JSONValue? variants = manifest == null ? null : manifest.get("variants");
         if (variants == null || !variants.isArray()) { return result; }
-        for (int index = 0; index < variants.size(); index++) {
+        for (int index = 0; index < variants.length; index++) {
             string identifier = SemuJson.textAt(variants.at(index), "id");
             if (!identifier.isEmpty() && !result.contains(identifier)) { result.push(identifier); }
         }
@@ -88,7 +88,7 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
     class Vector<string> renderScales(SemuSystem system) {  // the system's declared render scales as the settings save them: 1x, 2x
         Vector<string> result = [];
         JSONValue declared = SemuJson.get(system.definition, "display.render_scale.choices");
-        for (int index = 0; declared.isArray() && index < declared.size(); index++) {
+        for (int index = 0; declared.isArray() && index < declared.length; index++) {
             JSONValue entry = declared.at(index);
             if (entry.isInt() && entry.asInt() >= 1) { result.push(SemuRenderScale.id(entry.asInt())); }
         }
@@ -134,7 +134,7 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
             if (system == null) { continue; }  // plan.systems came from the model
             JSONValue layouts = SemuJson.get(system.definition, "controllers.layouts");
             Vector<string> ids = [];
-            for (int index = 0; layouts != null && layouts.isArray() && index < layouts.size(); index++) { ids.push(SemuJson.textAt(layouts.at(index), "id")); }
+            for (int index = 0; layouts != null && layouts.isArray() && index < layouts.length; index++) { ids.push(SemuJson.textAt(layouts.at(index), "id")); }
             if (ids.length < 2) { continue; }
             string setting = "input.systems." + systemId + ".players.1.layout";
             fields.push(SemuSettingsUi.choice(plan.settings, setting, SemuSettingsUi.upper(system.name) + " P1 CONTROLLER", ids, SemuJson.textAt(system.definition, "controllers.default")));
@@ -164,7 +164,7 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
         JSONValue sections = JSONValue.makeArray();
         sections.push(SemuSettingsUi.page("visuals", "VISUALS", visuals));
         sections.push(SemuSettingsUi.page("library", "LIBRARY", library));
-        if (systems.size() > 0) {
+        if (systems.length > 0) {
             JSONValue menu = JSONValue.makeObject();
             menu.set("kind", JSONValue.makeString("menu"));
             menu.set("id", JSONValue.makeString("systems"));
@@ -173,7 +173,7 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
             sections.push(menu);
         }
         JSONValue input = SemuSettingsUi.controllerFields(model, plan);
-        if (input.size() > 0) { sections.push(SemuSettingsUi.page("input", "INPUT", input)); }
+        if (input.length > 0) { sections.push(SemuSettingsUi.page("input", "INPUT", input)); }
         JSONValue general = SemuSettingsUi.page("interface", "INTERFACE", interfaceFields);
         JSONValue generalCommands = JSONValue.makeArray();
         generalCommands.push(SemuSettingsUi.command("reset-settings", "RESET ALL SETTINGS", ["settings", "reset"]));

@@ -40,7 +40,7 @@ class SteamInputSpecAutoconfig {  // the SDL index-0 pad RetroArch sees on the D
         contract.expect(lines.contains("input_enable_hotkey_btn = \"nul\""), "autoconfig profile leaves the hotkey button unbound: " + device);
         for group in ["gameplay_mapping", "gameplay_labels"] {
             JSONValue mapping = contractSection.get(group);
-            bool complete = mapping != null && mapping.isObject() && mapping.size() > 0;
+            bool complete = mapping != null && mapping.isObject() && mapping.length > 0;
             if (complete) {
                 for key in mapping.keys() {
                     if (!lines.contains(key + " = \"" + SemuJson.textAt(mapping, key) + "\"")) { complete = false; }
@@ -62,8 +62,8 @@ class SteamInputSpecAutoconfig {  // the SDL index-0 pad RetroArch sees on the D
         contract.expect(!identity.has("reservation") && !FileSystem.readText(path).contains("exclusive player-one reservation"), "autoconfig reserves no player by device name");
         contract.expect(names.length == 2 && names.contains("Steam Virtual Gamepad") && names.contains("Microsoft X-Box 360 pad 0"), "autoconfig accepts exactly the two SDL names of the Steam pad");
         JSONValue profiles = root.get("profiles");
-        contract.expect(profiles != null && profiles.isArray() && profiles.size() == 2, "autoconfig declares one profile per accepted name");
-        for (int index = 0; profiles != null && profiles.isArray() && index < profiles.size(); index++) {
+        contract.expect(profiles != null && profiles.isArray() && profiles.length == 2, "autoconfig declares one profile per accepted name");
+        for (int index = 0; profiles != null && profiles.isArray() && index < profiles.length; index++) {
             SteamInputSpecAutoconfig.profile(contract, profiles.at(index), contractSection);
         }
         string packageText = SteamInputSpecFiles.source(fixture, "config/emulators/retroarch/package.json");
@@ -129,7 +129,7 @@ class SteamInputSpecTable {  // every rendered template: semantic radials, isola
         SteamInputDocument document = SteamInputDocument(root);
         JSONValue templates = root.get("templates");
         int defaults = 0;
-        for (int index = 0; index < templates.size(); index++) {
+        for (int index = 0; index < templates.length; index++) {
             if (SemuJson.boolAt(templates.at(index), "default", false)) { defaults++; }
             string vdf = SteamInputVdf.render(document, templates.at(index));
             contract.contains(vdf, "\"title\"\t\t\"" + SemuJson.textAt(templates.at(index), "title") + "\"", "each template carries its own title");
@@ -141,7 +141,7 @@ class SteamInputSpecTable {  // every rendered template: semantic radials, isola
             SteamInputSpecTable.gamepad(contract, vdf);
             SteamInputSpecTable.wiiLayer(contract, vdf);
         }
-        contract.expect(templates.size() == 4 && defaults == 1 && SemuJson.textAt(document.defaultTemplate(), "id") == "neptune_full", "two Deck templates and one per Steam Controller, the Deck FULL one the default");
+        contract.expect(templates.length == 4 && defaults == 1 && SemuJson.textAt(document.defaultTemplate(), "id") == "neptune_full", "two Deck templates and one per Steam Controller, the Deck FULL one the default");
         contract.expect(SteamInputRules.problems(document).isEmpty(), "the shipped definition passes its own rules");
     }
 }

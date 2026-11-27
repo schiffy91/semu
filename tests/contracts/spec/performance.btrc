@@ -68,7 +68,7 @@ class PerformanceSpecDolphin {
         JSONValue document = SemuSettingsUi.document(fixture.model, plan);
         JSONValue fields = SemuJson.get(document, "sections").at(0).get("fields");
         bool offered = false;
-        for (int index = 0; index < fields.size(); index++) {
+        for (int index = 0; index < fields.length; index++) {
             JSONValue field = fields.at(index);
             if (SemuJson.textAt(field, "key") == "visual.performance_overlay") { offered = SemuJson.textAt(field, "type") == "boolean" && SemuJson.boolAt(field, "value", false); }
         }
@@ -81,7 +81,7 @@ class PerformanceSpecSwitch {
         SemuDiagnostics diagnostics = SemuDiagnostics();
         JSONValue config = JSONValue.parse(PerformanceSpecRender.file(fixture, target, settings, "ryujinx", "config/Ryujinx/Config.json", diagnostics));
         JSONValue? players = config == null || config.isError() ? null : config.get("input_config");
-        JSONValue player = players != null && players.isArray() && players.size() == 1 ? players.at(0) : JSONValue.makeObject();
+        JSONValue player = players != null && players.isArray() && players.length == 1 ? players.at(0) : JSONValue.makeObject();
         JSONValue? docked = config == null || config.isError() ? null : config.get("docked_mode");
         bool handheld = mode == "handheld";
         bool undocked = docked != null && docked.isBool() && !docked.asBool();

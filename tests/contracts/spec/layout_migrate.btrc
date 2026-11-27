@@ -97,7 +97,7 @@ class LayoutMigrateSpecContract {
         LayoutMigrateSpecBed bed = LayoutMigrateSpecBed(fixture, "layout-migrate");
         bed.library();
         bed.emulatorState();
-        contract.expect(bed.table.isObject() && SemuJson.strings(bed.table.get("keep")).contains("saves") && bed.table.get("library").size() > 20 && bed.table.get("state").size() > 10, "config/migrations/layout.json names the library's folders and every move");
+        contract.expect(bed.table.isObject() && SemuJson.strings(bed.table.get("keep")).contains("saves") && bed.table.get("library").length > 20 && bed.table.get("state").length > 10, "config/migrations/layout.json names the library's folders and every move");
         string before = LayoutMigrateSpecContract.tree(bed.root) + LayoutMigrateSpecContract.tree(bed.state);
         SemuLayoutMigration preview = bed.migration(true);
         contract.expect(preview.refusal().isEmpty() && preview.run() && preview.moved > 20 && !preview.done(), "a dry run lists the moves: " + preview.summary());

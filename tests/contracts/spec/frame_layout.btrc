@@ -153,7 +153,7 @@ class FrameLayoutSpecContract {
             bool pinned = false;
             JSONValue pins = SemuJson.get(azahar.definition, "platforms." + platform + ".graphics.extra_pins");
             if (pins == null || !pins.isArray()) { pins = JSONValue.makeArray(); }
-            for (int index = 0; index < pins.size(); index++) {
+            for (int index = 0; index < pins.length; index++) {
                 if (SemuJson.textAt(pins.at(index), "key") == "use_integer_scaling") { pinned = SemuJson.textAt(pins.at(index), "value") == "true"; }
             }
             contract.expect(pinned == SemuJson.boolAt(settings, "render_frame_integer", false),

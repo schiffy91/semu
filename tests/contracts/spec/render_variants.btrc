@@ -77,19 +77,11 @@ class RenderVariantTools {
     }
 
     class bool cliQuietly(Vector<string> words) {  // runs semu with stdout sent to /dev/null; true on exit 0
-        char storage[8192];  // every word back to back, each NUL-terminated
-        char* arguments[16];
-        int offset = 0;
-        for (int index = 0; index < words.length && index < 16; index++) {
-            snprintf(storage + offset, (size_t)(8192 - offset), "%s", words.get(index));
-            arguments[index] = storage + offset;
-            offset += (int)strlen(storage + offset) + 1;
-        }
         fflush(stdout);
         int saved = dup(1);
         int sink = open("/dev/null", O_WRONLY);
         dup2(sink, 1);
-        int code = SemuCli(CLIArgs(words.length, arguments)).run();
+        int code = SemuCli(CLIArgs.from(words.drop(1), words.first())).run();
         fflush(stdout);
         dup2(saved, 1);
         close(saved);
@@ -164,12 +156,12 @@ class RenderVariantCompleteness {  // every system, every combination: only scop
             }
             for kind in ["bezel", "shader"] {
                 SemuVariantChoice choice = SemuRenderVariants.choice(fixture.plan, system, kind);
-                bool labelsFit = choice.labels.size() == choice.ids.size();
+                bool labelsFit = choice.labels.length == choice.ids.length;
                 for label in choice.labels {
                     for (int index = 0; index < label.length; index++) { if (!SemuRenderVariants.drawable(label.charAt(index))) { labelsFit = false; } }
                     if (label.isEmpty() || label.length > RendererVariantKeys.labelCapacity()) { labelsFit = false; }
                 }
-                contract.expect(labelsFit && choice.ids.size() <= RendererVariantKeys.choiceCapacity() && (choice.ids.isEmpty() || (choice.ids.get(choice.ids.size() - 1) == "none" && choice.labels.get(choice.labels.size() - 1) == "OFF")), systemId + " " + kind + ": labels the renderer can draw, at most ten choices, none last as OFF");
+                contract.expect(labelsFit && choice.ids.length <= RendererVariantKeys.choiceCapacity() && (choice.ids.isEmpty() || (choice.ids.get(choice.ids.length - 1) == "none" && choice.labels.get(choice.labels.length - 1) == "OFF")), systemId + " " + kind + ": labels the renderer can draw, at most ten choices, none last as OFF");
             }
         }
         contract.expect(sections > 300 && diagnostics.ok(), f"every combination of every system compiles cleanly ({sections} sections): " + diagnostics.render());
@@ -208,11 +200,11 @@ class RenderVariantFileSpec {  // the DS file through the CLI, the computed layo
 class RenderVariantChoiceSpec {  // a system's own choice beats the global switch in both directions, on the settings page too
     class string fieldValue(JSONValue document, string key) {
         JSONValue sections = document.get("sections");
-        for (int index = 0; index < sections.size(); index++) {
+        for (int index = 0; index < sections.length; index++) {
             JSONValue pages = SemuJson.textAt(sections.at(index), "kind") == "menu" ? sections.at(index).get("sections") : JSONValue.makeNull();
-            for (int page = 0; pages != null && pages.isArray() && page < pages.size(); page++) {
+            for (int page = 0; pages != null && pages.isArray() && page < pages.length; page++) {
                 JSONValue fields = pages.at(page).get("fields");
-                for (int field = 0; field < fields.size(); field++) { if (SemuJson.textAt(fields.at(field), "key") == key) { return SemuJson.textAt(fields.at(field), "value"); } }
+                for (int field = 0; field < fields.length; field++) { if (SemuJson.textAt(fields.at(field), "key") == key) { return SemuJson.textAt(fields.at(field), "value"); } }
             }
         }
         return "";
@@ -248,7 +240,7 @@ class RenderVariantChoiceSpec {  // a system's own choice beats the global switc
         Vector<string> deletedCompile = SemuRenderEnvironment.compile(deleted, gameBoy, "retroarch", "/state/retroarch", diagnostics);
         SemuVariantChoice deletedChoice = SemuRenderVariants.choice(deleted, gameBoy, "bezel");
         contract.expect(SemuRenderEnvironment.bezelVariantId(deleted, gameBoy) == "dmg" && deletedCompile.join("\n") == plainCompile.join("\n")
-            && deletedChoice.current() == "dmg" && deletedChoice.ids.size() == 2 && RenderVariantChoiceSpec.fieldValue(SemuSettingsUi.document(fixture.model, deleted), "visual.systems.gb.bezel_variant") == "dmg" && diagnostics.ok(),
+            && deletedChoice.current() == "dmg" && deletedChoice.ids.length == 2 && RenderVariantChoiceSpec.fieldValue(SemuSettingsUi.document(fixture.model, deleted), "visual.systems.gb.bezel_variant") == "dmg" && diagnostics.ok(),
             "a saved \"studio\" launches exactly as no choice: the DMG shell drawn, Next Bezel starting on DMG of dmg and none, the gb page showing DMG, nothing reported: " + deletedChoice.ids.join("|"));
         SemuVariantChoice none = SemuRenderVariants.choice(RenderVariantTools.plan(fixture, "{\"visual\":{\"bezels\":false}}"), gameBoy, "bezel");
         contract.expect(none.off() && none.index == 1 && none.lastReal == 0, "under a global off the launch starts on none, the On switch returning to the default");

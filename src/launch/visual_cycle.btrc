@@ -80,7 +80,7 @@ class SemuVisualCycle {
     class void toggle(SemuLaunchPlan launch, string action) {  // On/Off: none, or back to the last real choice
         SemuVariantChoice choice = launch.variants.choice(action == "visual.bezels.toggle" ? "bezel" : "shader");
         if (choice.available()) {
-            SemuVisualCycle.select(launch, choice, choice.off() ? choice.lastReal : choice.ids.size() - 1);  // none is always last
+            SemuVisualCycle.select(launch, choice, choice.off() ? choice.lastReal : choice.ids.length - 1);  // none is always last
             return;
         }
         if (launch.variants.written) {  // the launch's file names every choice and this system has none (Wii U): the renderer's NONE HERE toast, nothing flipped or saved
@@ -107,7 +107,7 @@ class SemuVisualCycle {
     }
 
     class bool menuStep(SemuLaunchPlan launch, int delta) {  // left and right on the selected value row: BEZEL, SHADER, FIT, ASPECT or SCALE
-        if (SemuSupervisorRuntime.menu_visible == 0 || SemuSupervisorRuntime.menu_selected >= launch.menuActions.size()) { return false; }
+        if (SemuSupervisorRuntime.menu_visible == 0 || SemuSupervisorRuntime.menu_selected >= launch.menuActions.length) { return false; }
         string item = launch.menuActions.get(SemuSupervisorRuntime.menu_selected);
         if (!SemuVisualCycle.cycles(item)) { return false; }
         SemuVisualCycle.step(launch, SemuVisualCycle.choice(launch, item), delta);

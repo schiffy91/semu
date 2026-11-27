@@ -35,7 +35,7 @@ class InputDevicesTools {
 
     class string source(Fixture fixture, string relative) { return FileSystem.readText(PathTools.join(fixture.project, relative)); }
 
-    class int count(string text, string needle) { return Strings.split(text, needle).size() - 1; }
+    class int count(string text, string needle) { return Strings.split(text, needle).length - 1; }
 }
 
 class InputDevicesAdopt {  // the face layout, routing source and dedupe identity come from classify()'s answers

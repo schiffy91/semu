@@ -66,7 +66,7 @@ class SaveSlotDeclarations {  // each emulator's slots, as its pinned source cyc
             bool choose = slots >= 2;
             contract.expect(choose == emulator.actions.contains("state.next") && choose == emulator.actions.contains("state.prev"), emulatorId + " steps the slot both ways exactly when it has slots to choose");
             JSONValue rows = SemuJson.get(emulator.profile, "hotkeys.keymap");
-            for (int index = 0; choose && rows.isArray() && index < rows.size(); index++) {
+            for (int index = 0; choose && rows.isArray() && index < rows.length; index++) {
                 string action = SemuJson.textAt(rows.at(index), "action");
                 if (action != "state.save" && action != "state.load") { continue; }
                 contract.expect(SemuJson.textAt(rows.at(index), "slot") == "selected", emulatorId + " " + action + " binds the selected slot, the one Semu shows");

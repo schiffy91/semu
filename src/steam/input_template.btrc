@@ -48,7 +48,7 @@ class SteamInputTemplates {  // templates, icons, user profiles and their config
         SteamInputDocument document = SteamInputDocument(root);
         JSONValue templates = document.templates();
         SemuPaths.prepareDirectory(outputDirectory);
-        for (int index = 0; index < templates.size(); index++) {
+        for (int index = 0; index < templates.length; index++) {
             JSONValue template = templates.at(index);
             string file = PathTools.join(outputDirectory, SemuJson.textAt(template, "output"));
             if (!SemuPaths.writeOwned(outputDirectory, file, SteamInputVdf.render(document, template))) {

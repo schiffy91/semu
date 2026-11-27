@@ -109,7 +109,7 @@ class SemuRenderVariants {
         SemuVariantChoice result = SemuVariantChoice(kind);
         JSONValue manifest = SemuRenderVariants.manifest(system, kind);
         result.ids = SemuRenderVariants.choicesFor(plan, system, kind);
-        result.cycled = result.ids.size();
+        result.cycled = result.ids.length;
         for variantId in result.ids { result.labels.push(SemuRenderVariants.label(manifest, variantId)); }
         int found = result.ids.indexOf(SemuRenderVariants.current(plan, system, kind));
         result.index = found >= 0 ? found : 0;
@@ -119,7 +119,7 @@ class SemuRenderVariants {
         int fallback = result.ids.indexOf(defaultId);
         result.lastReal = result.off() ? (fallback >= 0 ? fallback : 0) : result.index;
         bool switched = SemuJson.boolAt(plan.settings, kind == "bezel" ? "visual.bezels" : "visual.crt_shaders", true);  // the global switch stays the default
-        result.defaultIndex = result.ids.isEmpty() ? -1 : (switched && fallback >= 0 ? fallback : result.ids.size() - 1);
+        result.defaultIndex = result.ids.isEmpty() ? -1 : (switched && fallback >= 0 ? fallback : result.ids.length - 1);
         return result;
     }
 

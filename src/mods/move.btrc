@@ -8,7 +8,7 @@ import Library.System.Process;
 import ../lib/paths.btrc;
 
 #include <errno.h>
-#include <sys/stat.h>
+#include "semu_file_identity.h"
 #include "semu_rename.h"
 
 class SemuModMover {
@@ -24,11 +24,7 @@ class SemuModMover {
         return f"error {failure}";
     }
 
-    class long device(string path, bool follow) {  // -1 when there is nothing there
-        struct stat information;
-        int found = follow ? stat(path, &information) : lstat(path, &information);
-        return found == 0 ? (long)information.st_dev : -1;
-    }
+    class long device(string path, bool follow) { return semu_file_device(path, follow ? 1 : 0); }  // -1 when there is nothing there
 
     class string nearestExisting(string path) {  // the closest ancestor (or PATH itself) that exists, followed through links like ~/Drive
         string current = SemuPaths.normalize(path);
@@ -44,14 +40,13 @@ class SemuModMover {
     class bool present(string path) { return FileSystem.exists(path) || FileSystem.isSymlink(path); }  // lstat: a dangling link counts
 
     class void tally(string path, Vector<long> totals) {  // [files, bytes, links], links never followed
-        struct stat information;
-        if (lstat(path, &information) != 0) { return; }
-        if (S_ISLNK(information.st_mode)) {
+        FileStatus status = FileSystem.stat(path);
+        if (status.isSymlink()) {
             totals.set(2, totals.get(2) + 1);
-        } else if (S_ISREG(information.st_mode)) {
+        } else if (status.isFile()) {
             totals.set(0, totals.get(0) + 1);
-            totals.set(1, totals.get(1) + (long)information.st_size);
-        } else if (S_ISDIR(information.st_mode)) {
+            totals.set(1, totals.get(1) + (long)status.size);
+        } else if (status.isDir()) {
             for name in FileSystem.listDir(path) { SemuModMover.tally(PathTools.join(path, name), totals); }
         }
     }

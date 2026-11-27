@@ -45,7 +45,7 @@ class ReflectionAuditChecks {
     class Vector<string> variantIds(Fixture fixture, string systemId) {
         Vector<string> ids = [];
         JSONValue declared = fixture.systemOf(systemId).bezels.get("variants");
-        for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) { ids.push(SemuJson.textAt(declared.at(index), "id")); }
+        for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) { ids.push(SemuJson.textAt(declared.at(index), "id")); }
         return ids;
     }
 
@@ -54,7 +54,7 @@ class ReflectionAuditChecks {
         struct RendererVariantConfig variant;
         PlacementSpecGeometry.load(environment, &variant);
         JSONValue screens = SemuJson.get(fixture.systemOf(systemId).definition, "display.screens");
-        int count = screens != null && screens.isArray() ? screens.size() : 1;
+        int count = screens != null && screens.isArray() ? screens.length : 1;
         struct SemuRenderFrameGl frame;
         memset(&frame, 0, sizeof(struct SemuRenderFrameGl));
         frame.surface_count = count;

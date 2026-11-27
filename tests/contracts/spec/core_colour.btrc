@@ -29,7 +29,7 @@ class CoreColourSpecPipeline {  // the passes a Semu screen preset runs, as path
         if (recipe == null || !recipe.isObject()) { return; }
         JSONValue passes = recipe.get("passes");
         if (passes != null && passes.isArray()) {
-            for (int index = 0; index < passes.size(); index++) { into.push(SemuJson.textAt(passes.at(index), "path")); }
+            for (int index = 0; index < passes.length; index++) { into.push(SemuJson.textAt(passes.at(index), "path")); }
             return;
         }
         Vector<string> files = [];
@@ -78,7 +78,7 @@ class CoreColourSpecContract {
         for systemId in fixture.model.systemIds() {
             SemuSystem system = fixture.systemOf(systemId);
             JSONValue variants = system.shaders.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
                 JSONValue variant = variants.at(index);
                 string label = systemId + "/" + SemuJson.textAt(variant, "id");
                 Vector<string> passes = CoreColourSpecPipeline.passes(manifest, slang, variant);

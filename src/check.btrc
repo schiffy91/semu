@@ -36,7 +36,7 @@ class SemuContent {
 
     class void checkList(string file, string field, JSONValue list, SemuDiagnostics diagnostics) {  // lowercase extensions with their dot
         bool valid = list != null && list.isArray();
-        for (int index = 0; valid && index < list.size(); index++) {
+        for (int index = 0; valid && index < list.length; index++) {
             JSONValue item = list.at(index);
             valid = item.isString() && item.asString().startsWith(".") && item.asString() == item.asString().toLower();
         }
@@ -146,13 +146,13 @@ class SemuChecker {
         if (!playlist.has("args")) { return; }
         JSONValue arguments = playlist.get("args");
         bool allStrings = arguments.isArray();
-        for (int index = 0; allStrings && index < arguments.size(); index++) { allStrings = arguments.at(index).isString(); }
+        for (int index = 0; allStrings && index < arguments.length; index++) { allStrings = arguments.at(index).isString(); }
         if (!allStrings) { diagnostics.add(file, field + ".args", "must be an array of strings"); }
         if (SemuJson.textAt(playlist, "open") != "first_entry") { diagnostics.add(file, field + ".args", "only a first_entry playlist takes arguments"); }
     }
 
     class void checkQuote(string file, string field, JSONValue quote, SemuDiagnostics diagnostics) {  // single-character marks and refusals
-        bool valid = quote.isObject() && SemuJson.get(quote, "marks").isArray() && SemuJson.strings(quote.get("marks")).size() > 0;
+        bool valid = quote.isObject() && SemuJson.get(quote, "marks").isArray() && SemuJson.strings(quote.get("marks")).length > 0;
         for name in ["marks", "unquotable"] {
             for character in SemuJson.strings(SemuJson.get(quote, name)) { if (character.length != 1) { valid = false; } }
         }

@@ -66,16 +66,16 @@ class PlacementSpecEnvironment {
         for systemId in ["psp", "gb", "gbc", "gba", "nds", "n3ds"] {
             Vector<string> variants = [""];
             JSONValue declared = fixture.systemOf(systemId).bezels.get("variants");
-            for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) { variants.push(SemuJson.textAt(declared.at(index), "id")); }
+            for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) { variants.push(SemuJson.textAt(declared.at(index), "id")); }
             for variant in variants {
                 Vector<string> environment = PlacementSpecEnvironment.compile(fixture, systemId, variant);
                 Vector<string> behind = PlacementSpecEnvironment.backdrops(environment);
                 bool computed = PlacementSpecEnvironment.entry(environment, "SEMU_RENDER_LAYOUT") != "fixed";
-                bool drawn = computed || PlacementSpecEnvironment.layers(environment, ".png").size() > 0 || !PlacementSpecEnvironment.entry(environment, "SEMU_RENDER_ART").isEmpty();
+                bool drawn = computed || PlacementSpecEnvironment.layers(environment, ".png").length > 0 || !PlacementSpecEnvironment.entry(environment, "SEMU_RENDER_ART").isEmpty();
                 contract.expect(drawn && behind.isEmpty(), systemId + (variant.isEmpty() ? "" : ":" + variant) + " stands on pure black, never the wood desk or Duimon's carbon or vignette plate: " + behind.join(" "));
             }
         }
-        contract.expect(PlacementSpecEnvironment.backdrops(PlacementSpecEnvironment.compile(fixture, "nes", "")).size() >= 2, "a TV scene keeps its room and the night plate, so the scan sees a backdrop where one is drawn");
+        contract.expect(PlacementSpecEnvironment.backdrops(PlacementSpecEnvironment.compile(fixture, "nes", "")).length >= 2, "a TV scene keeps its room and the night plate, so the scan sees a backdrop where one is drawn");
     }
 }
 

@@ -122,7 +122,7 @@ class BezelRepository {  // the packages and the systems that bind them
             if (!FileSystem.isFile(path)) { continue; }
             JSONValue variants = JSONValue.parse(Path.readAll(path)).get("variants");
             if (variants == null || !variants.isArray()) { continue; }
-            for (int index = 0; index < variants.size(); index++) {
+            for (int index = 0; index < variants.length; index++) {
                 string bezel = SemuJson.textAt(variants.at(index), "bezel");
                 if (bezel.isEmpty()) { continue; }
                 if (!found.has(bezel)) { Vector<string> systems = []; found.put(bezel, systems); }
@@ -165,7 +165,7 @@ class BezelGeometry {  // one package: its preset, screens, layers and the canva
         self.canvasLayer = null;
         self.failure = "";
         JSONValue displayScreens = SemuJson.get(system, "display.screens");
-        self.count = displayScreens != null && displayScreens.isArray() ? displayScreens.size() : 1;
+        self.count = displayScreens != null && displayScreens.isArray() ? displayScreens.length : 1;
         int coreWidth = 0;
         int coreHeight = 0;
         for (int index = 0; index < self.count; index++) {  // the frame the core hands RetroArch: one screen, or the screens stacked
@@ -177,8 +177,8 @@ class BezelGeometry {  // one package: its preset, screens, layers and the canva
         }
         self.preset = MegaBezelPreset(tree.packagePreset(package));
         BezelGeometry.supplement(self.preset, tree, package);
-        if (self.preset.chain.size() == 0) { self.failure = "preset not found: " + SemuJson.textAt(package, "upstream.preset"); return; }
-        if (self.preset.missing.size() > 0) { self.failure = "missing textures: " + Strings.join(self.preset.missing, ", "); return; }
+        if (self.preset.chain.length == 0) { self.failure = "preset not found: " + SemuJson.textAt(package, "upstream.preset"); return; }
+        if (self.preset.missing.length > 0) { self.failure = "missing textures: " + Strings.join(self.preset.missing, ", "); return; }
         self.params = MegaBezelParams(self.preset, tree.defaults);
         self.placement = MegaBezelPlacement(self.params, coreWidth, coreHeight, 3840, 2160);
         for (int index = 1; index <= self.count; index++) { self.screens.push(self.placement.screen(index)); }
@@ -432,7 +432,7 @@ class BezelPackageWriter {
         for key in ["canvas", "shell", "canvas_layer", "layers", "frame"] { if (base.has(key)) { package.set(key, base.get(key)); } }
         JSONValue screens = package.get("screens");
         JSONValue source = base.get("screens");
-        for (int index = 0; index < screens.length && index < source.size(); index++) {
+        for (int index = 0; index < screens.length && index < source.length; index++) {
             for key in ["tube", "image", "ring", "reflection", "aspect", "shape", "surround", "provenance"] { if (source.at(index).has(key)) { screens.at(index).set(key, source.at(index).get(key)); } }
             screens.at(index).set("inset", JSONValue.makeNull());
             screens.at(index).set("measurement", JSONValue.makeNull());

@@ -19,7 +19,7 @@ class CrtRuleSpec {
         JSONValue shaders = fixture.systemOf(systemId).shaders;
         string chosen = SemuJson.textAt(shaders, "default_variant");
         JSONValue variants = shaders.get("variants");
-        for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+        for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == chosen) { return SemuJson.textAt(variants.at(index), "screen"); }
         }
         return "";
@@ -29,7 +29,7 @@ class CrtRuleSpec {
         if (recipe == null) { return false; }
         if (SemuJson.textAt(recipe, "reference.path").startsWith("handheld/")) { return true; }
         JSONValue passes = recipe.get("passes");
-        for (int index = 0; passes != null && passes.isArray() && index < passes.size(); index++) {
+        for (int index = 0; passes != null && passes.isArray() && index < passes.length; index++) {
             if (SemuJson.textAt(passes.at(index), "path").startsWith("handheld/")) { return true; }
         }
         return false;

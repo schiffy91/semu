@@ -84,7 +84,7 @@ class SemuInputEvents {  // evdev events to Semu actions and the quit chord
     class string gamepadAction(SemuLaunchPlan launch, struct SemuInputDevice* device, int code) {
         int modifier = SemuKeyNames.button(launch.chordModifier);
         if (modifier != 0 && code != modifier && device->down[modifier] != 0) {
-            for (int index = 0; index < launch.chordButtons.size(); index++) {
+            for (int index = 0; index < launch.chordButtons.length; index++) {
                 if (SemuKeyNames.button(launch.chordButtons.get(index)) == code) { return launch.chordActions.get(index); }
             }
             return "";

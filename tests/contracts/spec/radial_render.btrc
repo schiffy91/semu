@@ -172,7 +172,7 @@ class RadialRenderOutputs {  // the Wii's 16:9 output: its own environment, beze
         JSONValue variants = variantsFixture.systemOf("wii").bezels.get("variants");
         JSONValue? television = null;
         JSONValue? wideVariant = null;
-        for (int index = 0; index < variants.size(); index++) {
+        for (int index = 0; index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == "tv") { television = variants.at(index); }
             if (SemuJson.textAt(variants.at(index), "id") == "tv_wide") { wideVariant = variants.at(index); }
         }
@@ -207,7 +207,7 @@ class RadialChordParts {  // "Ctrl+Shift+F" as its modifiers and its final key; 
         if (bound == sent || RadialChordParts.key(bound) != RadialChordParts.key(sent)) { return false; }
         Vector<string> extra = RadialChordParts.modifiers(sent);
         for modifier in RadialChordParts.modifiers(bound) { if (!extra.contains(modifier)) { return false; } }
-        return extra.length > RadialChordParts.modifiers(bound).size();
+        return extra.length > RadialChordParts.modifiers(bound).length;
     }
 }
 
@@ -230,7 +230,7 @@ class RadialChordCollisions {  // Dolphin's and PCSX2's matchers accept extra mo
             contract.expect(!SemuJson.textAt(shortcuts, "superset_source").isEmpty(), emulatorId + " cites the source of its superset matcher");
             Vector<string> bound = [];
             JSONValue rows = SemuJson.get(emulator.profile, "hotkeys.keymap");
-            for (int index = 0; rows.isArray() && index < rows.size(); index++) {
+            for (int index = 0; rows.isArray() && index < rows.length; index++) {
                 string action = SemuJson.textAt(rows.at(index), "action");
                 if (emulator.actions.contains(action) && !fixture.input().chord(action).isEmpty()) { bound.push(fixture.input().chord(action)); }
             }
@@ -240,7 +240,7 @@ class RadialChordCollisions {  // Dolphin's and PCSX2's matchers accept extra mo
             Vector<string> typed = [];  // the emulator's own keys the supervisor types: Dolphin's Next Profile, render scale and Connect Wii Remote
             for group in ["layout_hotkeys", "scale_hotkeys", "connection_hotkeys"] {
                 JSONValue keys = SemuJson.get(emulator.profile, group);
-                for (int index = 0; keys != null && keys.isArray() && index < keys.size(); index++) { typed.push(SemuJson.textAt(keys.at(index), "native_chord")); }
+                for (int index = 0; keys != null && keys.isArray() && index < keys.length; index++) { typed.push(SemuJson.textAt(keys.at(index), "native_chord")); }
             }
             Vector<string> crossed = [];
             for chord in sent { for own in typed { if (own == chord || RadialChordParts.fires(own, chord)) { crossed.push(chord + " fires " + own); } } }

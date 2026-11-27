@@ -60,7 +60,7 @@ class ModsSpecLaunch {
                 JSONValue mods = SemuJson.get(platform, "state.mods");
                 contract.expect(mods.isObject() && SemuJson.get(mods, "kinds").isArray() && !SemuJson.textAt(mods, "doc").isEmpty(), emulatorId + " " + platforms.get(which) + " declares its mod kinds and says where its library is, or why it has none");
                 JSONValue kinds = SemuJson.get(mods, "kinds");
-                for (int index = 0; kinds.isArray() && index < kinds.size(); index++) { found.push(emulatorId + ":" + SemuJson.textAt(kinds.at(index), "library") + ">" + SemuJson.textAt(kinds.at(index), "target")); }
+                for (int index = 0; kinds.isArray() && index < kinds.length; index++) { found.push(emulatorId + ":" + SemuJson.textAt(kinds.at(index), "library") + ">" + SemuJson.textAt(kinds.at(index), "target")); }
             }
             contract.expect(found.join(" ") == wanted.get(which), platforms.get(which) + ": each emulator's kinds link into its own state: " + found.join(" "));
         }

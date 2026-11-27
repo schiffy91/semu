@@ -67,7 +67,7 @@ class SemuControllerLayouts {
         SemuControllerLayouts.retire(set);
         int layout = set.layouts.isEmpty() ? -1 : set.layouts.get(0);
         if (!set.live(layout)) {
-            for (int index = 0; index < set.layoutApply.size() && !set.live(layout); index++) { layout = index; }
+            for (int index = 0; index < set.layoutApply.length && !set.live(layout); index++) { layout = index; }
         }
         if (!set.live(layout) || !FileSystem.isFile(set.storeFile(0, layout))) { return false; }
         return SemuPaths.prepareDirectory(set.directory) && SemuPaths.replace(PathTools.join(set.directory, set.active), FileSystem.readText(set.storeFile(0, layout)));
@@ -79,7 +79,7 @@ class SemuControllerLayouts {
         string source = set.storeFile(player0, layout);
         string active = PathTools.join(set.directory, set.active);
         bool relink = set.relinks(player0, layout);  // after the profile: an unbound remote unlinks, a bound one links back
-        if (player0 >= set.chords.size() || (relink && player0 >= set.linkChords.size()) || !FileSystem.isFile(source) || !SemuPaths.replace(active, FileSystem.readText(source))) { return false; }
+        if (player0 >= set.chords.length || (relink && player0 >= set.linkChords.length) || !FileSystem.isFile(source) || !SemuPaths.replace(active, FileSystem.readText(source))) { return false; }
         Vector<string> files = SemuControllerLayouts.listing(set.directory);
         int position = files.indexOf(active);
         if (position < 0) { return false; }
@@ -102,7 +102,7 @@ class SemuControllerLayouts {
 
     class void select(SemuLaunchPlan launch, int player0, int layout) {  // LAYOUT for player PLAYER0: live where both ends switch live, else saved for Restart Game
         SemuPlayerSet set = launch.players;
-        if (!set.layoutsAvailable() || !set.connected(player0) || player0 >= set.count || layout < 0 || layout >= set.layoutApply.size() || set.layoutApply.get(layout).isEmpty()) {
+        if (!set.layoutsAvailable() || !set.connected(player0) || player0 >= set.count || layout < 0 || layout >= set.layoutApply.length || set.layoutApply.get(layout).isEmpty()) {
             SemuActionJournal.appendWith(launch, SemuActions.layoutSelect(), -1, player0);
             return;
         }
@@ -120,7 +120,7 @@ class SemuControllerLayouts {
     }
 
     class int stepped(SemuPlayerSet set, int from, int delta) {  // the next layout this emulator can apply, wrapping
-        int count = set.layoutApply.size();
+        int count = set.layoutApply.length;
         int index = from < 0 ? -1 : from;
         for (int tries = 0; tries < count; tries++) {
             index = ((index + delta) % count + count) % count;
@@ -131,7 +131,7 @@ class SemuControllerLayouts {
 
     class void step(SemuLaunchPlan launch, int player0, int delta) {  // left and right on a CONTROLLER or player row
         SemuPlayerSet set = launch.players;
-        int current = player0 >= 0 && player0 < set.layouts.size() ? set.layouts.get(player0) : -1;
+        int current = player0 >= 0 && player0 < set.layouts.length ? set.layouts.get(player0) : -1;
         SemuControllerLayouts.select(launch, player0, set.layoutApply.isEmpty() ? -1 : SemuControllerLayouts.stepped(set, current, delta));
     }
 

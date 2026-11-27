@@ -111,7 +111,7 @@ class LayoutsSwitchSpec {  // live switches, the stray, GameCube live with its l
         FileSystem.mkdirp(set.directory);
         FileSystem.writeText(retired, "[Profile]\nold\n");
         contract.expect(SemuControllerLayouts.prepare(set) && LayoutsBed.active(launch) == FileSystem.readText(set.storeFile(0, 1)), "at launch Semu's one file holds player 1's layout (Nunchuk)");
-        contract.expect(!FileSystem.exists(retired) && FileSystem.readText(PathTools.join(set.retiredDirectory, "Semu Classic.ini")) == "[Profile]\nold\n" && SemuControllerLayouts.listing(set.directory).size() == 1, "an older release's profile moves out of the cycled folder, kept whole");
+        contract.expect(!FileSystem.exists(retired) && FileSystem.readText(PathTools.join(set.retiredDirectory, "Semu Classic.ini")) == "[Profile]\nold\n" && SemuControllerLayouts.listing(set.directory).length == 1, "an older release's profile moves out of the cycled folder, kept whole");
         SemuControllerLayouts.select(launch, 0, 2);
         contract.expect(LayoutsBed.downs(KEY_INSERT) == 1 && LayoutsBed.downs(KEY_LEFTALT) == 1 && LayoutsBed.active(launch) == FileSystem.readText(set.storeFile(0, 2)), "Classic for player 1: its stored profile copied in, then one paced Alt+Insert");
         contract.expect(RadialBed.record(launch, 0, SemuActions.layoutSelect(), 2, 0) && set.layouts.get(0) == 2 && set.runningLayouts.get(0) == 2 && SemuJson.textAt(RadialBed.saved(launch), "input.systems.wii.players.1.layout") == "classic", "it journals 83 slot 2 for player 1, applied, and saves the layout for the system");
@@ -315,7 +315,7 @@ class LayoutsLaunchSpec {  // a real launch plan deals the players and hands the
         StandaloneSpecBed bed = StandaloneSpecBed();
         SemuLaunchPlan wii = bed.launch("dolphin", "wii", "Sports.rvz");
         string environment = wii.environment.join("\n");
-        contract.expect(wii.ok() && wii.players.count == 4 && wii.players.pads.size() == 4 && wii.players.layoutsAvailable() && wii.players.layouts.get(0) == 1, "a Wii launch on Dolphin deals four players, player 1 on Nunchuk");
+        contract.expect(wii.ok() && wii.players.count == 4 && wii.players.pads.length == 4 && wii.players.layoutsAvailable() && wii.players.layouts.get(0) == 1, "a Wii launch on Dolphin deals four players, player 1 on Nunchuk");
         contract.expect(wii.menuActions.contains("controller.layout.next") && wii.menuActions.contains("ui.players") && wii.menuActions.indexOf("system.restart") == wii.menuActions.indexOf("ui.players") + 1 && environment.contains("SEMU_MENU_LAYOUTS=WII REMOTE|NUNCHUK|CLASSIC|GAMECUBE\nSEMU_MENU_LAYOUT=1"), "its menu has CONTROLLER, PLAYERS and RESTART GAME and the renderer gets the layouts");
         contract.expect(FileSystem.isFile(PathTools.join(bed.stateRoot("dolphin"), "dolphin-user/Config/Semu Layouts/P1 Classic.ini")) && wii.players.directory == PathTools.join(bed.stateRoot("dolphin"), "dolphin-user/Config/Profiles/Wiimote"), "the launch wrote player 1's stored layouts and names the folder Dolphin cycles");
         contract.contains(wii.json(), "\"players\": [\n    \"P1  PAD 1  NUNCHUK\",\n    \"P2  NO PAD\"", "--print-plan lists the players as dealt");

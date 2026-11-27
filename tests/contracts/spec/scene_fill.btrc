@@ -26,7 +26,7 @@ class SceneFillSpecChecks {
     class Vector<string> variants(Fixture fixture, string systemId) {  // "" (the system's default) and every declared bezel variant
         Vector<string> found = [""];
         JSONValue declared = fixture.systemOf(systemId).bezels.get("variants");
-        for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) { found.push(SemuJson.textAt(declared.at(index), "id")); }
+        for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) { found.push(SemuJson.textAt(declared.at(index), "id")); }
         return found;
     }
 
@@ -65,7 +65,7 @@ class SceneFillSpecChecks {
         int black = 0;
         for systemId in fixture.model.systemIds() {
             JSONValue screens = SemuJson.get(fixture.systemOf(systemId).definition, "display.screens");
-            int count = screens != null && screens.isArray() && screens.size() == 2 ? 2 : 1;
+            int count = screens != null && screens.isArray() && screens.length == 2 ? 2 : 1;
             for variant in SceneFillSpecChecks.variants(fixture, systemId) {
                 Vector<string> environment = PlacementSpecEnvironment.compile(fixture, systemId, variant);
                 string label = systemId + (variant.isEmpty() ? "" : ":" + variant);

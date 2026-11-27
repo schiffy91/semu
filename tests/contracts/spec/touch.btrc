@@ -138,7 +138,7 @@ class TouchSpecEmulators {
     class JSONValue external(JSONValue profile, string action) {
         JSONValue entries = SemuJson.get(profile, "actions.external");
         if (entries == null || !entries.isArray()) { return JSONValue.makeNull(); }
-        for (int index = 0; index < entries.size(); index++) {
+        for (int index = 0; index < entries.length; index++) {
             if (SemuJson.textAt(entries.at(index), "action") == action) { return entries.at(index); }
         }
         return JSONValue.makeNull();

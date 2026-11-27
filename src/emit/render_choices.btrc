@@ -107,8 +107,8 @@ class SemuRenderChoices {
     class SemuVariantChoice output(SemuPlan plan, SemuSystem system) {  // the system's outputs, on the game's own choice; none with one output
         SemuVariantChoice result = SemuVariantChoice("output");
         JSONValue outputs = SemuJson.get(system.definition, "display.outputs");
-        if (!outputs.isArray() || outputs.size() < 2) { return result; }
-        for (int index = 0; index < outputs.size(); index++) {
+        if (!outputs.isArray() || outputs.length < 2) { return result; }
+        for (int index = 0; index < outputs.length; index++) {
             string identifier = SemuJson.textAt(outputs.at(index), "id");
             string label = SemuJson.textAt(outputs.at(index), "label");
             result.ids.push(identifier);

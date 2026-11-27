@@ -93,7 +93,7 @@ class TvRoomSpecChecks {
             int lines = nativeHeight - SemuJson.intAt(screen, "crop.top", 0) - SemuJson.intAt(screen, "crop.bottom", 0);
             Vector<string> variants = [""];
             JSONValue declared = fixture.systemOf(systemId).bezels.get("variants");
-            for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) { variants.push(SemuJson.textAt(declared.at(index), "id")); }
+            for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) { variants.push(SemuJson.textAt(declared.at(index), "id")); }
             for variant in variants {
                 Vector<string> room = PlacementSpecEnvironment.layers(PlacementSpecEnvironment.compile(fixture, systemId, variant), "/background.png");
                 if (room.isEmpty() || !room[0].endsWith("|1") || lines < 1) { continue; }

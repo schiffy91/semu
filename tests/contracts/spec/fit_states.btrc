@@ -84,7 +84,7 @@ class FitStatesSpecGeometry {  // every single-screen bezel in the four states, 
         for systemId in fixture.model.systemIds() {
             JSONValue screens = SemuJson.get(fixture.systemOf(systemId).definition, "display.screens");
             JSONValue declared = fixture.systemOf(systemId).bezels.get("variants");
-            if (screens == null || !screens.isArray() || screens.size() != 1 || declared == null || !declared.isArray() || declared.size() < 1) { continue; }
+            if (screens == null || !screens.isArray() || screens.length != 1 || declared == null || !declared.isArray() || declared.length < 1) { continue; }
             int nativeWidth = SemuJson.intAt(screens.at(0), "native.w", 0);
             int nativeHeight = SemuJson.intAt(screens.at(0), "native.h", 0);
             int lines = FitStatesSpecGeometry.lines(fixture, systemId);

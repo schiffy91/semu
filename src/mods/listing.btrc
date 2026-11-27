@@ -128,7 +128,7 @@ class SemuModListing {
             int count = 0;
             for kind in kinds {
                 JSONValue kindReport = SemuModListing.kindReport(plan, emulator, kind, manifest, games);
-                count += kindReport.get("entries").size();
+                count += kindReport.get("entries").length;
                 kindReports.push(kindReport);
             }
             item.set("kinds", kindReports);
@@ -145,7 +145,7 @@ class SemuModListing {
     class string text(JSONValue report) {
         Vector<string> lines = [f"mods library: {SemuJson.textAt(report, "mods")} [{SemuJson.textAt(report, "library")}]"];
         JSONValue emulators = report.get("emulators");
-        for (int index = 0; index < emulators.size(); index++) {
+        for (int index = 0; index < emulators.length; index++) {
             JSONValue emulator = emulators.at(index);
             lines.push(f"{SemuJson.textAt(emulator, "emulator")} ({SemuJson.strings(emulator.get("systems")).join(", ")})");
             JSONValue kinds = emulator.get("kinds");
@@ -154,8 +154,8 @@ class SemuModListing {
                 string setting = SemuJson.textAt(kind, "setting");
                 lines.push(f"  {SemuJson.textAt(kind, "kind")}: {SemuJson.textAt(kind, "library")}" + (setting.isEmpty() ? "" : f" ({setting})"));
                 JSONValue entries = kind.get("entries");
-                if (entries.size() == 0) { lines.push(SemuJson.textAt(report, "library") == "ok" ? "    (empty)" : "    (library " + SemuJson.textAt(report, "library") + ")"); }
-                for (int entry = 0; entry < entries.size(); entry++) { lines.push(SemuModListing.entryLine(entries.at(entry))); }
+                if (entries.length == 0) { lines.push(SemuJson.textAt(report, "library") == "ok" ? "    (empty)" : "    (library " + SemuJson.textAt(report, "library") + ")"); }
+                for (int entry = 0; entry < entries.length; entry++) { lines.push(SemuModListing.entryLine(entries.at(entry))); }
             }
             for warning in SemuJson.strings(emulator.get("warnings")) { lines.push("  warning: " + warning); }
         }
@@ -175,7 +175,7 @@ class SemuModListing {
     class Vector<string> doctorLines(JSONValue report, string emulatorId) {  // e.g. "mods: textures 3 installed, 1 pending"
         Vector<string> result = [];
         JSONValue emulators = report.get("emulators");
-        for (int index = 0; index < emulators.size(); index++) {
+        for (int index = 0; index < emulators.length; index++) {
             JSONValue emulator = emulators.at(index);
             if (SemuJson.textAt(emulator, "emulator") != emulatorId) { continue; }
             Vector<string> parts = [];
@@ -184,7 +184,7 @@ class SemuModListing {
                 JSONValue entries = kinds.at(which).get("entries");
                 Vector<string> statuses = [];
                 Vector<int> counts = [];
-                for (int entry = 0; entry < entries.size(); entry++) {
+                for (int entry = 0; entry < entries.length; entry++) {
                     string status = SemuJson.textAt(entries.at(entry), "status");
                     int position = statuses.indexOf(status);
                     if (position < 0) {

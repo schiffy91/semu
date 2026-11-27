@@ -98,7 +98,7 @@ class RenderEnvSpecAssets {  // a stub for every asset a manifest or package nam
         if (value == null) { return; }
         if (value.isString()) { RenderEnvSpecAssets.stub(assets, value.asString()); return; }
         if (value.isArray()) {
-            for (int index = 0; index < value.size(); index++) { RenderEnvSpecAssets.walk(assets, value.at(index)); }
+            for (int index = 0; index < value.length; index++) { RenderEnvSpecAssets.walk(assets, value.at(index)); }
             return;
         }
         if (value.isObject()) {
@@ -122,7 +122,7 @@ class RenderEnvSpecAssets {  // a stub for every asset a manifest or package nam
             if (package == null || !package.isObject()) { continue; }
             RenderEnvSpecAssets.walk(assets, package);
             JSONValue layers = package.get("layers");
-            for (int index = 0; layers != null && layers.isArray() && index < layers.size(); index++) {
+            for (int index = 0; layers != null && layers.isArray() && index < layers.length; index++) {
                 RenderEnvSpecAssets.layer(assets, packageId, SemuJson.textAt(layers.at(index), "id"), SemuJson.textAt(layers.at(index), "file"));
             }
             JSONValue ambient = package.get("ambient");
@@ -138,7 +138,7 @@ class RenderEnvSpecContract {
             SemuSystem system = fixture.systemOf(systemId);
             Vector<string> variants = [""];
             JSONValue? declared = system.bezels == null ? null : system.bezels.get("variants");
-            for (int index = 0; declared != null && declared.isArray() && index < declared.size(); index++) { variants.push(SemuJson.textAt(declared.at(index), "id")); }
+            for (int index = 0; declared != null && declared.isArray() && index < declared.length; index++) { variants.push(SemuJson.textAt(declared.at(index), "id")); }
             for variant in variants {
                 string overlay = variant.isEmpty() ? "{}" : "{\"visual\":{\"systems\":{\"" + systemId + "\":{\"bezel_variant\":\"" + variant + "\"}}}}";
                 SemuPlan plan = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, fixture.plan.assetRoot, overlay, diagnostics);

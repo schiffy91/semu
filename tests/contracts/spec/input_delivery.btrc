@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 import Library.System.FileSystem;
@@ -40,10 +39,9 @@ class InputDeliveryTools {
     }
 
     class int records(string stateDir) {  // journal records written so far
-        struct stat info;
-        string path = PathTools.join(stateDir, RendererActionJournal.fileName());
-        if (stat(path, &info) != 0) { return 0; }
-        return (int)((size_t)info.st_size / sizeof(struct SemuActionRecord));
+        FileStatus status = FileSystem.stat(PathTools.join(stateDir, RendererActionJournal.fileName()));
+        if (!status.exists()) { return 0; }
+        return (int)((size_t)status.size / sizeof(struct SemuActionRecord));
     }
 
     class bool record(string stateDir, int index, int action, int slot) {  // record INDEX carries ACTION and SLOT

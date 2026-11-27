@@ -71,7 +71,7 @@ class CrtGdvSpecChecks {
 
     class JSONValue? variant(Fixture fixture, string systemId, string variantId) {  // null when the system has no such variant
         JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-        for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+        for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == variantId) { return variants.at(index); }
         }
         return null;
@@ -95,7 +95,7 @@ class CrtGdvSpecChecks {
 
     class int position(Fixture fixture, string systemId, string variantId) {  // the variant's place in Next Shader's order, or -1
         JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-        for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
+        for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == variantId) { return index; }
         }
         return -1;

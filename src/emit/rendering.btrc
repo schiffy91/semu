@@ -44,7 +44,7 @@ class SemuRenderLayers {  // the package's layer stack for the compositor: file,
     class string tint(JSONValue recolor, string layerId) {  // r,g,b,brightness when the package recolors this layer, else "-"
         JSONValue? targets = recolor == null || !recolor.isObject() ? null : recolor.get("layers");
         if (targets == null || !targets.isArray()) { return "-"; }
-        for (int index = 0; index < targets.size(); index++) {
+        for (int index = 0; index < targets.length; index++) {
             JSONValue target = targets.at(index);
             if (target != null && target.isString() && target.asString() == layerId) {
                 return SemuRenderEnvironment.color(SemuJson.textAt(recolor, "color"), "1,1,1") + "," + SemuRenderEnvironment.numberOr(recolor, "brightness", "1");
@@ -69,14 +69,14 @@ class SemuRenderLayers {  // the package's layer stack for the compositor: file,
         int canvasHeight = SemuJson.intAt(canvas, "h", 0);
         JSONValue recolor = package.get("recolor");
         double screensOrder = 0.0;
-        for (int index = 0; index < layers.size(); index++) { if (SemuJson.textAt(layers.at(index), "id") == "cutouts") { screensOrder = atof(SemuRenderEnvironment.numberOr(layers.at(index), "order", "0")); } }
+        for (int index = 0; index < layers.length; index++) { if (SemuJson.textAt(layers.at(index), "id") == "cutouts") { screensOrder = atof(SemuRenderEnvironment.numberOr(layers.at(index), "order", "0")); } }
         Vector<string> lines = [];
         Vector<double> orders = [];
         string backgroundExtent = "";
         string backgroundRoom = "";
         string canvasLayer = SemuJson.textAt(package, "canvas_layer");
         double backgroundOrder = 0.0;
-        for (int index = 0; index < layers.size(); index++) {
+        for (int index = 0; index < layers.length; index++) {
             JSONValue layer = layers.at(index);
             string id = SemuJson.textAt(layer, "id");
             if (id == "cutouts" || !SemuJson.boolAt(layer, "visible", true)) { continue; }
@@ -104,7 +104,7 @@ class SemuRenderLayers {  // the package's layer stack for the compositor: file,
         env.set("SEMU_RENDER_CANVAS" + suffix, f"{SemuRenderEnvironment.numberOr(canvas, "w", "0")},{SemuRenderEnvironment.numberOr(canvas, "h", "0")}");
         string shell = SemuRenderEnvironment.rect(package.get("shell"), canvas);  // a device's silhouette (its plates' alpha bounds) or a TV's body: the bezel states keep it on screen, never the transparent margin or the room
         if (!shell.isEmpty()) { env.set("SEMU_RENDER_CANVAS_SHELL" + suffix, shell); }
-        for (int index = 0; index < layers.size(); index++) {  // a scene whose canvas is the room fills the screen; a device keeps its whole silhouette
+        for (int index = 0; index < layers.length; index++) {  // a scene whose canvas is the room fills the screen; a device keeps its whole silhouette
             if (SemuJson.textAt(layers.at(index), "id") == canvasLayer && SemuJson.textAt(layers.at(index), "follow") == "viewport") { env.set("SEMU_RENDER_CANVAS_FIT" + suffix, "cover"); }
         }
         for (int index = 0; index < lines.length; index++) { env.set(f"SEMU_RENDER_LAYER_{index}{suffix}", lines[index]); }
@@ -134,10 +134,10 @@ class SemuBezelPackage {  // config/bezels/<id>/bezel.json: art, background, lay
     class JSONValue screen(JSONValue package, string id) {
         JSONValue? screens = package == null ? null : package.get("screens");
         if (screens == null || !screens.isArray()) { return JSONValue.makeNull(); }
-        for (int index = 0; index < screens.size(); index++) {
+        for (int index = 0; index < screens.length; index++) {
             if (SemuJson.textAt(screens.at(index), "id") == id) { return screens.at(index); }
         }
-        return screens.size() == 1 && id == "main" ? screens.at(0) : JSONValue.makeNull();
+        return screens.length == 1 && id == "main" ? screens.at(0) : JSONValue.makeNull();
     }
 }
 
@@ -283,7 +283,7 @@ class SemuRenderEnvironment {
     class JSONValue findVariant(JSONValue manifest, string id) {
         JSONValue? variants = manifest == null ? null : manifest.get("variants");
         if (variants == null || !variants.isArray()) { return JSONValue.makeNull(); }
-        for (int index = 0; index < variants.size(); index++) {
+        for (int index = 0; index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == id) { return variants.at(index); }
         }
         return JSONValue.makeNull();
@@ -324,12 +324,12 @@ class SemuRenderEnvironment {
     class string defaultOutput(SemuSystem system) {  // display.default_output, else the first declared output; "" with none
         JSONValue outputs = SemuJson.get(system.definition, "display.outputs");
         string declared = SemuJson.textAt(system.definition, "display.default_output");
-        return declared.isEmpty() && outputs.isArray() && outputs.size() > 0 ? SemuJson.textAt(outputs.at(0), "id") : declared;
+        return declared.isEmpty() && outputs.isArray() && outputs.length > 0 ? SemuJson.textAt(outputs.at(0), "id") : declared;
     }
 
     class JSONValue output(SemuSystem system, string outputId) {
         JSONValue outputs = SemuJson.get(system.definition, "display.outputs");
-        for (int index = 0; outputs.isArray() && index < outputs.size(); index++) {
+        for (int index = 0; outputs.isArray() && index < outputs.length; index++) {
             if (SemuJson.textAt(outputs.at(index), "id") == outputId) { return outputs.at(index); }
         }
         return JSONValue.makeNull();
@@ -337,7 +337,7 @@ class SemuRenderEnvironment {
 
     class string outputId(SemuPlan plan, SemuSystem system) {  // the game's own output, else the system's default; "" where a system draws one
         JSONValue outputs = SemuJson.get(system.definition, "display.outputs");
-        if (!outputs.isArray() || outputs.size() < 2) { return ""; }
+        if (!outputs.isArray() || outputs.length < 2) { return ""; }
         string chosen = SemuJson.textAt(SemuRenderEnvironment.gameSettings(plan, system), "output");
         return SemuRenderEnvironment.output(system, chosen).isObject() ? chosen : SemuRenderEnvironment.defaultOutput(system);
     }
@@ -379,7 +379,7 @@ class SemuRenderEnvironment {
         if (!SemuRenderAssets.image(plan, SemuJson.textAt(package, "art")).isEmpty()) { return true; }
         JSONValue layers = package.get("layers");
         if (layers == null || !layers.isArray()) { return false; }
-        for (int index = 0; index < layers.size(); index++) {
+        for (int index = 0; index < layers.length; index++) {
             JSONValue layer = layers.at(index);
             string id = SemuJson.textAt(layer, "id");
             if (id != "cutouts" && !SemuRenderLayers.file(plan, SemuJson.textAt(package, "id"), id, SemuJson.textAt(layer, "file")).isEmpty()) { return true; }
@@ -392,7 +392,7 @@ class SemuRenderEnvironment {
         JSONValue display = system.definition.get("display");
         JSONValue? screens = display == null ? null : display.get("screens");
         if (screens == null || !screens.isArray()) { return ids; }
-        for (int index = 0; index < screens.size(); index++) { ids.push(SemuJson.textAt(screens.at(index), "id")); }
+        for (int index = 0; index < screens.length; index++) { ids.push(SemuJson.textAt(screens.at(index), "id")); }
         return ids;
     }
 
@@ -442,19 +442,19 @@ class SemuRenderEnvironment {
     class void surfaces(SemuRenderEnvironment env, SemuSystem system, SemuDiagnostics diagnostics) {
         JSONValue display = system.definition.get("display");
         JSONValue? screens = display == null ? null : display.get("screens");
-        if (screens == null || !screens.isArray() || screens.size() < 1 || screens.size() > 2) {
+        if (screens == null || !screens.isArray() || screens.length < 1 || screens.length > 2) {
             diagnostics.add(system.file, "display.screens", "renderer needs one or two declared screens");
             return;
         }
-        string arrangement = screens.size() == 1 ? "single" : SemuJson.textAt(display, "arrangement");
-        if (screens.size() == 2 && arrangement != "horizontal" && arrangement != "vertical") { arrangement = "vertical"; }
-        env.set("SEMU_RENDER_SURFACE_COUNT", Strings.fromInt(screens.size()));
+        string arrangement = screens.length == 1 ? "single" : SemuJson.textAt(display, "arrangement");
+        if (screens.length == 2 && arrangement != "horizontal" && arrangement != "vertical") { arrangement = "vertical"; }
+        env.set("SEMU_RENDER_SURFACE_COUNT", Strings.fromInt(screens.length));
         env.set("SEMU_RENDER_SURFACE_LAYOUT", arrangement);
-        bool equalWidths = screens.size() == 2 && SemuJson.intAt(screens.at(0), "native.w", 0) == SemuJson.intAt(screens.at(1), "native.w", 0);
+        bool equalWidths = screens.length == 2 && SemuJson.intAt(screens.at(0), "native.w", 0) == SemuJson.intAt(screens.at(1), "native.w", 0);
         env.set("SEMU_RENDER_SURFACE_NATIVE_WIDTH_POLICY", equalWidths ? "equal" : "independent");  // 3DS stacks 400 over 320
         string geometry = SemuJson.textAt(display, "source_geometry");
-        env.set("SEMU_RENDER_SURFACE_GEOMETRY_POLICY", geometry.isEmpty() ? (screens.size() == 1 ? "positive" : "uniform_integer_scale") : geometry);
-        for (int index = 0; index < screens.size(); index++) {
+        env.set("SEMU_RENDER_SURFACE_GEOMETRY_POLICY", geometry.isEmpty() ? (screens.length == 1 ? "positive" : "uniform_integer_scale") : geometry);
+        for (int index = 0; index < screens.length; index++) {
             JSONValue screen = screens.at(index);
             env.set(f"SEMU_RENDER_SURFACE_{index}_ID", SemuJson.textAt(screen, "id"));
             env.set(f"SEMU_RENDER_SURFACE_{index}_NATIVE", f"{SemuJson.intAt(screen, "native.w", 0)}x{SemuJson.intAt(screen, "native.h", 0)}");
@@ -493,7 +493,7 @@ class SemuRenderEnvironment {
     class int mappedScreen(SemuSystem system, JSONValue display, JSONValue screens, string key, SemuDiagnostics diagnostics) {
         string named = SemuJson.textAt(display, "surface_mapping." + key);
         if (named.isEmpty()) { return -1; }
-        for (int index = 0; index < screens.size(); index++) {
+        for (int index = 0; index < screens.length; index++) {
             if (SemuJson.textAt(screens.at(index), "id") == named) { return index; }
         }
         diagnostics.add(system.file, "display.surface_mapping." + key, "names no declared screen: " + named);

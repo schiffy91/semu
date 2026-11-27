@@ -30,7 +30,7 @@ class SemuScaleSwitch {
     }
 
     class int presses(SemuVariantChoice choice, int target) {  // whole steps from the running scale to TARGET's: up positive, down negative
-        if (choice.launched < 0 || choice.launched >= choice.ids.size() || target < 0 || target >= choice.ids.size()) { return 0; }
+        if (choice.launched < 0 || choice.launched >= choice.ids.length || target < 0 || target >= choice.ids.length) { return 0; }
         return SemuRenderScale.parse(choice.ids.get(target)) - SemuRenderScale.parse(choice.ids.get(choice.launched));
     }
 

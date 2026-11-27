@@ -16,7 +16,7 @@ import ../../../src/renderer/renderer_file_hash.btrc;
 
 class GameBoySpecJson {
     class bool exactStrings(JSONValue values, Vector<string> expected) {
-        if (values == null || !values.isArray() || values.size() != expected.length) { return false; }
+        if (values == null || !values.isArray() || values.length != expected.length) { return false; }
         for (int index = 0; index < expected.length; index++) {
             if (SemuJson.text(values.at(index)) != expected[index]) { return false; }
         }
@@ -25,7 +25,7 @@ class GameBoySpecJson {
 
     class bool containsString(JSONValue values, string expected) {
         if (values == null || !values.isArray()) { return false; }
-        for (int index = 0; index < values.size(); index++) {
+        for (int index = 0; index < values.length; index++) {
             if (SemuJson.text(values.at(index)) == expected) { return true; }
         }
         return false;
@@ -51,7 +51,7 @@ class GameBoySpecJson {
     class JSONValue variant(JSONValue manifest, string id) {
         JSONValue? variants = manifest == null ? null : manifest.get("variants");
         if (variants == null || !variants.isArray()) { return JSONValue.makeNull(); }
-        for (int index = 0; index < variants.size(); index++) {
+        for (int index = 0; index < variants.length; index++) {
             if (SemuJson.textAt(variants.at(index), "id") == id) { return variants.at(index); }
         }
         return JSONValue.makeNull();
@@ -92,7 +92,7 @@ class GameBoySpecDefinition {
     class void display(Contract contract, SemuSystem system) {
         JSONValue display = system.definition.get("display");
         JSONValue screens = display.get("screens");
-        contract.expect(screens.isArray() && screens.size() == 1 && SemuJson.textAt(screens.at(0), "id") == "main", "gb has one screen named main");
+        contract.expect(screens.isArray() && screens.length == 1 && SemuJson.textAt(screens.at(0), "id") == "main", "gb has one screen named main");
         contract.expect(SemuJson.intAt(display, "screens.0.native.w", 0) == 160 && SemuJson.intAt(display, "screens.0.native.h", 0) == 144, "gb native surface is 160x144");
         contract.expect(SemuJson.intAt(display, "aspect.w", 0) == 10 && SemuJson.intAt(display, "aspect.h", 0) == 9, "gb display aspect is 10:9");
         contract.expect(SemuJson.textAt(display, "scaling.mode") == "integer_preferred", "gb scaling prefers integer steps");
@@ -116,7 +116,7 @@ class GameBoySpecDefinition {
         JSONValue pocket = GameBoySpecJson.variant(shaders, "pocket");
         contract.expect(SemuJson.intAt(shaders, "schema_version", 0) == 3 && SemuJson.boolAt(shaders, "enabled", false), "gb shader manifest is schema 3 and enabled");
         contract.expect(SemuJson.textAt(shaders, "default_variant") == "dmg", "gb shaders default to dmg");
-        contract.expect(SemuJson.textAt(shaders, "variants.0.id") == "dmg" && SemuJson.textAt(shaders, "variants.1.id") == "pocket" && shaders.get("variants").size() == 2, "gb shader variants are exactly dmg then pocket");
+        contract.expect(SemuJson.textAt(shaders, "variants.0.id") == "dmg" && SemuJson.textAt(shaders, "variants.1.id") == "pocket" && shaders.get("variants").length == 2, "gb shader variants are exactly dmg then pocket");
         contract.expect(SemuJson.textAt(dmg, "screen") == "assets/shaders/gb/screen.slangp" && SemuJson.textAt(pocket, "screen") == "assets/shaders/gb/pocket.slangp", "gb shader variants name distinct presets");
         JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
         contract.expect(GameBoySpecDefinition.recipe(manifest, "assets/shaders/gb/screen.slangp", "handheld/gameboy.slangp", "0aeebf5dcc15a8a3e5a3aa5c0a2a6f66cf13eb15aec890b483424d23bce9f4e7", "9808224c81dc56182101e38b05eda50bd28f2fc197a2f59d2347e2610490c48c"), "gb dmg preset recipe keeps its pinned source and output");
@@ -153,7 +153,7 @@ class GameBoySpecBezels {
     class void run(Contract contract, Fixture fixture, SemuSystem system) {
         JSONValue bezels = system.bezels;
         contract.expect(SemuJson.boolAt(bezels, "enabled", false) && SemuJson.textAt(bezels, "default_variant") == "dmg", "gb bezels are enabled and default to dmg");
-        contract.expect(bezels.get("variants").size() == 1 && SemuJson.textAt(bezels, "variants.0.id") == "dmg", "gb's one bezel variant is dmg: the studio render was deleted at the owner's request (M16 item 3)");
+        contract.expect(bezels.get("variants").length == 1 && SemuJson.textAt(bezels, "variants.0.id") == "dmg", "gb's one bezel variant is dmg: the studio render was deleted at the owner's request (M16 item 3)");
         contract.expect(SemuJson.textAt(bezels, "variants.0.bezel") == "gb-dmg-shell", "gb's bezel variant names its package");
         JSONValue dmg = SemuBezelPackage.load(fixture.plan, "gb-dmg-shell");
         contract.expect(SemuJson.textAt(dmg, "art") == "assets/bezels/gb/dmg-shell.png", "gb's package draws the DMG shell");

@@ -156,7 +156,7 @@ class SemuActionExecutor {  // execution of one action id (SemuActions is the re
 
     class void confirm(SemuLaunchPlan launch) {  // runs the selected menu item
         if (SemuSupervisorRuntime.menu_visible == 0) { return; }
-        if (!launch.players.pageOpen && SemuSupervisorRuntime.menu_selected >= launch.menuActions.size()) { return; }
+        if (!launch.players.pageOpen && SemuSupervisorRuntime.menu_selected >= launch.menuActions.length) { return; }
         string item = launch.players.pageOpen ? "" : launch.menuActions.get(SemuSupervisorRuntime.menu_selected);
         if (launch.players.pageOpen) {
             SemuPlayersPage.confirm(launch);  // a player row, RESTART GAME or BACK
@@ -185,7 +185,7 @@ class SemuActionExecutor {  // execution of one action id (SemuActions is the re
             return;
         }
         int selected = SemuSupervisorRuntime.menu_selected;
-        if (selected < launch.menuActions.size() && launch.menuActions.get(selected) == "controller.layout.next") {
+        if (selected < launch.menuActions.length && launch.menuActions.get(selected) == "controller.layout.next") {
             SemuControllerLayouts.step(launch, 0, delta);
             return;
         }
@@ -228,7 +228,7 @@ class SemuActionExecutor {  // execution of one action id (SemuActions is the re
             SemuActionExecutor.closeMenu(launch);
         } else if (action == "ui.menu.up" || action == "ui.menu.down") {
             if (SemuSupervisorRuntime.menu_visible == 0) { return; }
-            int count = launch.menuActions.size() > 0 ? launch.menuActions.size() : 1;
+            int count = launch.menuActions.length > 0 ? launch.menuActions.length : 1;
             if (launch.players.pageOpen) { count = SemuPlayersPage.rowCount(launch.players); }
             SemuSupervisorRuntime.menu_selected = (SemuSupervisorRuntime.menu_selected + (action == "ui.menu.up" ? count - 1 : 1)) % count;
             SemuActionJournal.append(launch, action == "ui.menu.up" ? SemuActions.menuUp() : SemuActions.menuDown(), 0);
