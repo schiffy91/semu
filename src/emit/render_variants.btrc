@@ -4,10 +4,8 @@
 // that combination changes. The supervisor journals an absolute index into these lists; the
 // renderer applies that section, or the placement, live.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -47,10 +45,10 @@ class SemuRenderVariantSet {  // the launch's five choices; all empty when no va
     }
 
     public SemuVariantChoice choice(string kind) {  // KIND's choice; an unknown kind is the shader's, as before
-        if (kind.equals("bezel")) { return self.bezel; }
-        if (kind.equals("placement")) { return self.placement; }
-        if (kind.equals("output")) { return self.output; }
-        if (kind.equals("scale")) { return self.scale; }
+        if (kind == "bezel") { return self.bezel; }
+        if (kind == "placement") { return self.placement; }
+        if (kind == "output") { return self.output; }
+        if (kind == "scale") { return self.scale; }
         return self.shader;
     }
 
@@ -66,7 +64,7 @@ class SemuRenderVariantSet {  // the launch's five choices; all empty when no va
 }
 
 class SemuRenderVariants {
-    class JSONValue manifest(SemuSystem system, string kind) { return kind.equals("bezel") ? system.bezels : system.shaders; }
+    class JSONValue manifest(SemuSystem system, string kind) { return kind == "bezel" ? system.bezels : system.shaders; }
 
     class Vector<string> choices(SemuSystem system, string kind) {  // the settings page's order: variant ids, then none; empty without variants
         JSONValue manifest = SemuRenderVariants.manifest(system, kind);
@@ -82,27 +80,27 @@ class SemuRenderVariants {
     class Vector<string> choicesFor(SemuPlan plan, SemuSystem system, string kind) {  // only the bezels drawn for the game's output: a hole's aspect is the picture's
         Vector<string> ids = SemuRenderVariants.choices(system, kind);
         string output = SemuRenderEnvironment.outputId(plan, system);
-        if (!kind.equals("bezel") || output.isEmpty()) { return ids; }
+        if (kind != "bezel" || output.isEmpty()) { return ids; }
         Vector<string> drawn = [];
         for variantId in ids {
-            if (variantId.equals("none") || SemuRenderEnvironment.variantOutput(system, variantId).equals(output)) { drawn.push(variantId); }
+            if (variantId == "none" || SemuRenderEnvironment.variantOutput(system, variantId) == output) { drawn.push(variantId); }
         }
-        if (drawn.size() > 1) { return drawn; }
+        if (drawn.length > 1) { return drawn; }
         Vector<string> none = [];
         return none;
     }
 
     class string current(SemuPlan plan, SemuSystem system, string kind) {  // under a second output the chosen bezel's partner drawn for it
-        if (!kind.equals("bezel")) { return SemuRenderEnvironment.shaderVariantId(plan, system); }
+        if (kind != "bezel") { return SemuRenderEnvironment.shaderVariantId(plan, system); }
         string chosen = SemuRenderEnvironment.bezelVariantId(plan, system);
         string output = SemuRenderEnvironment.outputId(plan, system);
-        return output.isEmpty() || chosen.equals("none") ? chosen : SemuRenderEnvironment.outputVariant(system, chosen, output);
+        return output.isEmpty() || chosen == "none" ? chosen : SemuRenderEnvironment.outputVariant(system, chosen, output);
     }
 
     class bool drawable(char character) { return SemuRenderLabels.drawable(character); }
 
     class string label(JSONValue manifest, string variantId) {  // the manifest label upper-cased and filtered, at most labelCapacity; none is OFF
-        if (variantId.equals("none")) { return "OFF"; }
+        if (variantId == "none") { return "OFF"; }
         string source = SemuJson.textAt(SemuRenderEnvironment.findVariant(manifest, variantId), "label");
         return SemuRenderLabels.toastSafe(source.isEmpty() ? variantId : source, RendererVariantKeys.labelCapacity());
     }
@@ -117,10 +115,10 @@ class SemuRenderVariants {
         result.index = found >= 0 ? found : 0;
         string defaultId = SemuJson.textAt(manifest, "default_variant");
         string output = SemuRenderEnvironment.outputId(plan, system);
-        if (kind.equals("bezel") && !output.isEmpty()) { defaultId = SemuRenderEnvironment.outputVariant(system, defaultId, output); }  // the default bezel's partner for this output
+        if (kind == "bezel" && !output.isEmpty()) { defaultId = SemuRenderEnvironment.outputVariant(system, defaultId, output); }  // the default bezel's partner for this output
         int fallback = result.ids.indexOf(defaultId);
         result.lastReal = result.off() ? (fallback >= 0 ? fallback : 0) : result.index;
-        bool switched = SemuJson.boolAt(plan.settings, kind.equals("bezel") ? "visual.bezels" : "visual.crt_shaders", true);  // the global switch stays the default
+        bool switched = SemuJson.boolAt(plan.settings, kind == "bezel" ? "visual.bezels" : "visual.crt_shaders", true);  // the global switch stays the default
         result.defaultIndex = result.ids.isEmpty() ? -1 : (switched && fallback >= 0 ? fallback : result.ids.size() - 1);
         return result;
     }
@@ -136,7 +134,7 @@ class SemuRenderVariants {
         set.scale = SemuRenderChoices.scale(plan, system, emulatorId);  // the render scales this emulator takes
         set.scaleSpec = SemuRenderScale.specFor(plan, system, emulatorId);
         for variantId in set.bezel.ids {  // the DS and 3DS layouts Semu works out from the screen draw no art
-            if (!variantId.equals("none") && SemuBezelPackage.computed(SemuBezelPackage.load(plan, SemuRenderEnvironment.packageFor(plan, system, variantId)))) { set.computed.push(variantId); }
+            if (variantId != "none" && SemuBezelPackage.computed(SemuBezelPackage.load(plan, SemuRenderEnvironment.packageFor(plan, system, variantId)))) { set.computed.push(variantId); }
         }
         return set;
     }
@@ -168,8 +166,8 @@ class SemuRenderVariants {
         Vector<string> shaders = SemuRenderVariants.column(set.shader, SemuRenderEnvironment.shaderVariantId(plan, system));
         SemuRenderPackages packages = SemuRenderPackages();
         SemuDiagnostics quiet = SemuDiagnostics();  // the launch's own combination already reported; the checker covers the rest
-        for (int bezel = 0; bezel < bezels.size(); bezel++) {
-            for (int shader = 0; shader < shaders.size(); shader++) {
+        for (int bezel = 0; bezel < bezels.length; bezel++) {
+            for (int shader = 0; shader < shaders.length; shader++) {
                 lines.push(f"[{bezel},{shader}]");
                 for entry in SemuRenderEnvironment.compileFor(plan, system, emulatorId, stateRoot, bezels.get(bezel), shaders.get(shader), packages, quiet) {
                     if (RendererVariantKeys.scopedLine(entry)) { lines.push(entry); }

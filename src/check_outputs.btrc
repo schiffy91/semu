@@ -2,8 +2,6 @@
 // emulator that names outputs for it gives arguments for each one, every bezel variant drawn for an
 // output names a declared one, and the default bezel has a partner for every output.
 
-import Library.JSON;
-import Library.Vector;
 import ./lib/json.btrc;
 import ./model.btrc;
 import ./resolve.btrc;
@@ -40,7 +38,7 @@ class SemuOutputChecker {
             if (partners == null || !partners.isObject()) { continue; }
             for key in partners.keys() {
                 string partner = SemuJson.text(partners.get(key));
-                if (!SemuRenderEnvironment.variantOutput(system, partner).equals(key)) { diagnostics.add(system.file, "bezels.variants", "variant " + SemuJson.textAt(variant, "id") + " names " + partner + " for " + key + ", which is not drawn for it"); }
+                if (SemuRenderEnvironment.variantOutput(system, partner) != key) { diagnostics.add(system.file, "bezels.variants", "variant " + SemuJson.textAt(variant, "id") + " names " + partner + " for " + key + ", which is not drawn for it"); }
             }
         }
         if (!SemuJson.boolAt(system.bezels, "enabled", false)) { return; }

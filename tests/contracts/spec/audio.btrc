@@ -1,10 +1,8 @@
 // Audio spec: every emulator Semu launches plays through the session's sound server (PipeWire's
 // pulse server on the Deck), and nothing Semu writes, exports or sandboxes silences one (M15 item 6).
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -48,14 +46,14 @@ class AudioSpecTable {
 }
 
 class AudioSpecContract {
-    class string platformOf(string target) { return target.equals("macos") ? "macos" : "linux"; }
+    class string platformOf(string target) { return target == "macos" ? "macos" : "linux"; }
 
     class void pinnedContract(Contract contract, string target) {  // the lines Semu writes reach the rendered files
         Fixture fixture = Fixture(target);
         string platform = AudioSpecContract.platformOf(target);
         for row in AudioSpecTable.pinned() {
             Vector<string> field = AudioSpecTable.fields(row);
-            if (!field.get(1).equals(platform) || !fixture.emulatorOf(field.get(0)).supports(platform)) { continue; }
+            if (field.get(1) != platform || !fixture.emulatorOf(field.get(0)).supports(platform)) { continue; }
             string document = fixture.profile(field.get(0), field.get(2));
             contract.contains(document, field.get(3), target + " " + field.get(0) + " plays through " + field.get(4) + " (" + field.get(2) + ")");
         }

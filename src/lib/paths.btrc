@@ -1,8 +1,6 @@
-import Library.Bytes;
-import Library.FileSystem;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,15 +10,15 @@ class SemuPaths {
     class string home() { return Environment.get("HOME", ""); }
 
     class string expandHome(string path) {
-        if (path.startsWith("~/")) { return PathTools.join(SemuPaths.home(), path.substring(2, path.len() - 2)); }
+        if (path.startsWith("~/")) { return PathTools.join(SemuPaths.home(), path.substring(2, path.length - 2)); }
         return path.replace("${home}", SemuPaths.home());
     }
 
     class string normalize(string path) {  // lexical: collapses . and .. without touching the disk
         Vector<string> kept = [];
         for part in Strings.split(path, "/") {
-            if (part.isEmpty() || part.equals(".")) { continue; }
-            if (part.equals("..")) { if (kept.size() > 0) { kept.pop(); } continue; }
+            if (part.isEmpty() || part == ".") { continue; }
+            if (part == "..") { if (kept.length > 0) { kept.pop(); } continue; }
             kept.push(part);
         }
         return (path.startsWith("/") ? "/" : "") + Strings.join(kept, "/");
@@ -30,10 +28,10 @@ class SemuPaths {
         Vector<string> base = Strings.split(SemuPaths.normalize(directory), "/");
         Vector<string> destination = Strings.split(SemuPaths.normalize(target), "/");
         int common = 0;
-        while (common < base.size() && common < destination.size() && base.get(common).equals(destination.get(common))) { common++; }
+        while (common < base.length && common < destination.length && base.get(common) == destination.get(common)) { common++; }
         Vector<string> parts = [];
-        for (int index = common; index < base.size(); index++) { if (!base.get(index).isEmpty()) { parts.push(".."); } }
-        for (int index = common; index < destination.size(); index++) { parts.push(destination.get(index)); }
+        for (int index = common; index < base.length; index++) { if (!base.get(index).isEmpty()) { parts.push(".."); } }
+        for (int index = common; index < destination.length; index++) { parts.push(destination.get(index)); }
         return parts.isEmpty() ? "." : parts.join("/");
     }
 
@@ -47,7 +45,7 @@ class SemuPaths {
         string normalRoot = SemuPaths.normalize(root);
         string normalPath = SemuPaths.normalize(path);
         string base = normalRoot.endsWith("/") ? normalRoot : normalRoot + "/";
-        return normalPath.equals(normalRoot) || normalPath.startsWith(base);
+        return normalPath == normalRoot || normalPath.startsWith(base);
     }
 
     class bool fileInside(string root, string path) {  // a real file under root's real path
@@ -60,7 +58,7 @@ class SemuPaths {
     class bool ancestorsAreRealDirectories(string root, string path) {  // no symlink may sit between root and path
         string current = PathTools.dirname(SemuPaths.normalize(path));
         string normalRoot = SemuPaths.normalize(root);
-        while (current.len() > normalRoot.len() && SemuPaths.inside(normalRoot, current)) {
+        while (current.length > normalRoot.length && SemuPaths.inside(normalRoot, current)) {
             if (FileSystem.isSymlink(current)) { return false; }
             current = PathTools.dirname(current);
         }
@@ -69,10 +67,10 @@ class SemuPaths {
 
     class bool inSourceTree(string path) {  // under src/ or config/ of a Semu checkout, which only a person edits
         string current = PathTools.dirname(SemuPaths.normalize(path));
-        while (current.len() > 1) {
+        while (current.length > 1) {
             string name = PathTools.basename(current);
             string parent = PathTools.dirname(current);
-            if ((name.equals("src") || name.equals("config")) && FileSystem.isFile(PathTools.join(parent, "src/semu.btrc")) && FileSystem.isDir(PathTools.join(parent, "config/systems"))) { return true; }
+            if ((name == "src" || name == "config") && FileSystem.isFile(PathTools.join(parent, "src/semu.btrc")) && FileSystem.isDir(PathTools.join(parent, "config/systems"))) { return true; }
             current = parent;
         }
         return false;
@@ -104,8 +102,8 @@ class SemuPaths {
         string relative = SemuPaths.normalize(path);
         string root = SemuPaths.normalize(configRoot);
         if (!SemuPaths.inside(root + "/bezels", relative) || !relative.endsWith("/bezel.json")) { return false; }
-        Vector<string> parts = Strings.split(relative.substring(root.len() + 1, relative.len() - root.len() - 1), "/");
-        if (parts.size() != 3 || FileSystem.isSymlink(relative) || !SemuPaths.ancestorsAreRealDirectories(root, relative)) { return false; }
+        Vector<string> parts = Strings.split(relative.substring(root.length + 1, relative.length - root.length - 1), "/");
+        if (parts.length != 3 || FileSystem.isSymlink(relative) || !SemuPaths.ancestorsAreRealDirectories(root, relative)) { return false; }
         return SemuPaths.replace(relative, content);
     }
 
@@ -119,7 +117,7 @@ class SemuPaths {
     class bool ownedPlace(string root, string path) {  // strictly inside an absolute root, real folders all the way down
         if (root.isEmpty() || !PathTools.isAbsolute(root) || !SemuPaths.inside(root, path) || SemuPaths.inSourceTree(path)) { return false; }
         string normal = SemuPaths.normalize(path);
-        return !normal.equals(SemuPaths.normalize(root)) && SemuPaths.ancestorsAreRealDirectories(root, normal);
+        return normal != SemuPaths.normalize(root) && SemuPaths.ancestorsAreRealDirectories(root, normal);
     }
 
     class bool linkOwned(string root, string path, string target) {  // a symlink made beside, then renamed in; never over a real file or folder
@@ -138,7 +136,7 @@ class SemuPaths {
 
     class bool removeOwnedLink(string root, string path, string target) {  // only a symlink that still names TARGET
         string normal = SemuPaths.normalize(path);
-        if (!SemuPaths.ownedPlace(root, normal) || !FileSystem.isSymlink(normal) || !FileSystem.readLink(normal).equals(target)) { return false; }
+        if (!SemuPaths.ownedPlace(root, normal) || !FileSystem.isSymlink(normal) || FileSystem.readLink(normal) != target) { return false; }
         return unlink(normal) == 0;
     }
 

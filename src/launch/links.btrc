@@ -2,10 +2,7 @@
 // states/ under the root), so every save lives in the library and the state can be thrown away. A real
 // folder already holding files at the link's place is never moved or replaced here: semu migrate does that.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../resolve.btrc;
@@ -15,7 +12,7 @@ class SemuStateLinks {
     class bool shelf(SemuPlan plan, string library) {  // strictly inside the library's saves or states folder
         for name in ["saves", "states"] {
             string root = SemuPaths.normalize(plan.path(name));
-            if (!root.isEmpty() && !library.equals(root) && SemuPaths.inside(root, library)) { return true; }
+            if (!root.isEmpty() && library != root && SemuPaths.inside(root, library)) { return true; }
         }
         return false;
     }
@@ -36,7 +33,7 @@ class SemuStateLinks {
                 launch.error = "could not create the save folder " + library;
                 return false;
             }
-            if (FileSystem.isSymlink(target) && FileSystem.readLink(target).equals(library)) { continue; }
+            if (FileSystem.isSymlink(target) && FileSystem.readLink(target) == library) { continue; }
             if (!FileSystem.isSymlink(target) && FileSystem.isDir(target) && !SemuPaths.removeEmptyDirectory(stateRoot, target)) {
                 launch.error = f"{target} holds files from before saves moved into the library: run 'semu migrate', or move them into {library}";
                 return false;

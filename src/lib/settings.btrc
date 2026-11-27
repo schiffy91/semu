@@ -1,7 +1,5 @@
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ./json.btrc;
 import ./paths.btrc;
 
@@ -9,7 +7,7 @@ class SemuSettingsStore {  // $SEMU_HOME/semu.json: the one user-owned settings 
     class JSONValue withPath(JSONValue root, Vector<string> path, int index, JSONValue value) {  // immutable deep set
         JSONValue result = JSONValue.makeObject();
         if (root != null && root.isObject()) { for key in root.keys() { result.set(key, root.get(key)); } }
-        if (index == path.size() - 1) {
+        if (index == path.length - 1) {
             result.set(path.get(index), value);
             return result;
         }
@@ -23,9 +21,9 @@ class SemuSettingsStore {  // $SEMU_HOME/semu.json: the one user-owned settings 
         if (root == null || !root.isObject()) { return result; }
         string name = path.get(index);
         for key in root.keys() {
-            if (!key.equals(name)) {
+            if (key != name) {
                 result.set(key, root.get(key));
-            } else if (index < path.size() - 1 && root.get(key).isObject()) {
+            } else if (index < path.length - 1 && root.get(key).isObject()) {
                 result.set(key, SemuSettingsStore.withoutPath(root.get(key), path, index + 1));
             }
         }
@@ -83,10 +81,10 @@ class SemuSettingsMigration {
         JSONValue visual = settings.get("visual");
         if (visual != null && visual.isObject() && visual.has("fit_states")) { return settings; }
         JSONValue result = settings;
-        bool inherited = SemuJson.textAt(settings, "visual.placement").equals("game");
+        bool inherited = SemuJson.textAt(settings, "visual.placement") == "game";
         for system in SemuSettingsMigration.fractionalGame() {
             string saved = SemuJson.textAt(settings, "visual.systems." + system + ".placement");
-            if (saved.equals("game") || (saved.isEmpty() && inherited)) {
+            if (saved == "game" || (saved.isEmpty() && inherited)) {
                 result = SemuSettingsStore.withPath(result, ["visual", "systems", system, "placement"], 0, JSONValue.makeString("game_fractional"));
             }
         }

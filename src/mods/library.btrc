@@ -3,9 +3,7 @@
 // not accept, nothing the emulator reads, a failed check, a .semu-off marker that parks it, or a twin whose
 // name links to the same place. Only reads the library; an absent or empty root offers nothing.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../lib/paths.btrc;
 import ../resolve.btrc;
 import ./kind.btrc;
@@ -73,9 +71,9 @@ class SemuModLibrary {
 
     class void markTwins(Vector<SemuModEntry> entries) {  // two library names that link to one name: neither is linked, so no launch flips between them
         Vector<string> twins = [];
-        for (int index = 0; index < entries.size(); index++) {
-            for (int other = index + 1; other < entries.size(); other++) {
-                if (entries.get(index).linkRelative.equals(entries.get(other).linkRelative)) { twins.push(entries.get(index).linkRelative); }
+        for (int index = 0; index < entries.length; index++) {
+            for (int other = index + 1; other < entries.length; other++) {
+                if (entries.get(index).linkRelative == entries.get(other).linkRelative) { twins.push(entries.get(index).linkRelative); }
             }
         }
         for entry in entries {

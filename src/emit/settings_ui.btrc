@@ -1,9 +1,7 @@
 #include <unistd.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -17,12 +15,12 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
     class string title() { return "SEMU SETTINGS"; }
 
     class string upper(string value) {
-        char* buffer = (char*)malloc(value.len() + 1);
-        for (int index = 0; index < value.len(); index++) {
+        char* buffer = (char*)malloc(value.length + 1);
+        for (int index = 0; index < value.length; index++) {
             char character = value.charAt(index);
             buffer[index] = character >= 'a' && character <= 'z' ? character - 32 : character;
         }
-        buffer[value.len()] = 0;
+        buffer[value.length] = 0;
         string tracked = Strings.copy(buffer);  // btrc no longer adopts a C allocation
         free(buffer);
         return tracked;
@@ -104,15 +102,15 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
         if (!shaders.isEmpty()) { shaders.push("none"); }  // every system can turn its own look off
         if (!bezels.isEmpty()) { bezels.push("none"); }
         JSONValue fields = JSONValue.makeArray();
-        if (bezels.size() >= 2) {
+        if (bezels.length >= 2) {
             fields.push(SemuSettingsUi.choice(settings, "visual.systems." + system.id + ".bezel_variant", "BEZEL", bezels, SemuRenderEnvironment.chosenId(settings, system, system.bezels, "bezel", "visual.bezels")));  // unset: what the launch draws, the global switch deciding
             fields.push(SemuSettingsUi.choice(settings, "visual.systems." + system.id + ".placement", "FIT", SemuFitStates.all(), SemuFitStates.fallback(settings, system)));  // the four Fit states, as the radial cycles them
         }
-        if (shaders.size() >= 2) {
+        if (shaders.length >= 2) {
             fields.push(SemuSettingsUi.choice(settings, "visual.systems." + system.id + ".shader_variant", "SHADER", shaders, SemuRenderEnvironment.chosenId(settings, system, system.shaders, "shader", "visual.crt_shaders")));
         }
         Vector<string> scales = SemuSettingsUi.renderScales(system);
-        if (scales.size() >= 2) {  // as the radial's Render Scale saves it; a launch whose emulator cannot take the choice renders at the default
+        if (scales.length >= 2) {  // as the radial's Render Scale saves it; a launch whose emulator cannot take the choice renders at the default
             fields.push(SemuSettingsUi.choice(settings, SemuRenderScale.settingKey(system.id), "RENDER SCALE", scales, SemuRenderScale.id(SemuRenderScale.defaultScale(system))));
         }
         return SemuSettingsUi.page(system.id.replace("_", "-"), SemuSettingsUi.upper(system.name), fields);
@@ -137,7 +135,7 @@ class SemuSettingsUi {  // the semu-settings-v2 document ES-DE renders as SEMU S
             JSONValue layouts = SemuJson.get(system.definition, "controllers.layouts");
             Vector<string> ids = [];
             for (int index = 0; layouts != null && layouts.isArray() && index < layouts.size(); index++) { ids.push(SemuJson.textAt(layouts.at(index), "id")); }
-            if (ids.size() < 2) { continue; }
+            if (ids.length < 2) { continue; }
             string setting = "input.systems." + systemId + ".players.1.layout";
             fields.push(SemuSettingsUi.choice(plan.settings, setting, SemuSettingsUi.upper(system.name) + " P1 CONTROLLER", ids, SemuJson.textAt(system.definition, "controllers.default")));
         }

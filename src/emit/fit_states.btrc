@@ -5,8 +5,6 @@
 // With no bezel to place (bezel off, a DS layout Semu works out, a system without art) only whole steps or not
 // count, so Fit cycles the two game states there and the picture never shrinks when the bezel goes.
 
-import Library.JSON;
-import Library.Vector;
 import ../lib/json.btrc;
 import ../model.btrc;
 

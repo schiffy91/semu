@@ -9,10 +9,8 @@
 #include <unistd.h>
 #include "semu_evdev.h"
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -66,7 +64,7 @@ class InputDevicesIgnore {  // the pads Steam virtualises reach the game only as
     class void run(Contract contract, Fixture fixture) {
         string steamList = "0x28DE/0x1205,0x054C/0x0CE6,0x057e/0x2009";
         Vector<int> parsed = SemuSdlIgnore.identities(steamList);
-        contract.expect(parsed.size() == 3 && parsed.get(0) == 0x28de1205 && parsed.get(1) == 0x054c0ce6 && parsed.get(2) == 0x057e2009, "Steam's SDL_GAMECONTROLLER_IGNORE_DEVICES list reads as vendor/product pairs, either case");
+        contract.expect(parsed.length == 3 && parsed.get(0) == 0x28de1205 && parsed.get(1) == 0x054c0ce6 && parsed.get(2) == 0x057e2009, "Steam's SDL_GAMECONTROLLER_IGNORE_DEVICES list reads as vendor/product pairs, either case");
         contract.expect(SemuSdlIgnore.identities("0x28DE").isEmpty() && SemuSdlIgnore.identities("").isEmpty(), "a vendor without its product names nothing");
         contract.expect(SemuSdlIgnore.ignored(0x054c, 0x0ce6, steamList, "") && !SemuSdlIgnore.ignored(0x28de, 0x11ff, steamList, ""), "the DualSense Steam virtualises is ignored; Steam's virtual pad is not");
         contract.expect(SemuSdlIgnore.ignored(0x054c, 0x0ce6, "", "0x28DE/0x11FF") && !SemuSdlIgnore.ignored(0x28de, 0x11ff, steamList, "0x28DE/0x11FF"), "an _EXCEPT list ignores every pad it does not name, as SDL does");
@@ -142,8 +140,8 @@ class InputDevicesKeys {  // the open menu's keyboard arrows, and the echo swall
         SemuLaunchPlan launch = InputDeliveryTools.launch(PathTools.join(fixture.scratch, "devices/keys"), InputDeliveryTools.none(), InputDeliveryTools.none());
         struct SemuInputDevice* keyboard = &SemuSupervisorRuntime.x11_keyboard;
         SemuSupervisorRuntime.menu_visible = 1;
-        contract.expect(SemuInputEvents.keyboardAction(launch, keyboard, KEY_LEFT).equals("ui.menu.left") && SemuInputEvents.keyboardAction(launch, keyboard, KEY_RIGHT).equals("ui.menu.right"), "with the menu open the Left and Right keys step a BEZEL or SHADER row");
-        contract.expect(SemuInputEvents.keyboardAction(launch, keyboard, KEY_UP).equals("ui.menu.up") && SemuInputEvents.keyboardAction(launch, keyboard, KEY_ENTER).equals("ui.menu.confirm") && SemuInputEvents.keyboardAction(launch, keyboard, KEY_BACKSPACE).equals("ui.menu.back"), "and Up, Enter and Backspace move, confirm and close");
+        contract.expect(SemuInputEvents.keyboardAction(launch, keyboard, KEY_LEFT) == "ui.menu.left" && SemuInputEvents.keyboardAction(launch, keyboard, KEY_RIGHT) == "ui.menu.right", "with the menu open the Left and Right keys step a BEZEL or SHADER row");
+        contract.expect(SemuInputEvents.keyboardAction(launch, keyboard, KEY_UP) == "ui.menu.up" && SemuInputEvents.keyboardAction(launch, keyboard, KEY_ENTER) == "ui.menu.confirm" && SemuInputEvents.keyboardAction(launch, keyboard, KEY_BACKSPACE) == "ui.menu.back", "and Up, Enter and Backspace move, confirm and close");
         SemuSupervisorRuntime.menu_visible = 0;
         contract.expect(SemuInputEvents.keyboardAction(launch, keyboard, KEY_LEFT).isEmpty(), "with the menu closed a bare Left is the game's");
         string echoes = PathTools.join(fixture.scratch, "devices/echo-keyboard");

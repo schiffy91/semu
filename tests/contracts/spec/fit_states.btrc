@@ -11,11 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Process;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -31,9 +29,9 @@ import ./render_env.btrc;
 
 class FitStatesSpecNames {
     class void run(Contract contract, Fixture fixture) {
-        contract.expect(SemuFitStates.all().join("|").equals("game|bezel|game_fractional|bezel_fractional") && SemuFitStates.pictureOnly().join("|").equals("game|game_fractional"), "Fit cycles the owner's order: integer game, integer bezel, non-integer game, non-integer bezel; with no bezel to place the two game states");
-        contract.expect(SemuFitStates.of("fit").equals("bezel") && SemuFitStates.of("").equals("bezel") && SemuFitStates.of("bezel_fractional").equals("bezel_fractional") && SemuFitStates.of("screen").equals("bezel"), "the retired fit, and anything unknown, reads as integer bezel");
-        contract.expect(SemuFitStates.pictureStep("game").equals("game_fractional") && SemuFitStates.pictureStep("bezel").equals("game_fractional") && SemuFitStates.pictureStep("game_fractional").equals("game") && SemuFitStates.pictureStep("bezel_fractional").equals("game"), "with no bezel Fit flips whole steps or not: an integer state to non-integer game, a non-integer one to integer game");
+        contract.expect(SemuFitStates.all().join("|") == "game|bezel|game_fractional|bezel_fractional" && SemuFitStates.pictureOnly().join("|") == "game|game_fractional", "Fit cycles the owner's order: integer game, integer bezel, non-integer game, non-integer bezel; with no bezel to place the two game states");
+        contract.expect(SemuFitStates.of("fit") == "bezel" && SemuFitStates.of("") == "bezel" && SemuFitStates.of("bezel_fractional") == "bezel_fractional" && SemuFitStates.of("screen") == "bezel", "the retired fit, and anything unknown, reads as integer bezel");
+        contract.expect(SemuFitStates.pictureStep("game") == "game_fractional" && SemuFitStates.pictureStep("bezel") == "game_fractional" && SemuFitStates.pictureStep("game_fractional") == "game" && SemuFitStates.pictureStep("bezel_fractional") == "game", "with no bezel Fit flips whole steps or not: an integer state to non-integer game, a non-integer one to integer game");
         char* names[6] = {"game", "bezel", "game_fractional", "bezel_fractional", "fit", "nonsense"};
         int codes[6] = {SEMU_PLACEMENT_GAME, SEMU_PLACEMENT_BEZEL, SEMU_PLACEMENT_GAME_FRACTIONAL, SEMU_PLACEMENT_BEZEL_FRACTIONAL, SEMU_PLACEMENT_BEZEL, SEMU_PLACEMENT_BEZEL};
         bool coded = RendererConfiguration.placementCode(null) == SEMU_PLACEMENT_BEZEL;
@@ -48,11 +46,11 @@ class FitStatesSpecNames {
             string label = SemuRenderChoices.placementLabel(fixture.plan, state);
             labels.push(label);
             string same = SemuJson.textAt(fit, "same_toast").replace("{label}", label);
-            if (same.len() > 31 || !same.equals(SemuRenderLabels.toastSafe(same, 31))) { fitting = false; }
+            if (same.length > 31 || same != SemuRenderLabels.toastSafe(same, 31)) { fitting = false; }
         }
-        contract.expect(labels.join("|").equals("INTEGER GAME|INTEGER BEZEL|NON-INTEGER GAME|NON-INTEGER BEZEL") && SemuJson.textAt(fit, "toast").equals("FIT: {label}") && SemuJson.textAt(fit, "same_toast").equals("FIT: {label} (SAME)") && !fit.has("same_fit_toast") && fitting,
+        contract.expect(labels.join("|") == "INTEGER GAME|INTEGER BEZEL|NON-INTEGER GAME|NON-INTEGER BEZEL" && SemuJson.textAt(fit, "toast") == "FIT: {label}" && SemuJson.textAt(fit, "same_toast") == "FIT: {label} (SAME)" && !fit.has("same_fit_toast") && fitting,
             "the toasts name each state in the owner's words, FIT: INTEGER GAME and so on, and a press that moves nothing adds (SAME), every toast inside the renderer's 31 characters: " + labels.join("|"));
-        contract.expect(SemuJson.textAt(fixture.plan.settings, "visual.placement").equals("bezel") && !SemuJson.get(fixture.plan.settings, "visual").has("integer_scaling") && !SemuJson.get(fixture.plan.settings, "visual").has("placements"), "the global default is integer bezel, and the separate integer switch and the two-state toggle list are gone");
+        contract.expect(SemuJson.textAt(fixture.plan.settings, "visual.placement") == "bezel" && !SemuJson.get(fixture.plan.settings, "visual").has("integer_scaling") && !SemuJson.get(fixture.plan.settings, "visual").has("placements"), "the global default is integer bezel, and the separate integer switch and the two-state toggle list are gone");
     }
 }
 
@@ -246,7 +244,7 @@ class FitStatesSpecDeck {  // the Deck checks: a case file input-check.sh plans,
         }
         string plan = FileSystem.readText(PathTools.join(fixture.project, "PLAN.md"));
         int status = plan.indexOf("\n## Status\n");
-        string live = status > 0 ? plan.substring(status, plan.len() - status) : "";
+        string live = status > 0 ? plan.substring(status, plan.length - status) : "";
         contract.contains(live, "\n- M16 items 5 and 7 (Fit's four states, the Wii's sizes): ", "the live Status block carries M16's Fit items");
         contract.contains(live, "`tests/deck/m16-check.cases` (Fit cases)", "and says where their Deck checks are");
     }

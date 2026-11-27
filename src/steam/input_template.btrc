@@ -1,10 +1,6 @@
-import Library.Bytes;
-import Library.Console;
-import Library.FileSystem;
-import Library.IO;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.System.FileSystem.IO;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -81,7 +77,7 @@ class SteamInputTemplates {  // templates, icons, user profiles and their config
 
     class string place(string pattern, string steamRoot, string user, string application) {  // a declared Steam path under this Steam root
         string steamDefault = "${home}/.local/share/Steam";
-        string placed = pattern.startsWith(steamDefault) ? steamRoot + pattern.substring(steamDefault.len(), pattern.len() - steamDefault.len()) : pattern;
+        string placed = pattern.startsWith(steamDefault) ? steamRoot + pattern.substring(steamDefault.length, pattern.length - steamDefault.length) : pattern;
         return SemuPaths.expandHome(placed.replace("${steam_user}", user).replace("${application_id}", application));
     }
 
@@ -105,7 +101,7 @@ class SteamInputTemplates {  // templates, icons, user profiles and their config
         string application = SemuJson.textAt(root, "application.config_id");
         string pattern = SemuJson.textAt(platform, "application_config_dir");
         for user in SemuModel.sortedEntries(PathTools.join(steamRoot, "userdata")) {
-            if (user.equals("0") || user.equals("anonymous") || !FileSystem.isDir(PathTools.join(steamRoot, "userdata/" + user))) { continue; }
+            if (user == "0" || user == "anonymous" || !FileSystem.isDir(PathTools.join(steamRoot, "userdata/" + user))) { continue; }
             string directory = SteamInputTemplates.place(pattern, steamRoot, user, application);
             string file = PathTools.join(directory, controller.file("controller_file"));
             if (!SemuPaths.inside(steamRoot, directory) || !SemuPaths.writeOwned(steamRoot, file, SteamInputVdf.render(document, chosen))) { Console.error("semu: could not write " + file); return 1; }

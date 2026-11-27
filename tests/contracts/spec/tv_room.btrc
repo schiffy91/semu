@@ -12,10 +12,8 @@
 // TVs' default, keeps the TV's body (the package's shell, never the room) on screen within 1%, the picture centred down the
 // screen, which on the Deck is the step fit drew for all nine TV systems.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

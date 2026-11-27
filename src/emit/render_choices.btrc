@@ -4,8 +4,6 @@
 // 2x, 3x). Each is an ordered list of ids with toast-safe labels, the index the launch starts on and
 // the one Reset to Default selects; the variants file carries them.
 
-import Library.JSON;
-import Library.Vector;
 import ../lib/json.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
@@ -38,9 +36,9 @@ class SemuVariantChoice {  // one kind's ordered ids, their labels and the live 
 
     public bool available() { return self.cycled > 0; }
 
-    public string current() { return self.index < 0 || self.index >= self.ids.size() ? "" : self.ids.get(self.index); }
+    public string current() { return self.index < 0 || self.index >= self.ids.length ? "" : self.ids.get(self.index); }
 
-    public bool off() { return self.current().equals("none"); }
+    public bool off() { return self.current() == "none"; }
 
     public int next(int delta) {  // the index DELTA steps on, wrapping inside the toggle; from outside it (the default fit) the first
         if (self.cycled < 1) { return -1; }
@@ -59,7 +57,7 @@ class SemuRenderLabels {
     class string toastSafe(string source, int capacity) {  // upper-cased, filtered to the font, single spaces, at most CAPACITY
         char* buffer = (char*)malloc((size_t)(capacity + 1));
         int written = 0;
-        for (int index = 0; index < source.len() && written < capacity; index++) {
+        for (int index = 0; index < source.length && written < capacity; index++) {
             char character = source.charAt(index);
             if (character >= 'a' && character <= 'z') { character = character - 32; }
             if (!SemuRenderLabels.drawable(character)) { character = ' '; }
@@ -93,7 +91,7 @@ class SemuRenderChoices {
         SemuVariantChoice result = SemuVariantChoice("placement");
         Vector<string> domain = bezels ? SemuFitStates.all() : SemuFitStates.pictureOnly();
         for placement in domain { SemuRenderChoices.pushOnce(result, plan, placement); }
-        result.cycled = result.ids.size();
+        result.cycled = result.ids.length;
         string fallback = SemuFitStates.fallback(plan.settings, system);
         string current = SemuFitStates.current(plan.settings, system);
         if (!bezels) {  // the integer states read as integer game, the others as non-integer game
@@ -116,7 +114,7 @@ class SemuRenderChoices {
             result.ids.push(identifier);
             result.labels.push(SemuRenderLabels.toastSafe(label.isEmpty() ? identifier : label, 31));
         }
-        result.cycled = result.ids.size();
+        result.cycled = result.ids.length;
         result.index = result.ids.indexOf(SemuRenderEnvironment.outputId(plan, system));
         result.defaultIndex = result.ids.indexOf(SemuRenderEnvironment.defaultOutput(system));
         if (result.index < 0) { result.index = result.defaultIndex >= 0 ? result.defaultIndex : 0; }
@@ -128,12 +126,12 @@ class SemuRenderChoices {
     class SemuVariantChoice scale(SemuPlan plan, SemuSystem system, string emulatorId) {  // the render scales EMULATOR takes for this system, on its own choice; none with one
         SemuVariantChoice result = SemuVariantChoice("scale");
         Vector<int> offered = SemuRenderScale.choices(plan, system, SemuRenderScale.specFor(plan, system, emulatorId));
-        if (offered.size() < 2) { return result; }
+        if (offered.length < 2) { return result; }
         for scale in offered {
             result.ids.push(SemuRenderScale.id(scale));
             result.labels.push(SemuRenderScale.label(scale));
         }
-        result.cycled = result.ids.size();
+        result.cycled = result.ids.length;
         result.index = result.ids.indexOf(SemuRenderScale.id(SemuRenderScale.current(plan, system, offered)));
         result.defaultIndex = result.ids.indexOf(SemuRenderScale.id(SemuRenderScale.defaultScale(system)));
         if (result.defaultIndex < 0) { result.defaultIndex = 0; }  // a default the emulator cannot take here: native

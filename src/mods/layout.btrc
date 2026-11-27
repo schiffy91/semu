@@ -4,11 +4,8 @@
 // top. Init writes only folders and README files that are absent (an edited README is kept), never inside an
 // entry and never in an emulator's state, and only below a mounted emulation folder. `semu mods` dispatches.
 
-import Library.Console;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
 import ../lib/paths.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
@@ -97,16 +94,16 @@ class SemuModLayout {
 
 class SemuModCommand {
     class int run(SemuModel model, SemuPlan plan, string action, bool json, bool readHeaders) {  // mods list [--json] [--roms] | layout | init
-        if (action.equals("list")) {
+        if (action == "list") {
             JSONValue report = SemuModListing.report(model, plan, readHeaders);
             Console.log(json ? report.stringifyPretty(2) : SemuModListing.text(report));
             return 0;
         }
-        if (action.equals("layout")) {
+        if (action == "layout") {
             Console.log(SemuModLayout.text(model, plan));
             return 0;
         }
-        if (action.equals("init")) { return SemuModLayout.create(model, plan); }
+        if (action == "init") { return SemuModLayout.create(model, plan); }
         return 64;
     }
 }

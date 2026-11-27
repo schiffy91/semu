@@ -8,11 +8,8 @@
 // launch's renderer logs each framebuffer size it composes into and the frame rate (SEMU_RENDER_DEBUG), which
 // boot-capture.sh films and input-check.sh records.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Process;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -136,7 +133,7 @@ class BootResizeSpecContract {
             contract.contains(section, "\n" + answer, "and answers the owner's why: " + answer.trim());
         }
         int status = text.indexOf("\n## Status\n");
-        string live = status > 0 ? text.substring(status, text.len() - status) : "";
+        string live = status > 0 ? text.substring(status, text.length - status) : "";
         contract.contains(live, "\n- M16 items 4, 8 and 9 (boot size, Dreamcast speed, shaders per system): ", "the live Status block carries them");
         contract.contains(live, "`tests/deck/m16-check.cases` (deck cases D1-D6)", "and says where their Deck checks are");
         string cases = BootResizeSpecChecks.read(project, "tests/deck/m16-check.cases");

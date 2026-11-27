@@ -1,9 +1,7 @@
 // RetroArch production spec: exact config keys, hotkeys, patches and hooks the rewrite must keep.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -21,8 +19,8 @@ class RetroArchSpecText {
         while (!needle.isEmpty() && remaining.contains(needle)) {
             int index = remaining.indexOf(needle);
             total++;
-            int start = index + needle.len();
-            remaining = remaining.substring(start, remaining.len() - start);
+            int start = index + needle.length;
+            remaining = remaining.substring(start, remaining.length - start);
         }
         return total;
     }
@@ -78,8 +76,8 @@ class RetroArchSpecProfile {  // retroarch.cfg per target: fullscreen, shader ow
         for (int index = 0; keymap.isArray() && index < keymap.size(); index++) {
             string setting = SemuJson.textAt(keymap.at(index), "setting");
             string action = SemuJson.textAt(keymap.at(index), "action");
-            if (setting.equals("input_save_state") && action.equals("state.save")) { saveRow = true; }
-            if (setting.equals("input_load_state") && action.equals("state.load")) { loadRow = true; }
+            if (setting == "input_save_state" && action == "state.save") { saveRow = true; }
+            if (setting == "input_load_state" && action == "state.load") { loadRow = true; }
         }
         contract.expect(saveRow && loadRow, label + ": the profile keymap consumes state.save and state.load");
         JSONValue linux = emulator.platform("linux");
@@ -102,10 +100,10 @@ class RetroArchSpecPlatforms {  // emulator.json slices: Linux frame ownership, 
         JSONValue linux = emulator.platform("linux");
         JSONValue frame = SemuJson.get(linux, "retroarch.frame_output");
         Vector<string> arguments = SemuJson.strings(linux.get("args"));
-        contract.expect(arguments.size() > 0 && arguments.get(0).equals("-f"), "RetroArch starts with -f");
+        contract.expect(arguments.length > 0 && arguments.get(0) == "-f", "RetroArch starts with -f");
         contract.expect(SemuJson.boolAt(frame, "fullscreen", false) && !SemuJson.boolAt(frame, "native_shader", true) && !SemuJson.boolAt(frame, "native_bezel", true), "Linux frame output is fullscreen with no native shader or bezel");
-        contract.expect(SemuJson.textAt(frame, "origin").equals("bottom_left") && SemuJson.textAt(frame, "orientation").equals("upright"), "Linux frame is upright, bottom-left origin in GL space");
-        contract.expect(SemuJson.textAt(linux, "retroarch.video_driver").equals("glcore"), "Linux forces the glcore driver the tap lives in");
+        contract.expect(SemuJson.textAt(frame, "origin") == "bottom_left" && SemuJson.textAt(frame, "orientation") == "upright", "Linux frame is upright, bottom-left origin in GL space");
+        contract.expect(SemuJson.textAt(linux, "retroarch.video_driver") == "glcore", "Linux forces the glcore driver the tap lives in");
         for platformId in ["linux", "macos"] {  // only glcore carries the tap: a core on another driver shows a raw picture on black
             JSONValue overrides = SemuJson.get(emulator.platform(platformId), "retroarch.core_overrides");
             if (overrides == null || !overrides.isObject()) { continue; }
@@ -114,11 +112,11 @@ class RetroArchSpecPlatforms {  // emulator.json slices: Linux frame ownership, 
             }
         }
         Vector<string> directories = SemuJson.strings(SemuJson.get(linux, "core_loader.directories"));
-        contract.expect(directories.size() == 1 && directories.get(0).equals("${asset_root}/lib/retroarch/cores"), "cores load only from the bundled core directory");
+        contract.expect(directories.length == 1 && directories.get(0) == "${asset_root}/lib/retroarch/cores", "cores load only from the bundled core directory");
         contract.expect(!SemuJson.get(linux, "retroarch").has("settings_overrides"), "retroarch.cfg keys live only in profile.json, not in an unread settings_overrides copy");
         string emulatorText = RetroArchSpecText.read(fixture, "config/emulators/retroarch/emulator.json");
         contract.lacks(emulatorText, "${paths.project_bios}", "emulator.json never points at a project BIOS path");
-        contract.expect(emulator.supports("macos") && SemuJson.textAt(emulator.platform("macos"), "core_loader.filename").equals("${core}_libretro.dylib") && SemuJson.textAt(emulator.platform("macos"), "retroarch.video_driver").equals("glcore"), "RetroArch runs on macOS: dylib cores and the hooked glcore driver");
+        contract.expect(emulator.supports("macos") && SemuJson.textAt(emulator.platform("macos"), "core_loader.filename") == "${core}_libretro.dylib" && SemuJson.textAt(emulator.platform("macos"), "retroarch.video_driver") == "glcore", "RetroArch runs on macOS: dylib cores and the hooked glcore driver");
     }
 }
 
@@ -130,16 +128,16 @@ class RetroArchSpecPackage {  // source-built package, essential patches, every 
         JSONValue cores = SemuJson.readFile(PathTools.join(fixture.project, directory + "cores.json"));
         string packageNix = RetroArchSpecText.read(fixture, directory + "package.nix");
         JSONValue linux = fixture.emulatorOf("retroarch").platform("linux");
-        contract.expect(SemuJson.textAt(package, "build_kind").equals("source") && SemuJson.textAt(package, "source.sha256").startsWith("sha256-"), "RetroArch is a pinned source build");
+        contract.expect(SemuJson.textAt(package, "build_kind") == "source" && SemuJson.textAt(package, "source.sha256").startsWith("sha256-"), "RetroArch is a pinned source build");
         contract.expect(!package.has("fallbacks") && !package.has("macos_prebuilt"), "no fallback or macOS prebuilt escape hatch is declared");
-        contract.expect(SemuJson.textAt(linux, "executable").equals("${asset_root}/" + SemuJson.textAt(package, "outputs.linux_main_program")), "Linux launches the package's main program from the asset root");
-        contract.expect(SemuJson.textAt(package, "core_runtime.directory").equals("lib/retroarch/cores") && SemuJson.boolAt(package, "core_runtime.exact_selection", false) && !SemuJson.boolAt(package, "core_runtime.environment_search", true) && !SemuJson.boolAt(package, "core_runtime.host_search", true), "cores come from the exact bundled selection only");
+        contract.expect(SemuJson.textAt(linux, "executable") == "${asset_root}/" + SemuJson.textAt(package, "outputs.linux_main_program"), "Linux launches the package's main program from the asset root");
+        contract.expect(SemuJson.textAt(package, "core_runtime.directory") == "lib/retroarch/cores" && SemuJson.boolAt(package, "core_runtime.exact_selection", false) && !SemuJson.boolAt(package, "core_runtime.environment_search", true) && !SemuJson.boolAt(package, "core_runtime.host_search", true), "cores come from the exact bundled selection only");
         Vector<string> patchKeys = ["network_commands", "status_null_safety"];
         Vector<string> patchFiles = ["retroarch_commands.patch", "retroarch_get_status_null_safety.patch"];
         Vector<string> patchHashes = ["sha256-T6Q12aEYcrYuz2tbRGU8r5kDjYmmpZYM5KhYoqTSp1g=", "sha256-VFwauov45Fd/HGiJfdFdp2XyWiE4FN4xQPerrMOZ31A="];
-        for (int index = 0; index < patchKeys.size(); index++) {
+        for (int index = 0; index < patchKeys.length; index++) {
             JSONValue patch = SemuJson.get(package, "auxiliary_patches." + patchKeys.get(index));
-            contract.expect(SemuJson.textAt(patch, "kind").equals("local_exact") && SemuJson.textAt(patch, "file").equals(patchFiles.get(index)) && SemuJson.textAt(patch, "sha256").equals(patchHashes.get(index)), "package pins " + patchFiles.get(index) + " by hash");
+            contract.expect(SemuJson.textAt(patch, "kind") == "local_exact" && SemuJson.textAt(patch, "file") == patchFiles.get(index) && SemuJson.textAt(patch, "sha256") == patchHashes.get(index), "package pins " + patchFiles.get(index) + " by hash");
             contract.contains(packageNix, "./" + patchFiles.get(index), "package.nix applies the local " + patchFiles.get(index));
         }
         contract.lacks(packageNix, "5ff33af", "no upstream commit patch in place of the local command patch");
@@ -148,11 +146,11 @@ class RetroArchSpecPackage {  // source-built package, essential patches, every 
         contract.lacks(packageNix, "btrcpy", "the emulator's build does not run the compiler");
         contract.contains(packageNix, "minor = 3;", "the gl3 context is raised to OpenGL 3.3 for GLSL 330");
         string manifest = SemuJson.textAt(package, "runtime_extras.input_autoconfig.manifest");
-        contract.expect(manifest.equals("../../input/steam-deck/retroarch_autoconfig.json") && FileSystem.isFile(PathTools.join(fixture.project, directory + manifest)), "the Deck autoconfig manifest ships with the package");
+        contract.expect(manifest == "../../input/steam-deck/retroarch_autoconfig.json" && FileSystem.isFile(PathTools.join(fixture.project, directory + manifest)), "the Deck autoconfig manifest ships with the package");
         Vector<string> selected = [];
         for systemId in fixture.model.systemIds() {
             for binding in fixture.systemOf(systemId).bindingsFor("linux") {
-                if (binding.emulator.equals("retroarch") && !binding.core.isEmpty() && !selected.contains(binding.core)) { selected.push(binding.core); }
+                if (binding.emulator == "retroarch" && !binding.core.isEmpty() && !selected.contains(binding.core)) { selected.push(binding.core); }
             }
         }
         for core in ["desmume", "gambatte", "genesis_plus_gx", "mednafen_psx", "mesen", "mgba", "mupen64plus_next", "snes9x"] {
@@ -161,7 +159,7 @@ class RetroArchSpecPackage {  // source-built package, essential patches, every 
         for core in selected {
             JSONValue implementation = SemuJson.get(cores, "implementations." + core + ".linux");
             string flake = SemuJson.textAt(implementation, "flake");
-            contract.expect(SemuJson.textAt(implementation, "kind").equals("flake") && flake.equals("cores/" + core) && FileSystem.isFile(PathTools.join(fixture.project, directory + flake + "/flake.nix")), "selected core " + core + " has a pinned Linux core flake");
+            contract.expect(SemuJson.textAt(implementation, "kind") == "flake" && flake == "cores/" + core && FileSystem.isFile(PathTools.join(fixture.project, directory + flake + "/flake.nix")), "selected core " + core + " has a pinned Linux core flake");
         }
         string stateSize = RetroArchSpecText.read(fixture, directory + "cores/flycast/semu-state-size.patch");
         contract.contains(RetroArchSpecText.read(fixture, directory + "cores/flycast/flake.nix"), "patches = (previous.patches or [ ]) ++ [ ./semu-state-size.patch ];", "the Flycast core is built with the state-size patch");
@@ -241,7 +239,7 @@ class RetroArchSpecHooks {  // gl3 bridge: surfaces from environment, lock-safe 
         string sample = RetroArchSpecText.between(runtime, "class void sample(", "class bool snapshot(");
         int unlock = sample.indexOf("semuRetroArchDisplayUnlock(");
         int callback = sample.indexOf("mapPointer(&map, &query, &result)");
-        string afterCallback = callback < 0 ? "" : sample.substring(callback, sample.len() - callback);
+        string afterCallback = callback < 0 ? "" : sample.substring(callback, sample.length - callback);
         contract.expect(unlock >= 0 && callback > unlock && afterCallback.contains("semuRetroArchDisplayLock(") && RetroArchSpecText.occurrences(sample, "mapPointer(&map, &query, &result)") == 1, "the pointer callback runs once with the display lock released");
     }
 }
@@ -272,10 +270,10 @@ class RetroArchSpecSystems {  // N64 and DS RetroArch bindings and DS core optio
         contract.expect(orientation.contains("upright bottom-left-origin game frame in GL space") && !orientation.contains("top-left"), "N64 composes with the upright bottom-left frame contract");
         SemuSystem nds = fixture.systemOf("nds");
         JSONValue screens = SemuJson.get(nds.definition, "display.screens");
-        contract.expect(screens.isArray() && screens.size() == 2 && SemuJson.textAt(screens.at(0), "id").equals("top") && SemuJson.textAt(screens.at(1), "id").equals("bottom"), "DS declares top then bottom screens");
+        contract.expect(screens.isArray() && screens.size() == 2 && SemuJson.textAt(screens.at(0), "id") == "top" && SemuJson.textAt(screens.at(1), "id") == "bottom", "DS declares top then bottom screens");
         contract.expect(nds.bindingFor("linux", "retroarch", "desmume") != null, "DS binds RetroArch desmume on Linux");
         JSONValue desmume = SemuJson.get(fixture.emulatorOf("retroarch").platform("linux"), "retroarch.core_options.desmume");
-        contract.expect(desmume.isArray() && desmume.size() == 5 && SemuJson.textAt(desmume.at(0), "source.value").equals("top/bottom") && SemuJson.textAt(desmume.at(1), "source.value").equals("0"), "desmume stacks top/bottom with no gap (and reads the pointer as touch, right_trackpad.btrc)");
+        contract.expect(desmume.isArray() && desmume.size() == 5 && SemuJson.textAt(desmume.at(0), "source.value") == "top/bottom" && SemuJson.textAt(desmume.at(1), "source.value") == "0", "desmume stacks top/bottom with no gap (and reads the pointer as touch, right_trackpad.btrc)");
     }
 }
 
@@ -322,9 +320,9 @@ class RetroArchSpecDeckInput {  // Steam Virtual Gamepad autoconfig, native VDF 
         RetroArchSpecDeckInput.gamepad(contract, fixture);
         contract.expect(fixture.plan.input != null, "the Deck has an input definition");
         if (fixture.plan.input == null) { return; }
-        contract.expect(fixture.input().chord("state.save").equals("Ctrl+S") && fixture.input().chord("state.load").equals("Ctrl+A"), "Deck save and load chords are Ctrl+S and Ctrl+A");
+        contract.expect(fixture.input().chord("state.save") == "Ctrl+S" && fixture.input().chord("state.load") == "Ctrl+A", "Deck save and load chords are Ctrl+S and Ctrl+A");
         Vector<string> quit = fixture.input().quitChord();
-        contract.expect(quit.size() == 2 && quit.contains("select") && quit.contains("start"), "the quit pair is Select and Start");
+        contract.expect(quit.length == 2 && quit.contains("select") && quit.contains("start"), "the quit pair is Select and Start");
         contract.expect(fixture.input().chordWindowMs() == 250, "the quit pair must land within 250 ms");
     }
 }

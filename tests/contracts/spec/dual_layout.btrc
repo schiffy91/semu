@@ -7,9 +7,8 @@
 // (the 3DS touch screen beside a 3x main at 1080p is 2x, was 1x behind the end margins), and every layout's
 // rectangles at 1280x800 and 1920x1080 are pinned, centred as a pair or with the main centred alone.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -46,7 +45,7 @@ class DualLayoutSpecContract {
     }
 
     class int frameWidth(Fixture fixture, string package, int areaHeight) {  // the package's frame.width, a fraction of the height, as the renderer rounds it
-        JSONValue bezel = JSONValue.readFile(PathTools.join(fixture.project, "config/bezels/" + package + "/bezel.json"));
+        JSONValue bezel = JSONValue.parse(Path.readAll(PathTools.join(fixture.project, "config/bezels/" + package + "/bezel.json")));
         double fraction = atof(SemuJson.textAt(bezel, "frame.width"));
         return (int)(fraction * (double)areaHeight + 0.5);
     }
@@ -125,9 +124,9 @@ class DualLayoutSpecContract {
     }
 
     class int code(string layout) {
-        if (layout.equals("main_right")) { return SEMU_LAYOUT_MAIN_RIGHT; }
-        if (layout.equals("main_left")) { return SEMU_LAYOUT_MAIN_LEFT; }
-        return layout.equals("side_by_side") ? SEMU_LAYOUT_SIDE_BY_SIDE : SEMU_LAYOUT_STACKED;
+        if (layout == "main_right") { return SEMU_LAYOUT_MAIN_RIGHT; }
+        if (layout == "main_left") { return SEMU_LAYOUT_MAIN_LEFT; }
+        return layout == "side_by_side" ? SEMU_LAYOUT_SIDE_BY_SIDE : SEMU_LAYOUT_STACKED;
     }
 
     class void exact(Contract contract, Fixture fixture, string row) {  // "system/layout/WxH/main x,y WxH/second x,y WxH", GL rows up
@@ -138,7 +137,7 @@ class DualLayoutSpecContract {
         RendererLayout.computed(&geometry, DualLayoutSpecContract.code(fields[1]), Strings.toInt(size[0]), Strings.toInt(size[1]), 0, DualLayoutSpecContract.gapFraction(fixture));
         string main = DualLayoutSpecContract.text(&geometry.lanes[0]);
         string second = DualLayoutSpecContract.text(&geometry.lanes[1]);
-        contract.expect(main.equals(fields[3]) && second.equals(fields[4]), row + ": drew main " + main + ", second " + second);
+        contract.expect(main == fields[3] && second == fields[4], row + ": drew main " + main + ", second " + second);
     }
 
     class void plain(Contract contract, Fixture fixture) {  // the launch hands the compositor no frame and no background plate for any computed layout

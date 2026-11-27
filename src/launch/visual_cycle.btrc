@@ -9,9 +9,7 @@
 
 #include <stdlib.h>
 
-import Library.Console;
-import Library.JSON;
-import Library.Vector;
+import Library.System.Terminal.Console;
 import ../lib/settings.btrc;
 import ../emit/render_choices.btrc;
 import ../emit/render_variants.btrc;
@@ -26,9 +24,9 @@ import ./scale_switch.btrc;
 
 class SemuVisualCycle {
     class string kind(string action) {  // visual.<kind>.next: bezel, shader, placement, output or scale; "" for any other action
-        if (!action.startsWith("visual.") || !action.endsWith(".next") || action.len() < 13) { return ""; }
-        string kind = action.substring(7, action.len() - 12);
-        return kind.equals("bezel") || kind.equals("shader") || kind.equals("placement") || kind.equals("output") || kind.equals("scale") ? kind : "";
+        if (!action.startsWith("visual.") || !action.endsWith(".next") || action.length < 13) { return ""; }
+        string kind = action.substring(7, action.length - 12);
+        return kind == "bezel" || kind == "shader" || kind == "placement" || kind == "output" || kind == "scale" ? kind : "";
     }
 
     class bool cycles(string action) { return !SemuVisualCycle.kind(action).isEmpty(); }
@@ -36,10 +34,10 @@ class SemuVisualCycle {
     class SemuVariantChoice choice(SemuLaunchPlan launch, string action) { return launch.variants.choice(SemuVisualCycle.kind(action)); }
 
     class int code(string kind) {  // the select record each kind journals
-        if (kind.equals("bezel")) { return SemuActions.bezelSelect(); }
-        if (kind.equals("placement")) { return SemuActions.placementSelect(); }
-        if (kind.equals("output")) { return SemuActions.outputSelect(); }
-        if (kind.equals("scale")) { return SemuActions.scaleSelect(); }
+        if (kind == "bezel") { return SemuActions.bezelSelect(); }
+        if (kind == "placement") { return SemuActions.placementSelect(); }
+        if (kind == "output") { return SemuActions.outputSelect(); }
+        if (kind == "scale") { return SemuActions.scaleSelect(); }
         return SemuActions.shaderSelect();
     }
 
@@ -47,19 +45,19 @@ class SemuVisualCycle {
         choice.index = index;
         if (!choice.off()) { choice.lastReal = index; }
         SemuActionJournal.append(launch, SemuVisualCycle.code(choice.kind), index);
-        if (choice.kind.equals("bezel")) { launch.bezelsOn = !choice.off(); }
-        if (choice.kind.equals("shader")) { launch.shadersOn = !choice.off(); }
+        if (choice.kind == "bezel") { launch.bezelsOn = !choice.off(); }
+        if (choice.kind == "shader") { launch.shadersOn = !choice.off(); }
     }
 
     class void select(SemuLaunchPlan launch, SemuVariantChoice choice, int index) {  // journal the absolute index, save it for this system
         SemuVisualCycle.apply(launch, choice, index);
         if (launch.semuHome.isEmpty() || launch.system.isEmpty()) { return; }
-        string key = choice.kind.equals("placement") ? "placement" : choice.kind + "_variant";
+        string key = choice.kind == "placement" ? "placement" : choice.kind + "_variant";
         SemuSettingsStore.put(launch.semuHome, "visual.systems." + launch.system + "." + key, JSONValue.makeString(choice.current()));  // never the global switch
     }
 
     class void step(SemuLaunchPlan launch, SemuVariantChoice choice, int delta) {  // wraps through the choices (bezels and shaders end on none)
-        if (choice.kind.equals("placement") && choice.available() && (!launch.bezelsOn || !launch.variants.placeable())) {  // no bezel to place (bezel off, a DS layout Semu works out): whole steps or not, the two game states
+        if (choice.kind == "placement" && choice.available() && (!launch.bezelsOn || !launch.variants.placeable())) {  // no bezel to place (bezel off, a DS layout Semu works out): whole steps or not, the two game states
             int next = choice.ids.indexOf(SemuFitStates.pictureStep(choice.current()));
             if (next >= 0) { SemuVisualCycle.select(launch, choice, next); return; }
         }
@@ -68,11 +66,11 @@ class SemuVisualCycle {
             if (getenv("SEMU_RENDER_DEBUG") != null) { Console.error("semu: no " + choice.kind + " to choose for " + launch.system + " here"); }
             return;
         }
-        if (choice.kind.equals("output")) {
+        if (choice.kind == "output") {
             SemuOutputSwitch.press(launch, choice, choice.next(delta));
             return;
         }
-        if (choice.kind.equals("scale")) {
+        if (choice.kind == "scale") {
             SemuScaleSwitch.press(launch, choice, choice.next(delta));
             return;
         }
@@ -80,7 +78,7 @@ class SemuVisualCycle {
     }
 
     class void toggle(SemuLaunchPlan launch, string action) {  // On/Off: none, or back to the last real choice
-        SemuVariantChoice choice = launch.variants.choice(action.equals("visual.bezels.toggle") ? "bezel" : "shader");
+        SemuVariantChoice choice = launch.variants.choice(action == "visual.bezels.toggle" ? "bezel" : "shader");
         if (choice.available()) {
             SemuVisualCycle.select(launch, choice, choice.off() ? choice.lastReal : choice.ids.size() - 1);  // none is always last
             return;
@@ -89,7 +87,7 @@ class SemuVisualCycle {
             SemuActionJournal.append(launch, SemuVisualCycle.code(choice.kind), -1);
             return;
         }
-        bool bezels = action.equals("visual.bezels.toggle");  // no variants file (no compositor reads one): the global switch, as before
+        bool bezels = action == "visual.bezels.toggle";  // no variants file (no compositor reads one): the global switch, as before
         SemuActionJournal.append(launch, bezels ? SemuActions.bezelsToggle() : SemuActions.shadersToggle(), 0);
         if (bezels) { launch.bezelsOn = !launch.bezelsOn; } else { launch.shadersOn = !launch.shadersOn; }
         bool enabled = launch.shadersOn;
@@ -101,7 +99,7 @@ class SemuVisualCycle {
     class void execute(SemuLaunchPlan launch, string action) {  // every visual.* id; an unknown one does nothing
         if (SemuVisualCycle.cycles(action)) {
             SemuVisualCycle.step(launch, SemuVisualCycle.choice(launch, action), 1);
-        } else if (action.equals("visual.bezels.toggle") || action.equals("visual.shaders.toggle")) {
+        } else if (action == "visual.bezels.toggle" || action == "visual.shaders.toggle") {
             SemuVisualCycle.toggle(launch, action);
         } else if (getenv("SEMU_RENDER_DEBUG") != null) {
             Console.error("semu: no visual action named " + action);

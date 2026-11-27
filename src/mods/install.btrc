@@ -4,9 +4,8 @@
 // links and title settings go); a library that is not mounted changes nothing. Only links and files the
 // manifest lists are ever removed.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
@@ -67,8 +66,8 @@ class SemuModInstaller {
         string found = name;
         for candidate in FileSystem.listDir(directory) {
             string path = PathTools.join(directory, candidate);
-            if (candidate.equals(name)) { return name; }
-            if (candidate.toLower().equals(name.toLower()) && FileSystem.isDir(path) && !FileSystem.isSymlink(path)) { found = candidate; }
+            if (candidate == name) { return name; }
+            if (candidate.toLower() == name.toLower() && FileSystem.isDir(path) && !FileSystem.isSymlink(path)) { found = candidate; }
         }
         return found;
     }
@@ -76,7 +75,7 @@ class SemuModInstaller {
     class string linkPath(string target, string linkRelative) {
         Vector<string> parts = Strings.split(linkRelative, "/");
         string current = target;
-        for (int index = 0; index + 1 < parts.size(); index++) { current = PathTools.join(current, SemuModInstaller.existingName(current, parts.get(index))); }
+        for (int index = 0; index + 1 < parts.length; index++) { current = PathTools.join(current, SemuModInstaller.existingName(current, parts.get(index))); }
         return PathTools.join(current, parts.last());
     }
 
@@ -84,8 +83,8 @@ class SemuModInstaller {
         if (!SemuPaths.ownedPlace(stateRoot, linkPath) || !SemuPaths.prepareDirectory(PathTools.dirname(linkPath))) { return "skipped: a folder above it in the emulator's state is a link"; }
         string target = SemuPaths.relative(PathTools.dirname(linkPath), source);
         if (FileSystem.isSymlink(linkPath)) {
-            if (FileSystem.readLink(linkPath).equals(target)) { return "installed"; }
-            if (!owned && !SemuPaths.linkDestination(linkPath).equals(source)) { return "shadowed by a link Semu did not make"; }
+            if (FileSystem.readLink(linkPath) == target) { return "installed"; }
+            if (!owned && SemuPaths.linkDestination(linkPath) != source) { return "shadowed by a link Semu did not make"; }
             return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed (relinked)" : "failed: could not relink";
         }
         if (FileSystem.isDir(linkPath)) {  // an emulator makes an empty title folder before it looks for a pack
@@ -121,7 +120,7 @@ class SemuModInstaller {
         }
         for record in manifest.of("link", kind.id) {
             bool kept = false;
-            for link in links { if (link.path.equals(record.path)) { kept = true; } }
+            for link in links { if (link.path == record.path) { kept = true; } }
             if (!kept && SemuPaths.removeOwnedLink(stateRoot, record.path, record.target)) { report.add(f"{label} {PathTools.basename(record.path)}: link removed, the library no longer offers it"); }
         }
         manifest.replace("link", kind.id, links);

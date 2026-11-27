@@ -4,10 +4,8 @@
 // a launch that links before it renders, so a settings group follows what is installed; and shared code that
 // names no emulator and holds only classes.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -57,7 +55,7 @@ class ModsSpecDeclarations {
         contract.expect(ModsSpecDeclarations.one("{'migrate_from':['${emulation_root}/Old/load']}").isEmpty(), "a migrate_from under the emulation root checks clean");
         Vector<string> overrides = ["{'target':'/tmp/x'}", "{'target':'${state_root}/../x'}", "{'install':'copy'}", "{'library':'Mods/x'}", "{'levels':[]}", "{'levels':[{},{},{},{}]}", "{'levels':[{'link_case':'title'}]}", "{'levels':[{'files':['a/b']}]}", "{'reads':[]}", "{'checks':[{'file':'code.ips','starts_with':'PATCH','size':5}]}", "{'checks':[{'file':'code.bps','format':'zip'}]}", "{'setting':'nothing'}", "{'doc':''}", "{'copy_from':'x'}", "{'title_settings':{'path':'${state_root}/custom.ini','lines':[]}}", "{'target':'${state_root}/data/azahar-emu/nand/x'}", "{'target':'${state_root}/config/azahar-emu'}", "{'migrate_from':['/abs/mods']}", "{'migrate_from':['${emulation_root}/../mods']}", "{'migrate_from':'${emulation_root}/x'}"];
         Vector<string> wanted = ["0.target: must be a path under", "0.target: must be a path under", "0.install: must be link", "0.library: must be one folder name", "0.levels: needs one to three", "0.levels: needs one to three", "0.levels.0.link_case: must be upper or lower", "0.levels.0.files: plain file names", "0.reads: names what the emulator reads", "0.checks.0: needs a relative file and exactly one of", "0.checks.0: needs a relative file and exactly one of", "0.setting: names no group", "0.doc: missing", "0.copy_from: is not a field Semu reads here", "0.title_settings: needs a path under", "0.target: ${state_root}/data/azahar-emu/nand/x overlaps a seed or profile file: ${state_root}/data/azahar-emu/nand", "0.target: ${state_root}/config/azahar-emu overlaps a seed or profile file: ${state_root}/config/azahar-emu/qt-config.ini", "0.migrate_from: the old trees to move entries out of", "0.migrate_from: the old trees to move entries out of", "0.migrate_from: the old trees to move entries out of"];
-        for (int index = 0; index < overrides.size(); index++) { contract.contains(ModsSpecDeclarations.one(overrides.get(index)), field + wanted.get(index), "the checker refuses the kind " + overrides.get(index)); }
+        for (int index = 0; index < overrides.length; index++) { contract.contains(ModsSpecDeclarations.one(overrides.get(index)), field + wanted.get(index), "the checker refuses the kind " + overrides.get(index)); }
         contract.contains(ModsSpecDeclarations.two("{}", "{'library':'other','target':'${state_root}/data/other'}"), field + "1.id: is declared twice", "two kinds with one id are refused");
         contract.contains(ModsSpecDeclarations.two("{}", "{'id':'other','target':'${state_root}/data/other'}"), field + "1.library: two kinds share one library folder", "two kinds with one library folder are refused");
         contract.contains(ModsSpecDeclarations.two("{}", "{'id':'other','library':'other'}"), field + "1.target: ${state_root}/data/fixture/load overlaps another kind's target", "two kinds with one target are refused");
@@ -81,7 +79,7 @@ class ModsSpecDeclarations {
         Vector<string> fields = ["target", "title.base_suffix", "json", "copy"];
         Vector<string> values = ["\"${state_root}/config/Ryujinx/games/updates.json\"", "\"0000\"", "\"x\"", "\"x\""];
         Vector<string> wanted = ["state.updates.target: must be a path under ${state_root}/ naming ${title}", "state.updates.title: needs a length, update_suffix and base_suffix of one length", "state.updates.json: the choice file as a JSON object", "state.updates.copy: is not a field Semu reads here"];
-        for (int index = 0; index < fields.size(); index++) { contract.contains(ModsSpecDeclarations.broken(fields.get(index), values.get(index)), wanted.get(index), "the checker refuses an updates declaration with a broken " + fields.get(index)); }
+        for (int index = 0; index < fields.length; index++) { contract.contains(ModsSpecDeclarations.broken(fields.get(index), values.get(index)), wanted.get(index), "the checker refuses an updates declaration with a broken " + fields.get(index)); }
         contract.expect(ModsSpecDeclarations.broken("about", "\"Updates.\"").isEmpty(), "ryujinx's real updates declaration checks clean");
     }
 
@@ -131,7 +129,7 @@ class ModsSpecProfile {  // the install runs before the render in one launch, so
         bed.bed.launch("azahar", "n3ds", "Zelda.3ds");
         contract.expect(FileSystem.readText(written).contains("fixture_switch=false\n"), "with the library emptied the next launch writes it off");
         bed.bed.fixture.plan.tokens.put("state_root", bed.state);
-        contract.expect(SemuProfileContext(bed.bed.fixture.model, bed.bed.fixture.plan, bed.emulator, SemuDiagnostics()).bindings().get("mods.fixture").equals("false"), "the profile binding reads the same state");
+        contract.expect(SemuProfileContext(bed.bed.fixture.model, bed.bed.fixture.plan, bed.emulator, SemuDiagnostics()).bindings().get("mods.fixture") == "false", "the profile binding reads the same state");
         string outside = PathTools.join(bed.bed.fixture.scratch, "outside");
         FileSystem.mkdirp(outside);
         string target = bed.textures("");

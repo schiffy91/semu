@@ -3,10 +3,8 @@
 // radial, d-pad and right stick behind its grips), every emitted name in its controller's vocabulary,
 // the icons and their recipe, and one definition shared by both Linux targets.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -39,13 +37,13 @@ class SteamControllerSpecText {  // pieces of a rendered template
     }
 
     class bool distinct(Vector<string> values) {
-        for (int index = 0; index < values.size(); index++) { for (int other = index + 1; other < values.size(); other++) { if (values.get(index).equals(values.get(other))) { return false; } } }
+        for (int index = 0; index < values.length; index++) { for (int other = index + 1; other < values.length; other++) { if (values.get(index) == values.get(other)) { return false; } } }
         return true;
     }
 
     class JSONValue template(SteamInputDocument document, string identifier) {
         JSONValue templates = document.templates();
-        for (int index = 0; index < templates.size(); index++) { if (SemuJson.textAt(templates.at(index), "id").equals(identifier)) { return templates.at(index); } }
+        for (int index = 0; index < templates.size(); index++) { if (SemuJson.textAt(templates.at(index), "id") == identifier) { return templates.at(index); } }
         return JSONValue.makeObject();
     }
 }
@@ -54,7 +52,7 @@ class SteamControllerSpecRadial {  // the quick ring, the menu radial and how a 
     class string head(int button) { return "\"touch_menu_button_" + Strings.fromInt(button) + "\" { \"activators\" { \"Full_Press\" { \"bindings\" { \"binding\" \""; }
 
     class void ring(Contract contract, SteamInputDocument document, string radial, Vector<string> slots, int first) {  // each slot types its chord, from button FIRST
-        for (int index = 0; index < slots.size(); index++) {
+        for (int index = 0; index < slots.length; index++) {
             string action = slots.get(index);
             contract.contains(radial, SteamControllerSpecRadial.head(index + first) + "key_press LEFT_CONTROL, " + document.label(action) + ", " + document.icon(action), "ring slot " + Strings.fromInt(index + first) + " sends " + action);
         }
@@ -63,7 +61,7 @@ class SteamControllerSpecRadial {  // the quick ring, the menu radial and how a 
     class void run(Contract contract, SteamInputDocument document) {
         string vdf = SteamInputVdf.render(document, SteamControllerSpecText.template(document, "neptune_full"));
         Vector<string> ring = ["state.save", "state.load", "state.prev", "state.next", "visual.bezel.next", "visual.shader.next", "radial.settings", "ui.menu", "ui.screenshot", "app.quit"];
-        contract.expect(document.slots("quick_slots").join(",").equals(ring.join(",")), "the quick ring is save, load, previous and next slot, bezel, shader, settings, menu, screenshot, quit");
+        contract.expect(document.slots("quick_slots").join(",") == ring.join(","), "the quick ring is save, load, previous and next slot, bezel, shader, settings, menu, screenshot, quit");
         string quick = SteamControllerSpecText.group(vdf, "20");
         SteamControllerSpecRadial.ring(contract, document, quick, ["state.save", "state.load", "state.prev", "state.next", "visual.bezel.next", "visual.shader.next"], 1);
         SteamControllerSpecRadial.ring(contract, document, quick, ["ui.menu", "ui.screenshot", "app.quit"], 8);
@@ -91,7 +89,7 @@ class SteamControllerSpecSettings {  // the settings radial: a page the quick ri
     class void run(Contract contract, SteamInputDocument document) {
         string vdf = SteamInputVdf.render(document, SteamControllerSpecText.template(document, "neptune_full"));
         Vector<string> slots = ["visual.bezel.next", "visual.bezels.toggle", "visual.shader.next", "visual.shaders.toggle", "visual.placement.next", "visual.output.next", "visual.scale.next", "controller.layout.next", "system.restart", "ui.players", "system.reset"];
-        contract.expect(document.slots("settings_slots").join(",").equals(slots.join(",")), "the settings ring is next bezel, bezel on/off, next shader, shader on/off, fit, aspect, render scale, controller layout, restart, players, reset");
+        contract.expect(document.slots("settings_slots").join(",") == slots.join(","), "the settings ring is next bezel, bezel on/off, next shader, shader on/off, fit, aspect, render scale, controller layout, restart, players, reset");
         string settings = SteamControllerSpecText.group(vdf, "40");
         contract.contains(settings, "\"name\" \"Semu Settings\"", "the settings radial carries its template name");
         SteamControllerSpecRadial.ring(contract, document, settings, slots, 1);
@@ -107,8 +105,7 @@ class SteamControllerSpecSettings {  // the settings radial: a page the quick ri
         string gamepad = SteamControllerSpecText.preset(vdf, 0);
         contract.contains(page, "\"name\" \"Preset_1000002\"", "the settings page is preset 2, after the gamepad and the held hotkeys");
         contract.contains(page, "\"40\" \"left_trackpad active\"", "on the settings page the left pad is the settings radial");
-        contract.expect(page.replace("\"40\" \"left_trackpad active\"", "Q").replace("\"32\" \"switch active\"", "S").replace("\"id\" \"2\" \"name\" \"Preset_1000002\"", "P")
-            .equals(gamepad.replace("\"20\" \"left_trackpad active\"", "Q").replace("\"7\" \"switch active\"", "S").replace("\"id\" \"0\" \"name\" \"Default\"", "P")), "everything but the left pad stays the gamepad there: buttons, sticks, triggers, the pointer");
+        contract.expect(page.replace("\"40\" \"left_trackpad active\"", "Q").replace("\"32\" \"switch active\"", "S").replace("\"id\" \"2\" \"name\" \"Preset_1000002\"", "P") == gamepad.replace("\"20\" \"left_trackpad active\"", "Q").replace("\"7\" \"switch active\"", "S").replace("\"id\" \"0\" \"name\" \"Default\"", "P"), "everything but the left pad stays the gamepad there: buttons, sticks, triggers, the pointer");
         string pageSwitches = SteamControllerSpecText.group(vdf, "32");
         contract.contains(pageSwitches, "\"button_menu\" { \"activators\" { \"Full_Press\" { \"bindings\" { \"binding\" \"xinput_button SELECT, , \" } } \"Long_Press\" { \"bindings\" { \"binding\" \"controller_action CHANGE_PRESET 2 0 0, Hotkeys", "on the settings page View still passes Select and a long press still holds the hotkeys");
         contract.contains(pageSwitches, "\"button_back_left\" { \"activators\" { \"Full_Press\" { \"bindings\" { \"binding\" \"controller_action CHANGE_PRESET 4 0 0, Wii Controller Mode", "and a lower grip still holds the Wii layer, now preset 3");
@@ -127,7 +124,7 @@ class SteamControllerSpecLayouts {  // the new controller carries the Deck layou
         string triton = SteamInputVdf.render(document, SteamControllerSpecText.template(document, "triton_full"));
         string gordon = SteamInputVdf.render(document, SteamControllerSpecText.template(document, "gordon_full"));
         contract.contains(triton, "\"controller_type\"\t\t\"controller_triton\"", "the new Steam Controller template names controller_triton");
-        contract.expect(triton.replace("controller_triton", "X").replace("Semu: Steam Controller - FULL", "T").equals(neptune.replace("controller_neptune", "X").replace("Semu: Steam Deck - Neptune FULL", "T")), "the new Steam Controller gets exactly the Deck layout");
+        contract.expect(triton.replace("controller_triton", "X").replace("Semu: Steam Controller - FULL", "T") == neptune.replace("controller_neptune", "X").replace("Semu: Steam Deck - Neptune FULL", "T"), "the new Steam Controller gets exactly the Deck layout");
         contract.contains(gordon, "\"controller_type\"\t\t\"controller_steamcontroller_gordon\"", "the 2015 template names controller_steamcontroller_gordon");
         for missing in ["dpad active", "right_joystick active", "Wii Controller Mode", "_upper"] { contract.lacks(gordon, missing, "the 2015 controller has no d-pad, right stick or upper grips"); }
         contract.contains(SteamControllerSpecText.preset(gordon, 0), "\"20\" \"left_trackpad active\"", "the 2015 left pad is the quick radial");
@@ -202,13 +199,13 @@ class SteamControllerSpecIcons {  // every icon has a provenance row, and the ro
         for name in declared { contract.contains(provenance, "| `" + name + "` |", "every binding icon has a provenance row"); }
         for line in Strings.split(provenance, "\n") {
             if (!line.startsWith("| `semu-")) { continue; }
-            string name = Strings.split(line.substring(3, line.len() - 3), "`").get(0);
+            string name = Strings.split(line.substring(3, line.length - 3), "`").get(0);
             contract.expect(declared.contains(name) && FileSystem.isFile(PathTools.join(directory, name)), "every provenance row is a shipped, declared icon: " + name);
         }
         contract.contains(provenance, "| `semu-bezel.png` | `picture-in-picture-2` |", "Next Bezel's icon is Lucide picture-in-picture-2");
         contract.contains(provenance, "| `semu-shader.png` | `sparkles` |", "Next Shader's icon is Lucide sparkles");
         Vector<string> icons = [];
-        for action in document.root.get("actions").keys() { if (!action.equals("ui.escape")) { icons.push(document.icon(action)); } }
+        for action in document.root.get("actions").keys() { if (action != "ui.escape") { icons.push(document.icon(action)); } }
         for page in document.pageNames() { icons.push(document.icon(page)); }
         contract.expect(SteamControllerSpecText.distinct(icons), "every action a binding may send and every radial page has its own icon (the toggles no longer borrow the menu's)");
         string script = FileSystem.readText(PathTools.join(fixture.project, "packaging/steam/render-icons.sh"));
@@ -224,7 +221,7 @@ class SteamControllerSpecShared {  // one Steam Input definition for both Linux 
         Fixture deck = Fixture("steam-deck");
         Fixture mac = Fixture("macos");
         string shared = SteamInputTemplates.source(desktop.plan);
-        contract.expect(shared.endsWith("config/input/steam/steam_input.json") && FileSystem.isFile(shared) && shared.equals(SteamInputTemplates.source(deck.plan)), "linux-desktop and steam-deck share config/input/steam/steam_input.json");
+        contract.expect(shared.endsWith("config/input/steam/steam_input.json") && FileSystem.isFile(shared) && shared == SteamInputTemplates.source(deck.plan), "linux-desktop and steam-deck share config/input/steam/steam_input.json");
         string output = PathTools.join(desktop.scratch, "desktop-steam-templates");
         contract.expect(SteamInputTemplates.publish(desktop.plan, output, "") == 0 && FileSystem.isFile(PathTools.join(output, "gordon-full.vdf")), "the desktop publishes the Steam Controller templates too");
         contract.expect(SteamInputTemplates.source(mac.plan).isEmpty() && SteamInputTemplates.publish(mac.plan, PathTools.join(mac.scratch, "mac-templates"), "") != 0, "macOS declares no Steam Input definition and publishes none");

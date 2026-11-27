@@ -1,7 +1,5 @@
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 
@@ -33,7 +31,7 @@ class SemuPlaylist {  // an .m3u ES-DE picked, for emulators that open none
 
     class Vector<string> entries(string text) {  // one disc per line: BOM, CR, blanks, comments dropped
         string marker = "\xEF\xBB\xBF";
-        string body = text.startsWith(marker) ? text.substring(marker.len(), text.len() - marker.len()) : text;
+        string body = text.startsWith(marker) ? text.substring(marker.length, text.length - marker.length) : text;
         Vector<string> result = [];
         for line in Strings.split(body, "\n") {
             string entry = line.trim();
@@ -76,7 +74,7 @@ class SemuPlaylist {  // an .m3u ES-DE picked, for emulators that open none
     // disc change reports a missing one, and it must not block disc 1.
     class SemuPlaylistLaunch open(JSONValue platform, string romRoot, string rom) {
         SemuPlaylistLaunch content = SemuPlaylistLaunch(rom);
-        if (!SemuPlaylist.mode(platform).equals("first_entry") || !SemuPlaylist.isPlaylist(rom)) { return content; }
+        if (SemuPlaylist.mode(platform) != "first_entry" || !SemuPlaylist.isPlaylist(rom)) { return content; }
         Vector<string> discs = SemuPlaylist.entries(FileSystem.readText(rom));
         if (discs.isEmpty()) {
             content.error = "playlist lists no disc: " + rom;

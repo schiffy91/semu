@@ -3,10 +3,8 @@
 // the destination, is counted against its source and is renamed into place whole. Nothing here deletes: a
 // copy keeps its source, and a copy that came out short is left for the owner to look at.
 
-import Library.FileSystem;
-import Library.Process;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
 import ../lib/paths.btrc;
 
 #include <errno.h>
@@ -34,7 +32,7 @@ class SemuModMover {
 
     class string nearestExisting(string path) {  // the closest ancestor (or PATH itself) that exists, followed through links like ~/Drive
         string current = SemuPaths.normalize(path);
-        while (current.len() > 1 && !FileSystem.exists(current)) { current = PathTools.dirname(current); }
+        while (current.length > 1 && !FileSystem.exists(current)) { current = PathTools.dirname(current); }
         return current;
     }
 
@@ -77,7 +75,7 @@ class SemuModMover {
     class string adopt(string source, string partial, string destination) {  // a finished copy is renamed in only when its counts match the source's
         string wanted = SemuModMover.totals(source);
         string found = SemuModMover.totals(partial);
-        if (!found.equals(wanted)) { return f"the copy holds {found}, the source {wanted}; {partial} is left"; }
+        if (found != wanted) { return f"the copy holds {found}, the source {wanted}; {partial} is left"; }
         int failure = SemuModMover.renameExclusive(partial, destination);
         return failure == 0 ? "" : SemuModMover.reason(failure) + ", " + partial + " is left";
     }

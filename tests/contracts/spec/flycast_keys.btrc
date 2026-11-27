@@ -4,9 +4,7 @@
 // pinned Flycast declares in that section (the profile's upstream_keys, copied from the pin's source), the renderer
 // pin is [config] pvr.rend = 0, and emulator.json's graphics pins name keys the rendered file carries.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 
@@ -18,7 +16,7 @@ class FlycastKeysSpecContract {
             string text = line.trim();
             if (text.isEmpty()) { continue; }
             if (text.startsWith("[") && text.endsWith("]")) {
-                section = text.substring(1, text.len() - 2);
+                section = text.substring(1, text.length - 2);
                 continue;
             }
             int equals = text.indexOf("=");
@@ -45,7 +43,7 @@ class FlycastKeysSpecContract {
             for (int index = 0; extra != null && extra.isArray() && index < extra.size(); index++) { pins.push(SemuJson.textAt(extra.at(index), "key") + " = " + SemuJson.textAt(extra.at(index), "value")); }
             Vector<string> missing = [];
             for pin in pins { if (!document.contains("\n" + pin + "\n")) { missing.push(pin); } }
-            contract.expect(SemuJson.textAt(graphics, "section").equals("config") && pins.size() == 3 && missing.isEmpty(), target + " emulator.json's graphics pins name [config] keys the rendered emu.cfg carries: missing " + missing.join(", "));
+            contract.expect(SemuJson.textAt(graphics, "section") == "config" && pins.length == 3 && missing.isEmpty(), target + " emulator.json's graphics pins name [config] keys the rendered emu.cfg carries: missing " + missing.join(", "));
         }
     }
 }

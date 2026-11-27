@@ -7,10 +7,9 @@
 // the library stay where they are. One run at a time (a lock in the global state root); every move is recorded
 // in a TSV there so --reverse can rename it back; a second run moves nothing. Nothing is ever deleted.
 
-import Library.Console;
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
@@ -36,7 +35,7 @@ class SemuModMove {
         self.outcome = outcome;
     }
 
-    public bool pending() { return self.outcome.equals("move") || self.outcome.equals("copy"); }
+    public bool pending() { return self.outcome == "move" || self.outcome == "copy"; }
 
     public bool failed() { return self.outcome.startsWith("failed") || self.outcome.startsWith("refused"); }
 
@@ -75,7 +74,7 @@ class SemuModMigration {
     }
 
     public SemuModMove judge(string source, string destination, string problem, Vector<string> taken) {
-        if (problem.equals("empty")) { return SemuModMove(source, "", "empty: left in place"); }
+        if (problem == "empty") { return SemuModMove(source, "", "empty: left in place"); }
         if (!problem.isEmpty()) { return SemuModMove(source, "", "not a mod: " + problem); }
         if (taken.contains(destination) || SemuModMover.present(destination)) { return SemuModMove(source, destination, "duplicate: already in the library"); }
         taken.push(destination);
@@ -133,7 +132,7 @@ class SemuModMigration {
             }
         }
         Vector<string> parts = [];
-        for (int index = 0; index < words.size(); index++) { parts.push(f"{counts.get(index)} {words.get(index)}"); }
+        for (int index = 0; index < words.length; index++) { parts.push(f"{counts.get(index)} {words.get(index)}"); }
         return heading + ": " + (parts.isEmpty() ? "nothing to move" : parts.join(", "));
     }
 
@@ -145,7 +144,7 @@ class SemuModMigration {
     }
 
     public void carry(SemuModMove move) {  // the planned move, checked again at the moment it happens
-        bool copying = move.outcome.equals("copy");
+        bool copying = move.outcome == "copy";
         if (SemuModMover.present(move.destination)) {
             move.outcome = "duplicate: already in the library";
             return;
@@ -178,7 +177,7 @@ class SemuModMigration {
         if (!SemuPaths.prepareDirectory(self.plan.stateRoot())) { return false; }
         for (int attempt = 0; attempt < 2; attempt++) {
             int flags = (int)O_WRONLY | (int)O_CREAT | (int)O_EXCL;
-            int descriptor = open(path, flags, 0600);
+            int descriptor = open(path, flags, 0o600);
             if (descriptor >= 0) {
                 close(descriptor);
                 return FileSystem.writeText(path, Strings.fromInt((int)getpid()) + "\n");
@@ -223,11 +222,11 @@ class SemuModMigration {
 
     public SemuModMove restore(string line) {  // one TSV record renamed back, when its entry is still in the library and its old place is free
         Vector<string> fields = Strings.split(line, "\t");
-        if (fields.size() != 4) { return SemuModMove(line, "", "left: not a record"); }
+        if (fields.length != 4) { return SemuModMove(line, "", "left: not a record"); }
         string source = fields.get(2);
         string destination = fields.get(3);
         SemuModMove move = SemuModMove(destination, source, "restored");
-        if (!fields.get(1).equals("moved")) { move.outcome = "left: " + fields.get(1) + ", the old place keeps its own"; }
+        if (fields.get(1) != "moved") { move.outcome = "left: " + fields.get(1) + ", the old place keeps its own"; }
         else if (FileSystem.isSymlink(destination) || !SemuModMover.present(destination)) { move.outcome = "left: no longer in the library"; }
         else if (SemuModMover.present(source)) { move.outcome = "left: something is back at the old place"; }
         else if (!SemuPaths.prepareDirectory(PathTools.dirname(source))) { move.outcome = "failed: could not create " + PathTools.dirname(source); }
@@ -271,7 +270,7 @@ class SemuModMigration {
             close(quiet);
         }
         int flags = (int)O_WRONLY | (int)O_CREAT | (int)O_APPEND;
-        int output = open(self.place("log"), flags, 0600);
+        int output = open(self.place("log"), flags, 0o600);
         if (output >= 0) {
             dup2(output, 1);
             dup2(output, 2);

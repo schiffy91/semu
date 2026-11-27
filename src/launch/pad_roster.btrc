@@ -15,11 +15,9 @@
 #include <unistd.h>
 #include "semu_evdev.h"
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ./input_filters.btrc;
@@ -37,7 +35,7 @@ class SemuPadGuid {  // SDL's joystick GUID and the spellings emulators print it
 
     class int crc16(string text) {  // SDL_crc16(0, name, length)
         int crc = 0;
-        for (int index = 0; index < text.len(); index++) { crc = SemuPadGuid.crcByte((crc ^ (int)text.charAt(index)) & 255) ^ (crc >> 8); }
+        for (int index = 0; index < text.length; index++) { crc = SemuPadGuid.crcByte((crc ^ (int)text.charAt(index)) & 255) ^ (crc >> 8); }
         return crc & 65535;
     }
 
@@ -64,7 +62,7 @@ class SemuPadRoster {
         int value = 0;
         string digits = "0123456789abcdef";
         string lower = text.trim().toLower();
-        for (int index = 0; index < lower.len(); index++) {
+        for (int index = 0; index < lower.length; index++) {
             int digit = digits.indexOf(lower.substring(index, 1));
             if (digit < 0) { return value; }
             value = value * 16 + digit;
@@ -78,18 +76,18 @@ class SemuPadRoster {
         for raw in Strings.split(text, "\n") {
             string line = raw.trim();
             if (line.startsWith("[slot ") && line.endsWith("]")) {
-                slot = Strings.toInt(line.substring(6, line.len() - 7).trim());
-                while (slot >= 0 && names.size() <= slot) { names.push(""); }
+                slot = Strings.toInt(line.substring(6, line.length - 7).trim());
+                while (slot >= 0 && names.length <= slot) { names.push(""); }
             } else if (slot >= 0 && line.startsWith("name=")) {
-                names.set(slot, line.substring(5, line.len() - 5));
+                names.set(slot, line.substring(5, line.length - 5));
             }
         }
         return names;
     }
 
     class int steamSlot(string evdevName, string prefix) {  // the N of "Microsoft X-Box 360 pad N", -1 for any other pad
-        if (prefix.isEmpty() || !evdevName.startsWith(prefix) || evdevName.len() == prefix.len()) { return -1; }
-        string rest = evdevName.substring(prefix.len(), evdevName.len() - prefix.len());
+        if (prefix.isEmpty() || !evdevName.startsWith(prefix) || evdevName.length == prefix.length) { return -1; }
+        string rest = evdevName.substring(prefix.length, evdevName.length - prefix.length);
         return rest.isDigit() ? Strings.toInt(rest) : -1;
     }
 
@@ -101,7 +99,7 @@ class SemuPadRoster {
 
     class JSONValue pad(int node, string evdevName, int bus, int vendor, int product, int version, int slot, Vector<string> names, JSONValue? sdlNames) {  // one roster entry before its place is known
         JSONValue entry = JSONValue.makeObject();
-        string name = slot >= 0 && slot < names.size() && !names.get(slot).isEmpty() ? names.get(slot) : SemuPadRoster.sdlName(sdlNames, vendor, product, evdevName);  // the name SDL gives it: Dolphin matches SDL/<n>/<name>
+        string name = slot >= 0 && slot < names.length && !names.get(slot).isEmpty() ? names.get(slot) : SemuPadRoster.sdlName(sdlNames, vendor, product, evdevName);  // the name SDL gives it: Dolphin matches SDL/<n>/<name>
         entry.set("node", JSONValue.makeInt(node));
         entry.set("slot", JSONValue.makeInt(slot));
         entry.set("evdev_name", JSONValue.makeString(evdevName));
@@ -121,15 +119,15 @@ class SemuPadRoster {
         Vector<JSONValue> remaining = found;
         while (!remaining.isEmpty()) {
             int best = 0;
-            for (int index = 1; index < remaining.size(); index++) { if (SemuPadRoster.rank(remaining.get(index)) < SemuPadRoster.rank(remaining.get(best))) { best = index; } }
+            for (int index = 1; index < remaining.length; index++) { if (SemuPadRoster.rank(remaining.get(index)) < SemuPadRoster.rank(remaining.get(best))) { best = index; } }
             JSONValue entry = remaining.get(best);
             int sameName = 0;
             int sameGuid = 0;
             int sameRyujinx = 0;
             for (int earlier = 0; earlier < result.size(); earlier++) {
-                if (SemuJson.textAt(result.at(earlier), "name").equals(SemuJson.textAt(entry, "name"))) { sameName++; }
-                if (SemuJson.textAt(result.at(earlier), "guid").equals(SemuJson.textAt(entry, "guid"))) { sameGuid++; }
-                if (SemuJson.textAt(result.at(earlier), "ryujinx_guid").equals(SemuJson.textAt(entry, "ryujinx_guid"))) { sameRyujinx++; }
+                if (SemuJson.textAt(result.at(earlier), "name") == SemuJson.textAt(entry, "name")) { sameName++; }
+                if (SemuJson.textAt(result.at(earlier), "guid") == SemuJson.textAt(entry, "guid")) { sameGuid++; }
+                if (SemuJson.textAt(result.at(earlier), "ryujinx_guid") == SemuJson.textAt(entry, "ryujinx_guid")) { sameRyujinx++; }
             }
             entry.set("index", JSONValue.makeInt(result.size()));
             entry.set("same_name_index", JSONValue.makeInt(sameName));
@@ -165,15 +163,15 @@ class SemuPadRoster {
         string except = Environment.get("SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT", "");
         Vector<JSONValue> found = [];
         for node in FileSystem.listDir(classes) {
-            if (!node.startsWith("event") || !node.substring(5, node.len() - 5).isDigit()) { continue; }
+            if (!node.startsWith("event") || !node.substring(5, node.length - 5).isDigit()) { continue; }
             string device = PathTools.join(PathTools.join(classes, node), "device");
             string evdevName = FileSystem.isFile(PathTools.join(device, "name")) ? FileSystem.readText(PathTools.join(device, "name")).trim() : "";
             int vendor = SemuPadRoster.hex(FileSystem.isFile(PathTools.join(device, "id/vendor")) ? FileSystem.readText(PathTools.join(device, "id/vendor")) : "");
             int product = SemuPadRoster.hex(FileSystem.isFile(PathTools.join(device, "id/product")) ? FileSystem.readText(PathTools.join(device, "id/product")) : "");
-            if (evdevName.equals("Semu Virtual Keyboard") || SemuSdlIgnore.ignored(vendor, product, ignore, except) || !SemuPadRoster.gamepad("/dev/input/" + node)) { continue; }
+            if (evdevName == "Semu Virtual Keyboard" || SemuSdlIgnore.ignored(vendor, product, ignore, except) || !SemuPadRoster.gamepad("/dev/input/" + node)) { continue; }
             int bus = SemuPadRoster.hex(FileSystem.readText(PathTools.join(device, "id/bustype")));
             int version = SemuPadRoster.hex(FileSystem.readText(PathTools.join(device, "id/version")));
-            found.push(SemuPadRoster.pad(Strings.toInt(node.substring(5, node.len() - 5)), evdevName, bus, vendor, product, version, SemuPadRoster.steamSlot(evdevName, SemuJson.textAt(players, "steam_pad_prefix")), names, SemuJson.get(players, "sdl_names")));
+            found.push(SemuPadRoster.pad(Strings.toInt(node.substring(5, node.length - 5)), evdevName, bus, vendor, product, version, SemuPadRoster.steamSlot(evdevName, SemuJson.textAt(players, "steam_pad_prefix")), names, SemuJson.get(players, "sdl_names")));
         }
         return SemuPadRoster.order(found);
     }

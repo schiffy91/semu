@@ -6,10 +6,8 @@
 // last frames were composed into a 640x480 window. RetroArch and PPSSPP have settings for theirs; Flycast, Cemu and
 // PCSX2 carry small patches.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -21,7 +19,7 @@ class EmulatorOsdSpecChecks {
 
     class bool before(string text, string first, string second) {  // FIRST appears, and SECOND after it
         int at = text.indexOf(first);
-        return at >= 0 && Strings.find(text, second, at + first.len()) >= 0;
+        return at >= 0 && Strings.find(text, second, at + first.length) >= 0;
     }
 
     class bool patched(string flake, string patchFile) {  // the file is an entry of the derivation's patches list
@@ -35,8 +33,8 @@ class EmulatorOsdSpecChecks {
     class string section(string document, string header) {  // the lines of one ini section, its header included
         int start = document.indexOf(header + "\n");
         if (start < 0) { return ""; }
-        int end = Strings.find(document, "\n[", start + header.len());
-        return end < 0 ? document.substring(start, document.len() - start) : document.substring(start, end - start + 1);
+        int end = Strings.find(document, "\n[", start + header.length);
+        return end < 0 ? document.substring(start, document.length - start) : document.substring(start, end - start + 1);
     }
 }
 

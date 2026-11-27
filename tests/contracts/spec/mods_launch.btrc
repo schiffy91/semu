@@ -5,10 +5,8 @@
 // every game and turns them on, with the composed scale as its internal resolution, only in the per-title file
 // of a game with a pack; Ryujinx boots the highest update in switch/updates. Library and ROMs are scratch.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -54,7 +52,7 @@ class ModsSpecLaunch {
         Vector<string> emulators = ["azahar", "cemu", "dolphin", "flycast", "melonds", "pcsx2", "ppsspp", "retroarch", "ryujinx"];
         Vector<string> wanted = ["azahar:mods>${state_root}/data/azahar-emu/load/mods azahar:textures>${state_root}/data/azahar-emu/load/textures cemu:graphicpacks>${state_root}/data/Cemu/graphicPacks dolphin:textures>${state_root}/dolphin-user/Load/Textures flycast:textures>${state_root}/data/flycast/textures pcsx2:textures>${state_root}/config/PCSX2/textures ppsspp:textures>${state_root}/config/ppsspp/PSP/TEXTURES ryujinx:contents>${state_root}/config/Ryujinx/mods/contents", "azahar:mods>${state_root}/data/azahar-emu/load/mods azahar:textures>${state_root}/data/azahar-emu/load/textures dolphin:textures>${state_root}/dolphin-user/Load/Textures ryujinx:contents>${state_root}/config/Ryujinx/mods/contents"];
         Vector<string> platforms = ["linux", "macos"];
-        for (int which = 0; which < platforms.size(); which++) {
+        for (int which = 0; which < platforms.length; which++) {
             Vector<string> found = [];
             for emulatorId in emulators {
                 JSONValue platform = fixture.emulatorOf(emulatorId).platform(platforms.get(which));
@@ -64,7 +62,7 @@ class ModsSpecLaunch {
                 JSONValue kinds = SemuJson.get(mods, "kinds");
                 for (int index = 0; kinds.isArray() && index < kinds.size(); index++) { found.push(emulatorId + ":" + SemuJson.textAt(kinds.at(index), "library") + ">" + SemuJson.textAt(kinds.at(index), "target")); }
             }
-            contract.expect(found.join(" ").equals(wanted.get(which)), platforms.get(which) + ": each emulator's kinds link into its own state: " + found.join(" "));
+            contract.expect(found.join(" ") == wanted.get(which), platforms.get(which) + ": each emulator's kinds link into its own state: " + found.join(" "));
         }
     }
 
@@ -84,7 +82,7 @@ class ModsSpecLaunch {
             bed.fixture.plan.tokens.put("state_root", bed.stateRoot(field.get(0)));
             SemuModInstallReport report = SemuModInstaller.install(bed.fixture.plan, emulator, bed.fixture.systemOf(field.get(1)));
             string target = SemuModKind.declared(bed.fixture.plan, emulator).get(0).target;
-            contract.expect(SemuPaths.linkDestination(PathTools.join(target, field.get(2))).equals(PathTools.join(bed.fixture.plan.path("mods"), field.get(0) + "/textures/" + field.get(2))), field.get(0) + " links the game's pack folder into its state: " + report.lines.join("; "));
+            contract.expect(SemuPaths.linkDestination(PathTools.join(target, field.get(2))) == PathTools.join(bed.fixture.plan.path("mods"), field.get(0) + "/textures/" + field.get(2)), field.get(0) + " links the game's pack folder into its state: " + report.lines.join("; "));
             contract.contains(ModsSpecLaunch.rendered(bed, emulator, field.get(4)), "\n" + field.get(5) + field.get(6) + "\n", field.get(0) + " turns its texture switch on while a pack is installed");
         }
     }
@@ -100,8 +98,8 @@ class ModsSpecLaunch {
         string report = launch.mods.join("\n");
         string load = PathTools.join(bed.stateRoot("azahar"), "data/azahar-emu/load");
         contract.expect(launch.ok(), "the azahar launch goes ahead: " + launch.error);
-        for title in ["0004000000033600", "0004000000125500", "0004000000077700"] { contract.expect(SemuPaths.linkDestination(PathTools.join(load, "mods/" + title)).equals(PathTools.join(mods, "azahar/mods/" + title)), "the LayeredFS mod " + title + " is linked into load/mods: " + report); }
-        contract.expect(SemuPaths.linkDestination(PathTools.join(load, "textures/0004000000033600")).equals(PathTools.join(mods, "azahar/textures/0004000000033600")) && !FileSystem.exists(PathTools.join(load, "textures/00040000000AEB00")), "the texture pack is linked and the empty title folder is not");
+        for title in ["0004000000033600", "0004000000125500", "0004000000077700"] { contract.expect(SemuPaths.linkDestination(PathTools.join(load, "mods/" + title)) == PathTools.join(mods, "azahar/mods/" + title), "the LayeredFS mod " + title + " is linked into load/mods: " + report); }
+        contract.expect(SemuPaths.linkDestination(PathTools.join(load, "textures/0004000000033600")) == PathTools.join(mods, "azahar/textures/0004000000033600") && !FileSystem.exists(PathTools.join(load, "textures/00040000000AEB00")), "the texture pack is linked and the empty title folder is not");
         for title in ["0004000000044400", "0004000000055500", "0004000000066600"] { contract.expect(!FileSystem.exists(PathTools.join(load, "mods/" + title)) && !FileSystem.isSymlink(PathTools.join(load, "mods/" + title)), "a mod Azahar would refuse is not linked: " + title); }
         for reason in ["0004000000044400: code.ips does not start with PATCH", "0004000000055500: exheader.bin is 2047 bytes, not 2048", "0004000000066600: code.bps carries metadata", "00040000000AEB00: empty"] { contract.contains(report, reason, "the launch reports why"); }
         contract.expect(JSONValue.parse(launch.json()).get("mods").isArray(), "the printed plan carries the mods lines");
@@ -113,7 +111,7 @@ class ModsSpecLaunch {
         string title = ModsSpecLaunch.ini(bed, "config/azahar-emu/custom/0004000000033600.ini");
         for line in ["[Renderer]\n", "resolution_factor\\use_global=false\n", f"resolution_factor={scale}\n", "[Utility]\n", "custom_textures\\use_global=false\n", "custom_textures=true\n", "preload_textures=false\n", "async_custom_loading=true\n"] { contract.contains(title, line, "the game with a pack switches textures on for itself, at the composed scale"); }
         contract.expect(!FileSystem.exists(PathTools.join(bed.stateRoot("azahar"), "config/azahar-emu/custom/0004000000125500.ini")), "a game with only a LayeredFS mod gets no per-title texture settings");
-        contract.expect(ModsSpecTree.snapshot(mods).equals(before), "the library is byte-identical after the launch");
+        contract.expect(ModsSpecTree.snapshot(mods) == before, "the library is byte-identical after the launch");
         rename(PathTools.join(mods, "azahar/textures/0004000000033600"), PathTools.join(bed.fixture.scratch, "pack-taken-out"));
         bed.launch("azahar", "n3ds", "Zelda.3ds");
         contract.expect(!FileSystem.exists(PathTools.join(bed.stateRoot("azahar"), "config/azahar-emu/custom/0004000000033600.ini")) && !FileSystem.isSymlink(PathTools.join(load, "textures/0004000000033600")), "a pack taken out of the library loses its link and its per-title settings on the next launch");
@@ -131,27 +129,27 @@ class ModsSpecLaunch {
         string root = PathTools.join(bed.stateRoot("ryujinx"), "config/Ryujinx");
         string title = PathTools.join(root, "mods/contents/0100f2c0115b6000");
         contract.expect(plain.ok() && launch.ok(), "both ryujinx launches go ahead: " + launch.error);
-        contract.expect(FileSystem.isDir(title) && !FileSystem.isSymlink(title) && SemuPaths.linkDestination(PathTools.join(title, "!!!TOTK Optimizer")).equals(PathTools.join(mods, "ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer")), "the TotK mod is linked inside a real title folder: " + launch.mods.join("\n"));
+        contract.expect(FileSystem.isDir(title) && !FileSystem.isSymlink(title) && SemuPaths.linkDestination(PathTools.join(title, "!!!TOTK Optimizer")) == PathTools.join(mods, "ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer"), "the TotK mod is linked inside a real title folder: " + launch.mods.join("\n"));
         contract.expect(!FileSystem.exists(PathTools.join(root, "games/0100f2c0115b6000/mods.json")), "no mods.json is written: an unlisted mod is enabled");
-        contract.expect(FileSystem.readText(PathTools.join(root, "Config.json")).equals(config), "Config.json is byte-identical to a launch with an empty library");
-        contract.expect(ModsSpecTree.snapshot(mods).equals(before), "the library is unchanged");
+        contract.expect(FileSystem.readText(PathTools.join(root, "Config.json")) == config, "Config.json is byte-identical to a launch with an empty library");
+        contract.expect(ModsSpecTree.snapshot(mods) == before, "the library is unchanged");
         string updates = PathTools.join(bed.roms, "switch/updates/");
         JSONValue chosen = SemuJson.readFile(PathTools.join(root, "games/0100f2c0115b6000/updates.json"));
         Vector<string> games = FileSystem.listDir(PathTools.join(root, "games"));
         contract.expect(games.contains("0100f2c0115b6000") && !games.contains("0100F2C0115B6000") && games.contains("0100abcd12340000"), "the choice folders are the title ids in lower case, exactly as Ryujinx reads them on a case-sensitive card: " + games.join(" "));
         string zelda = updates + "The Legend of Zelda Tears of the Kingdom ";
-        contract.expect(SemuJson.textAt(chosen, "selected").equals(zelda + "[0100F2C0115B6800][v393216].nsp"), "TotK boots its highest update, v393216: " + chosen.stringify());
-        contract.expect(SemuJson.strings(chosen.get("paths")).join("|").equals(zelda + "[0100F2C0115B6800][v196608].nsp|" + zelda + "[0100F2C0115B6800][v393216].nsp"), "both of its updates are listed, never its DLC: " + chosen.stringify());
-        contract.expect(SemuJson.textAt(SemuJson.readFile(PathTools.join(root, "games/0100abcd12340000/updates.json")), "selected").equals(updates + "Other [0100ABCD12340800][v65536].nsp"), "another title gets its own choice file");
+        contract.expect(SemuJson.textAt(chosen, "selected") == zelda + "[0100F2C0115B6800][v393216].nsp", "TotK boots its highest update, v393216: " + chosen.stringify());
+        contract.expect(SemuJson.strings(chosen.get("paths")).join("|") == zelda + "[0100F2C0115B6800][v196608].nsp|" + zelda + "[0100F2C0115B6800][v393216].nsp", "both of its updates are listed, never its DLC: " + chosen.stringify());
+        contract.expect(SemuJson.textAt(SemuJson.readFile(PathTools.join(root, "games/0100abcd12340000/updates.json")), "selected") == updates + "Other [0100ABCD12340800][v65536].nsp", "another title gets its own choice file");
         contract.expect(!FileSystem.exists(PathTools.join(root, "games/0100f2c0115b7000")) && !FileSystem.exists(PathTools.join(root, "games/0100f2c0115b7001")), "a DLC file is no update");
         rename(zelda + "[0100F2C0115B6800][v393216].nsp", PathTools.join(bed.fixture.scratch, "v393216.nsp"));
         bed.launch("ryujinx", "switch", "Zelda.nsp");
-        contract.expect(SemuJson.textAt(SemuJson.readFile(PathTools.join(root, "games/0100f2c0115b6000/updates.json")), "selected").equals(zelda + "[0100F2C0115B6800][v196608].nsp"), "with v393216 gone the choice falls to v196608");
+        contract.expect(SemuJson.textAt(SemuJson.readFile(PathTools.join(root, "games/0100f2c0115b6000/updates.json")), "selected") == zelda + "[0100F2C0115B6800][v196608].nsp", "with v393216 gone the choice falls to v196608");
         string saved = FileSystem.readText(PathTools.join(root, "games/0100f2c0115b6000/updates.json"));
         bed.fixture.plan.tokens.put("roms", PathTools.join(bed.fixture.scratch, "unmounted"));
         bed.fixture.plan.tokens.put("state_root", bed.stateRoot("ryujinx"));
         SemuModInstaller.install(bed.fixture.plan, bed.fixture.emulatorOf("ryujinx"), bed.fixture.systemOf("switch"));  // a launch would stop at the missing ROM first
-        contract.expect(FileSystem.readText(PathTools.join(root, "games/0100f2c0115b6000/updates.json")).equals(saved), "ROMs that are not mounted change no choice file");
+        contract.expect(FileSystem.readText(PathTools.join(root, "games/0100f2c0115b6000/updates.json")) == saved, "ROMs that are not mounted change no choice file");
         bed.fixture.plan.tokens.put("roms", bed.roms);
         rename(zelda + "[0100F2C0115B6800][v196608].nsp", PathTools.join(bed.fixture.scratch, "v196608.nsp"));
         bed.launch("ryujinx", "switch", "Zelda.nsp");

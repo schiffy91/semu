@@ -5,9 +5,7 @@
 // VI's analog aspect (about 1.26 on GameCube, 1008 wide on the Deck), and the 1067-wide cut showed
 // Dolphin's own black bars inside the bezel hole.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/model.btrc;
@@ -74,7 +72,7 @@ class FrameLayoutSpecContract {
     class string iniValue(string text, string key) {  // "key = value" in a rendered INI, "" when absent
         string prefix = key + " = ";
         for line in Strings.split(text, "\n") {
-            if (line.startsWith(prefix)) { return line.substring(prefix.len(), line.len() - prefix.len()); }
+            if (line.startsWith(prefix)) { return line.substring(prefix.length, line.length - prefix.length); }
         }
         return "";
     }
@@ -104,7 +102,7 @@ class FrameLayoutSpecContract {
         for systemId in fixture.model.systemIds() {
             SemuSystem system = fixture.systemOf(systemId);
             for binding in system.bindings {
-                if (!binding.emulator.equals("dolphin") || systems.contains(systemId)) { continue; }
+                if (binding.emulator != "dolphin" || systems.contains(systemId)) { continue; }
                 systems.push(systemId);
                 JSONValue display = system.definition.get("display");
                 contract.expect(SemuJson.intAt(display, "aspect.w", 0) == customWidth && SemuJson.intAt(display, "aspect.h", 0) == customHeight,
@@ -156,7 +154,7 @@ class FrameLayoutSpecContract {
             JSONValue pins = SemuJson.get(azahar.definition, "platforms." + platform + ".graphics.extra_pins");
             if (pins == null || !pins.isArray()) { pins = JSONValue.makeArray(); }
             for (int index = 0; index < pins.size(); index++) {
-                if (SemuJson.textAt(pins.at(index), "key").equals("use_integer_scaling")) { pinned = SemuJson.textAt(pins.at(index), "value").equals("true"); }
+                if (SemuJson.textAt(pins.at(index), "key") == "use_integer_scaling") { pinned = SemuJson.textAt(pins.at(index), "value") == "true"; }
             }
             contract.expect(pinned == SemuJson.boolAt(settings, "render_frame_integer", false),
                 platform + ": Azahar's pinned use_integer_scaling and render_frame_integer agree, so the compositor models the frame Azahar draws");

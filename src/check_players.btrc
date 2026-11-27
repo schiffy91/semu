@@ -4,8 +4,6 @@
 // held and 30 ms apart: Dolphin polls every 5 ms and needs a release between presses). A layout the
 // game sees as its controller gone (connection disconnected) needs a link key for every player.
 
-import Library.JSON;
-import Library.Vector;
 import ./lib/json.btrc;
 import ./lib/paths.btrc;
 import ./model.btrc;
@@ -27,10 +25,10 @@ class SemuPlayersChecker {
                 string layout = SemuJson.textAt(layouts.at(index), "id");
                 JSONValue? row = SemuPlayers.layoutRow(emulator, layout);
                 string apply = row == null ? "" : SemuJson.textAt(row, "apply");
-                if (!apply.equals("live") && !apply.equals("relaunch")) { diagnostics.add(emulator.profileFile, "controller_layouts", f"{system.id} layout {layout} has no row applied live or by relaunch"); }
+                if (apply != "live" && apply != "relaunch") { diagnostics.add(emulator.profileFile, "controller_layouts", f"{system.id} layout {layout} has no row applied live or by relaunch"); }
                 string connection = row == null ? "" : SemuJson.textAt(row, "connection");
-                if (!connection.isEmpty() && !connection.equals("connected") && !connection.equals("disconnected")) { diagnostics.add(emulator.profileFile, "controller_layouts", f"{system.id} layout {layout}: connection is connected or disconnected"); }
-                unlinks = unlinks || connection.equals("disconnected");
+                if (!connection.isEmpty() && connection != "connected" && connection != "disconnected") { diagnostics.add(emulator.profileFile, "controller_layouts", f"{system.id} layout {layout}: connection is connected or disconnected"); }
+                unlinks = unlinks || connection == "disconnected";
             }
             SemuPlayersChecker.checkSwitch(emulator, SemuPlayers.count(system, emulator), unlinks, diagnostics);
         }
@@ -40,7 +38,7 @@ class SemuPlayersChecker {
         JSONValue controllers = SemuJson.get(emulator.definition, "controllers");
         if (controllers == null || !controllers.isObject()) { return; }
         string file = PathTools.join(emulator.directory, "emulator.json");
-        if (!SemuJson.textAt(controllers, "switch").equals("profile_cycle")) { diagnostics.add(file, "controllers.switch", "the only switch is profile_cycle"); }
+        if (SemuJson.textAt(controllers, "switch") != "profile_cycle") { diagnostics.add(file, "controllers.switch", "the only switch is profile_cycle"); }
         for key in ["directory", "store", "retired_directory"] {
             if (!SemuJson.textAt(controllers, key).startsWith("${state_root}/")) { diagnostics.add(file, "controllers." + key, "must lie under ${state_root}/"); }
         }

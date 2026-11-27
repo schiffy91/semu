@@ -6,9 +6,8 @@
 // a whole multiple of the content's rate (5.6% there, 60.10 frames a second) and keeps RetroArch's own sync on a whole
 // multiple, where it locks the game to the screen. The Deck harnesses play the sound into a null sink by default.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 
@@ -19,7 +18,7 @@ class RetroArchPacingSpecChecks {
 
     class bool before(string text, string first, string second) {  // FIRST appears, and SECOND after it
         int at = text.indexOf(first);
-        return at >= 0 && Strings.find(text, second, at + first.len()) >= 0;
+        return at >= 0 && Strings.find(text, second, at + first.length) >= 0;
     }
 }
 
@@ -90,7 +89,7 @@ class RetroArchPacingSpecContract {
         contract.expect(section.contains("44.8% deviation") && section.contains("Steam's per-game refresh, for the owner") && section.contains("is the game loading its next course from the SD card"),
             "with RetroArch's pace, Steam's 60 Hz recommendation, and the Wii's slowdown answered");
         int status = text.indexOf("\n## Status\n");
-        string live = status > 0 ? text.substring(status, text.len() - status) : "";
+        string live = status > 0 ? text.substring(status, text.length - status) : "";
         contract.contains(live, "\n- M16 Deck probe (2026-10-06, ", "the live Status block carries it");
     }
 

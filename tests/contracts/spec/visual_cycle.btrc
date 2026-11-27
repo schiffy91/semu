@@ -7,10 +7,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -50,11 +47,11 @@ class VisualCycleBed {  // a scratch nds launch: its own journal and semu.json, 
 class VisualCycleAbi {  // two journal codes past state.prev; every older code keeps its number
     class void run(Contract contract) {
         contract.expect(SemuActions.stateNext() == 77 && SemuActions.statePrev() == 78 && SemuActions.bezelSelect() == 79 && SemuActions.shaderSelect() == 80, "journal codes: state.next 77, state.prev 78, bezel select 79, shader select 80");
-        contract.expect(SemuActions.code("visual.bezel.select") == 79 && SemuActions.id(79).equals("visual.bezel.select") && SemuActions.code("visual.shader.select") == 80 && SemuActions.id(80).equals("visual.shader.select"), "the select codes round-trip through code() and id()");
+        contract.expect(SemuActions.code("visual.bezel.select") == 79 && SemuActions.id(79) == "visual.bezel.select" && SemuActions.code("visual.shader.select") == 80 && SemuActions.id(80) == "visual.shader.select", "the select codes round-trip through code() and id()");
         contract.expect(SemuActions.rendererOwned(79) && SemuActions.rendererOwned(80), "the renderer keeps both select records");
         contract.expect(SemuActions.code("visual.bezel.next") == SemuActions.none() && SemuActions.code("visual.shader.next") == SemuActions.none(), "the cycle actions journal only their outcome, a select");
-        contract.expect(SemuActions.toastAction(79).equals("visual.bezel.next") && SemuActions.toastAction(80).equals("visual.shader.next") && SemuActions.toastAction(SemuActions.stateSave()).equals("state.save"), "a select shows the cycle action's toast, every other record its own");
-        contract.expect(RendererActionJournal.variantsFileName().equals("semu-render-variants.env") && RendererActionJournal.abi() == 1, "the variants file name is shared and the record ABI stays 1");
+        contract.expect(SemuActions.toastAction(79) == "visual.bezel.next" && SemuActions.toastAction(80) == "visual.shader.next" && SemuActions.toastAction(SemuActions.stateSave()) == "state.save", "a select shows the cycle action's toast, every other record its own");
+        contract.expect(RendererActionJournal.variantsFileName() == "semu-render-variants.env" && RendererActionJournal.abi() == 1, "the variants file name is shared and the record ABI stays 1");
     }
 }
 
@@ -64,14 +61,14 @@ class VisualCycleSteps {  // next, wrap, the global switch untouched, nothing to
         SemuActionExecutor.execute(launch, "visual.bezel.next", SEMU_SOURCE_X11);
         JSONValue saved = VisualCycleBed.saved(launch);
         contract.expect(InputDeliveryTools.records(launch.stateDir) == 1 && InputDeliveryTools.record(launch.stateDir, 0, SemuActions.bezelSelect(), 1), "Next Bezel on nds journals one 56-byte select of index 1");
-        contract.expect(SemuJson.textAt(saved, "visual.systems.nds.bezel_variant").equals("main_right") && SemuJson.get(saved, "visual.bezels").isNull(), "it saves visual.systems.nds.bezel_variant=main_right and never the global switch");
+        contract.expect(SemuJson.textAt(saved, "visual.systems.nds.bezel_variant") == "main_right" && SemuJson.get(saved, "visual.bezels").isNull(), "it saves visual.systems.nds.bezel_variant=main_right and never the global switch");
         SemuActionExecutor.execute(launch, "visual.shader.next", SEMU_SOURCE_GAMEPAD);
-        contract.expect(InputDeliveryTools.record(launch.stateDir, 1, SemuActions.shaderSelect(), 1) && SemuJson.textAt(VisualCycleBed.saved(launch), "visual.systems.nds.shader_variant").equals("grid"), "Next Shader journals code 80 with index 1 and saves grid");
+        contract.expect(InputDeliveryTools.record(launch.stateDir, 1, SemuActions.shaderSelect(), 1) && SemuJson.textAt(VisualCycleBed.saved(launch), "visual.systems.nds.shader_variant") == "grid", "Next Shader journals code 80 with index 1 and saves grid");
         SemuLaunchPlan off = VisualCycleBed.launch(fixture, "wrap", "{\"visual\":{\"bezels\":false}}");
         contract.expect(off.variants.bezel.off() && off.variants.bezel.index == 6, "under the global off nds starts on none, the last entry");
         SemuActionExecutor.execute(off, "visual.bezel.next", SEMU_SOURCE_X11);
         JSONValue wrapped = VisualCycleBed.saved(off);
-        contract.expect(InputDeliveryTools.record(off.stateDir, 0, SemuActions.bezelSelect(), 0) && SemuJson.textAt(wrapped, "visual.systems.nds.bezel_variant").equals("shell"), "from none, the last entry, Next Bezel wraps to the shell");
+        contract.expect(InputDeliveryTools.record(off.stateDir, 0, SemuActions.bezelSelect(), 0) && SemuJson.textAt(wrapped, "visual.systems.nds.bezel_variant") == "shell", "from none, the last entry, Next Bezel wraps to the shell");
         contract.expect(!SemuJson.boolAt(wrapped, "visual.bezels", true), "leaving none keeps the global switch off: nds's own choice wins");
         SemuLaunchPlan bare = VisualCycleBed.launch(fixture, "bare", "");
         bare.variants = SemuRenderVariantSet();
@@ -85,17 +82,17 @@ class VisualCycleSwitches {  // the On/Off chords: none, then back to the last r
     class void run(Contract contract, Fixture fixture) {
         SemuLaunchPlan launch = VisualCycleBed.launch(fixture, "toggle", "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"stacked\"}}}}");
         SemuActionExecutor.execute(launch, "visual.bezels.toggle", SEMU_SOURCE_X11);
-        contract.expect(InputDeliveryTools.record(launch.stateDir, 0, SemuActions.bezelSelect(), 6) && SemuJson.textAt(VisualCycleBed.saved(launch), "visual.systems.nds.bezel_variant").equals("none"), "Bezel On/Off from stacked journals a select to none and saves none");
+        contract.expect(InputDeliveryTools.record(launch.stateDir, 0, SemuActions.bezelSelect(), 6) && SemuJson.textAt(VisualCycleBed.saved(launch), "visual.systems.nds.bezel_variant") == "none", "Bezel On/Off from stacked journals a select to none and saves none");
         SemuActionExecutor.execute(launch, "visual.bezels.toggle", SEMU_SOURCE_X11);
         JSONValue saved = VisualCycleBed.saved(launch);
-        contract.expect(InputDeliveryTools.record(launch.stateDir, 1, SemuActions.bezelSelect(), 4) && SemuJson.textAt(saved, "visual.systems.nds.bezel_variant").equals("stacked"), "a second On/Off returns to stacked");
+        contract.expect(InputDeliveryTools.record(launch.stateDir, 1, SemuActions.bezelSelect(), 4) && SemuJson.textAt(saved, "visual.systems.nds.bezel_variant") == "stacked", "a second On/Off returns to stacked");
         contract.expect(SemuJson.get(saved, "visual.bezels").isNull() && launch.bezelsOn, "the On/Off chord never writes the global switch while the system has choices");
         SemuLaunchPlan cycled = VisualCycleBed.launch(fixture, "toggle-after-next", "");
         SemuActionExecutor.execute(cycled, "visual.bezel.next", SEMU_SOURCE_X11);  // from the shell to main_right, index 1
         SemuActionExecutor.execute(cycled, "visual.bezels.toggle", SEMU_SOURCE_X11);
         SemuActionExecutor.execute(cycled, "visual.bezels.toggle", SEMU_SOURCE_X11);  // one source: two presses, never a duplicate
         contract.expect(InputDeliveryTools.records(cycled.stateDir) == 3 && InputDeliveryTools.record(cycled.stateDir, 1, SemuActions.bezelSelect(), 6) && InputDeliveryTools.record(cycled.stateDir, 2, SemuActions.bezelSelect(), 1), "On/Off after Next Bezel goes to none, then back to the bezel Next chose, not the launch's");
-        contract.expect(SemuJson.textAt(VisualCycleBed.saved(cycled), "visual.systems.nds.bezel_variant").equals("main_right"), "and saves that bezel again");
+        contract.expect(SemuJson.textAt(VisualCycleBed.saved(cycled), "visual.systems.nds.bezel_variant") == "main_right", "and saves that bezel again");
         memset(&SemuSupervisorRuntime, 0, sizeof(SemuSupervisorRuntime));
     }
 }
@@ -120,7 +117,7 @@ class VisualCycleNothing {  // Wii U (M14 item 5): no bezel and no shader to cho
 class VisualCycleMenu {  // the BEZEL and SHADER rows: confirm or right steps on, left steps back, the menu stays open
     class void run(Contract contract, Fixture fixture) {
         SemuLaunchPlan launch = VisualCycleBed.launch(fixture, "menu", "");
-        contract.expect(launch.menuActions.size() == 9 && launch.menuActions.get(4).equals("visual.bezel.next") && launch.menuActions.get(5).equals("visual.shader.next") && launch.menuLabels.get(4).equals("BEZEL") && launch.menuLabels.get(5).equals("SHADER") && launch.menuLabels.get(6).equals("FIT") && launch.menuLabels.get(7).equals("RESET TO DEFAULT"), "the nds menu's fifth to eighth rows are BEZEL, SHADER, FIT and RESET TO DEFAULT, nine rows in all (no ASPECT: one output)");
+        contract.expect(launch.menuActions.size() == 9 && launch.menuActions.get(4) == "visual.bezel.next" && launch.menuActions.get(5) == "visual.shader.next" && launch.menuLabels.get(4) == "BEZEL" && launch.menuLabels.get(5) == "SHADER" && launch.menuLabels.get(6) == "FIT" && launch.menuLabels.get(7) == "RESET TO DEFAULT", "the nds menu's fifth to eighth rows are BEZEL, SHADER, FIT and RESET TO DEFAULT, nine rows in all (no ASPECT: one output)");
         struct SemuInputDevice pad;
         memset(&pad, 0, sizeof(pad));
         pad.gamepad = 1;
@@ -130,7 +127,7 @@ class VisualCycleMenu {  // the BEZEL and SHADER rows: confirm or right steps on
         SemuActionExecutor.execute(launch, "ui.menu.confirm", SEMU_SOURCE_GAMEPAD);
         int records = InputDeliveryTools.records(launch.stateDir);
         contract.expect(SemuSupervisorRuntime.menu_visible == 1 && launch.variants.bezel.index == 1 && InputDeliveryTools.record(launch.stateDir, records - 1, SemuActions.bezelSelect(), 1), "confirm on BEZEL steps to the next bezel and keeps the menu open");
-        contract.expect(SemuInputEvents.gamepadAction(launch, &pad, BTN_DPAD_LEFT).equals("ui.menu.left") && SemuInputEvents.gamepadAction(launch, &pad, BTN_DPAD_RIGHT).equals("ui.menu.right"), "with the menu open the d-pad's left and right are menu left and right");
+        contract.expect(SemuInputEvents.gamepadAction(launch, &pad, BTN_DPAD_LEFT) == "ui.menu.left" && SemuInputEvents.gamepadAction(launch, &pad, BTN_DPAD_RIGHT) == "ui.menu.right", "with the menu open the d-pad's left and right are menu left and right");
         SemuInputEvents.key(launch, &pad, BTN_DPAD_LEFT, 1, 5000LL);
         SemuInputEvents.key(launch, &pad, BTN_DPAD_LEFT, 0, 5010LL);
         contract.expect(launch.variants.bezel.index == 0 && InputDeliveryTools.record(launch.stateDir, records, SemuActions.bezelSelect(), 0), "d-pad left on BEZEL steps back to the shell");
@@ -152,7 +149,7 @@ class VisualCycleMenu {  // the BEZEL and SHADER rows: confirm or right steps on
         pad.down[(int)BTN_SELECT] = 1;
         launch.chordButtons = ["dpad_left"];
         launch.chordActions = ["state.prev"];
-        contract.expect(SemuInputEvents.gamepadAction(launch, &pad, BTN_DPAD_LEFT).equals("state.prev"), "Select plus left stays the previous slot");
+        contract.expect(SemuInputEvents.gamepadAction(launch, &pad, BTN_DPAD_LEFT) == "state.prev", "Select plus left stays the previous slot");
         memset(&SemuSupervisorRuntime, 0, sizeof(SemuSupervisorRuntime));
     }
 }
@@ -207,7 +204,7 @@ class VisualCycleToasts {  // input.json's toast templates reach the renderer; t
         SemuLaunchPlan launch = LaunchSpecTools.retroarchPlan(fixture);
         contract.expect(launch.environment.contains("SEMU_MENU_ACTIONS=" + launch.menuActions.join("|")) && launch.environment.contains("SEMU_MENU_ITEMS=" + launch.menuLabels.join("|")), "the renderer gets the menu's labels and actions in the same order");
         contract.expect(launch.environment.contains("SEMU_MENU_TOASTS=" + toasts), "the renderer gets every toast template");
-        contract.expect(launch.variants.written && launch.variants.bezel.ids.size() == 2 && launch.variants.bezel.current().equals("dmg") && launch.variants.shader.current().equals("dmg"), "a RetroArch gb launch carries its choices: dmg, none");
+        contract.expect(launch.variants.written && launch.variants.bezel.ids.size() == 2 && launch.variants.bezel.current() == "dmg" && launch.variants.shader.current() == "dmg", "a RetroArch gb launch carries its choices: dmg, none");
         contract.expect(FileSystem.isFile(PathTools.join(launch.stateDir, RendererActionJournal.variantsFileName())), "the launch writes the variants file beside the action journal");
     }
 }

@@ -6,9 +6,8 @@
 // carry's four sides and its hold, and the picture rectangle it carries from, in both languages (the M15 review found
 // a dropped bottom or right side, or a picture always the opening, moved the editor's 3DS touch lip with tests green).
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 
@@ -18,15 +17,15 @@ class EditorDualSpecContract {
     class string method(string source, string signature, int span) {  // SPAN characters from SIGNATURE on, "" when it is gone
         int start = Strings.find(source, signature, 0);
         if (start < 0) { return ""; }
-        int length = start + span > source.len() ? source.len() - start : span;
+        int length = start + span > source.length ? source.length - start : span;
         return source.substring(start, length);
     }
 
     class string body(string source, string signature, string next) {  // SIGNATURE's text up to the following NEXT (the next method), "" when it is gone
         int start = Strings.find(source, signature, 0);
         if (start < 0) { return ""; }
-        int end = Strings.find(source, next, start + signature.len());
-        return source.substring(start, (end < 0 ? source.len() : end) - start);
+        int end = Strings.find(source, next, start + signature.length);
+        return source.substring(start, (end < 0 ? source.length : end) - start);
     }
 
     class void carry(Contract contract, Fixture fixture, string source) {  // the carried lip in both languages, every side and the hold, from the same picture rectangle

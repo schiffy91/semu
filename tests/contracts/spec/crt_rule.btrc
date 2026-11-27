@@ -5,10 +5,7 @@
 // What makes the rule hold off whole steps (Fit: Screen draws a 480-line picture at 1.67x on the Deck) is the
 // renderer setting guest's intres per screen, so every scanline spans whole output rows (RendererScanlinePitch).
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -23,7 +20,7 @@ class CrtRuleSpec {
         string chosen = SemuJson.textAt(shaders, "default_variant");
         JSONValue variants = shaders.get("variants");
         for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
-            if (SemuJson.textAt(variants.at(index), "id").equals(chosen)) { return SemuJson.textAt(variants.at(index), "screen"); }
+            if (SemuJson.textAt(variants.at(index), "id") == chosen) { return SemuJson.textAt(variants.at(index), "screen"); }
         }
         return "";
     }
@@ -45,11 +42,11 @@ class CrtRuleSpec {
         Vector<string> declared = fixture.model.systemIds();
         int classified = 0;
         for system in declared { if (television.contains(system) || handheld.contains(system) || high.contains(system)) { classified++; } }
-        contract.expect(classified == declared.size() && television.size() + handheld.size() + high.size() == declared.size(),
-            f"every system is a TV console, a handheld or an HD console ({classified} of {declared.size()} classified)");
+        contract.expect(classified == declared.length && television.length + handheld.length + high.length == declared.length,
+            f"every system is a TV console, a handheld or an HD console ({classified} of {declared.length} classified)");
         for system in television {  // the 480-line four included, since the Deck measured them at full speed on it (M16 item 9)
             string screen = CrtRuleSpec.defaultScreen(fixture, system);
-            bool guest = SemuJson.textAt(manifest.get("assets").get(screen), "reference.path").equals("crt/crt-guest-advanced-ntsc.slangp");
+            bool guest = SemuJson.textAt(manifest.get("assets").get(screen), "reference.path") == "crt/crt-guest-advanced-ntsc.slangp";
             contract.expect(guest, system + " (a TV console) defaults to Retro Crisis's GDV-NTSC, crt-guest-advanced-ntsc: " + screen);
         }
         for system in handheld {
@@ -93,7 +90,7 @@ class CrtRuleSpec {
         contract.contains(section, "\n  - Item 9 on the Deck (2026-10-06, ", "PLAN.md M16 records item 9's measurement on the Deck");
         contract.contains(section, "\n  - Item 9 for the owner, in plain words: ", "and answers the owner plainly");
         int status = text.indexOf("\n## Status\n");
-        contract.contains(status > 0 ? text.substring(status, text.len() - status) : "", "\n- M16 item 9 (shaders per system): done 2026-10-06", "and the live Status block says it");
+        contract.contains(status > 0 ? text.substring(status, text.length - status) : "", "\n- M16 item 9 (shaders per system): done 2026-10-06", "and the live Status block says it");
     }
 
     class void run(Contract contract, Fixture fixture, JSONValue manifest) {

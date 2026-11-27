@@ -3,10 +3,8 @@
 
 #include <string.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -27,7 +25,7 @@ class RightTrackpadSpecText {
     class string between(string text, string startMarker, string endMarker) {  // from one marker to the next after it
         int start = text.indexOf(startMarker);
         if (start < 0) { return ""; }
-        string rest = text.substring(start, text.len() - start);
+        string rest = text.substring(start, text.length - start);
         int end = rest.indexOf(endMarker);
         return end <= 0 ? "" : rest.substring(0, end);
     }
@@ -269,23 +267,23 @@ class RightTrackpadSpecCores {  // every DS and 3DS core reads Semu's pointer an
         string azahar = SemuLauncher.coreOptions(fixture.plan, platform, "azahar", threeDs);
         string desmume = SemuLauncher.coreOptions(fixture.plan, platform, "desmume", nintendoDs);
         string melonDs = SemuLauncher.coreOptions(fixture.plan, platform, "melonds", nintendoDs);
-        contract.expect(RightTrackpadSpecCores.option(citra, "citra_touch_touchscreen").equals("citra_touch_touchscreen = \"enabled\"") && RightTrackpadSpecCores.option(citra, "citra_mouse_touchscreen").equals("citra_mouse_touchscreen = \"disabled\""),
+        contract.expect(RightTrackpadSpecCores.option(citra, "citra_touch_touchscreen") == "citra_touch_touchscreen = \"enabled\"" && RightTrackpadSpecCores.option(citra, "citra_mouse_touchscreen") == "citra_mouse_touchscreen = \"disabled\"",
             platformId + ": the Citra core reads the pointer as a touch screen, not as its own mouse");
-        contract.expect(RightTrackpadSpecCores.option(azahar, "citra_enable_touch_touchscreen").equals("citra_enable_touch_touchscreen = \"enabled\"") && RightTrackpadSpecCores.option(azahar, "citra_enable_mouse_touchscreen").equals("citra_enable_mouse_touchscreen = \"disabled\""),
+        contract.expect(RightTrackpadSpecCores.option(azahar, "citra_enable_touch_touchscreen") == "citra_enable_touch_touchscreen = \"enabled\"" && RightTrackpadSpecCores.option(azahar, "citra_enable_mouse_touchscreen") == "citra_enable_mouse_touchscreen = \"disabled\"",
             platformId + ": the Azahar core's touch input is pinned on, its mouse off");
-        contract.expect(RightTrackpadSpecCores.option(desmume, "desmume_pointer_type").equals("desmume_pointer_type = \"touch\"") && RightTrackpadSpecCores.option(desmume, "desmume_pointer_mouse").equals("desmume_pointer_mouse = \"enabled\""),
+        contract.expect(RightTrackpadSpecCores.option(desmume, "desmume_pointer_type") == "desmume_pointer_type = \"touch\"" && RightTrackpadSpecCores.option(desmume, "desmume_pointer_mouse") == "desmume_pointer_mouse = \"enabled\"",
             platformId + ": DeSmuME reads RETRO_DEVICE_POINTER, not its own relative mouse");
-        contract.expect(RightTrackpadSpecCores.option(melonDs, "melonds_touch_mode").equals("melonds_touch_mode = \"Touch\""), platformId + ": melonDS stays in Touch mode");
+        contract.expect(RightTrackpadSpecCores.option(melonDs, "melonds_touch_mode") == "melonds_touch_mode = \"Touch\"", platformId + ": melonDS stays in Touch mode");
         contract.expect(fixture.diagnostics.ok(), platformId + ": core options compile without diagnostics: " + fixture.diagnostics.render());
     }
 
     class void remaps(Contract contract, Fixture fixture, string target) {  // RetroArch loads <remaps>/<library_name>/<library_name>.rmp
         Vector<string> libraries = ["melonDS", "Azahar", "Citra", "DeSmuME"];
         Vector<string> buttons = ["r2", "l3", "l3", "r3"];
-        for (int index = 0; index < libraries.size(); index++) {
+        for (int index = 0; index < libraries.length; index++) {
             string library = libraries.get(index);
             string rendered = fixture.profile("retroarch", "remaps/" + library + "/" + library + ".rmp");
-            contract.expect(rendered.equals("input_player1_btn_" + buttons.get(index) + " = \"-1\"\n"), target + ": " + library + " loses its screen-swap button (" + buttons.get(index) + ")");
+            contract.expect(rendered == "input_player1_btn_" + buttons.get(index) + " = \"-1\"\n", target + ": " + library + " loses its screen-swap button (" + buttons.get(index) + ")");
         }
         string retroarchConfig = fixture.profile("retroarch", "retroarch.cfg");
         string remapDirectory = "input_remapping_directory = \"" + PathTools.join(fixture.plan.stateRoot(), "retroarch/remaps") + "\"";
@@ -298,7 +296,7 @@ class RightTrackpadSpecCores {  // every DS and 3DS core reads Semu's pointer an
     class void azahar(Contract contract, Fixture fixture, string target) {  // standalone Azahar without Semu's layer keeps its own cursor and hides it when idle
         string config = fixture.profile("azahar", "config/azahar-emu/qt-config.ini");
         string userInterface = RightTrackpadSpecText.between(config, "[UI]\n", "\n[");
-        if (userInterface.isEmpty()) { userInterface = config.contains("[UI]\n") ? config.substring(config.indexOf("[UI]\n"), config.len() - config.indexOf("[UI]\n")) : ""; }
+        if (userInterface.isEmpty()) { userInterface = config.contains("[UI]\n") ? config.substring(config.indexOf("[UI]\n"), config.length - config.indexOf("[UI]\n")) : ""; }
         contract.contains(userInterface, "hideInactiveMouse=true\nhideInactiveMouse\\default=false\n", target + ": Azahar blanks its cursor 2.5 s after the pointer stops, inside [UI]");
     }
 }
@@ -316,7 +314,7 @@ class RightTrackpadSpecCompose {  // standalone touch: the map is written at pre
         string unmap = RightTrackpadSpecText.between(compose, "class int unmapOn(", "\n    }\n");
         int readLock = unmap.indexOf("pthread_mutex_lock(&SemuComposePointerLock);");
         int readUnlock = unmap.indexOf("pthread_mutex_unlock(&SemuComposePointerLock);");
-        string afterUnlock = readUnlock < 0 ? "" : unmap.substring(readUnlock, unmap.len() - readUnlock);
+        string afterUnlock = readUnlock < 0 ? "" : unmap.substring(readUnlock, unmap.length - readUnlock);
         contract.expect(readLock >= 0 && readUnlock > readLock && unmap.indexOf("memcpy(&map, &SemuComposition.pointer_map") > readLock && !afterUnlock.contains("SemuComposition."),
             "unmapOn reads one frame's map and rects under the lock and touches no shared state after it");
         contract.lacks(compose, "SemuComposition.drawn[index] = rect;", "compose never writes a drawn rect outside the lock");

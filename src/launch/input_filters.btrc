@@ -5,8 +5,7 @@
 #include <string.h>
 #include "semu_evdev.h"
 
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ./input_state.btrc;
 
 class SemuFaceLayout {  // xpad-ordered pads report their top face button as BTN_WEST
@@ -18,7 +17,7 @@ class SemuFaceLayout {  // xpad-ordered pads report their top face button as BTN
     }
 
     class int hex(string text) {  // four hex digits; -1 otherwise
-        if (text.len() != 4) { return -1; }
+        if (text.length != 4) { return -1; }
         int value = 0;
         for (int index = 0; index < 4; index++) {
             int nibble = SemuFaceLayout.nibble(text.charAt(index));
@@ -29,10 +28,10 @@ class SemuFaceLayout {  // xpad-ordered pads report their top face button as BTN
     }
 
     class bool matches(string identity, int vendor, int product) {  // "28de:11ff" exactly, or "045e:*" for every product
-        if (identity.len() < 6 || identity.charAt(4) != ':') { return false; }
+        if (identity.length < 6 || identity.charAt(4) != ':') { return false; }
         if (SemuFaceLayout.hex(identity.substring(0, 4)) != vendor) { return false; }
-        string model = identity.substring(5, identity.len() - 5);
-        return model.equals("*") || SemuFaceLayout.hex(model) == product;
+        string model = identity.substring(5, identity.length - 5);
+        return model == "*" || SemuFaceLayout.hex(model) == product;
     }
 
     class bool swapped(int vendor, int product, Vector<string> identities) {
@@ -55,7 +54,7 @@ class SemuSdlIgnore {  // SDL_GAMECONTROLLER_IGNORE_DEVICES(_EXCEPT): Steam name
     class int number(string text, int start, int* end) {  // the hex digits after "0x" at START; -1 without any
         int value = 0;
         int index = start + 2;
-        while (index < text.len() && SemuFaceLayout.nibble(text.charAt(index)) >= 0) {
+        while (index < text.length && SemuFaceLayout.nibble(text.charAt(index)) >= 0) {
             value = (value % 4096) * 16 + SemuFaceLayout.nibble(text.charAt(index));  // the low sixteen bits, as SDL casts to Uint16
             index++;
         }
@@ -126,7 +125,7 @@ class SemuActionDedupe {  // one chord seen by evdev and X, or by two pads, at o
         int index = SemuActionDedupe.find(action);
         if (index >= 0 && SemuSupervisorRuntime.dedupe_sources[index] != identity && now - SemuSupervisorRuntime.dedupe_ms[index] < (long long)SEMU_DEDUPE_WINDOW_MS) { return false; }
         if (index < 0) {
-            if (SemuSupervisorRuntime.dedupe_count >= SEMU_DEDUPE_ACTIONS || action.len() >= SEMU_DEDUPE_ACTION_BYTES) { return true; }
+            if (SemuSupervisorRuntime.dedupe_count >= SEMU_DEDUPE_ACTIONS || action.length >= SEMU_DEDUPE_ACTION_BYTES) { return true; }
             index = SemuSupervisorRuntime.dedupe_count;
             SemuSupervisorRuntime.dedupe_count++;
             snprintf(SemuSupervisorRuntime.dedupe_actions + index * SEMU_DEDUPE_ACTION_BYTES, (size_t)SEMU_DEDUPE_ACTION_BYTES, "%s", action);

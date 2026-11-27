@@ -3,11 +3,7 @@
 // folder level (the deepest level is linked, one link per entry), what an entry must hold and the cheap checks
 // its files must pass. Only reads: nothing here writes, and nothing here names an emulator.
 
-import Library.Bytes;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -32,8 +28,8 @@ class SemuModLevel {  // the names one folder level accepts, and how its link is
     }
 
     public bool matches(string name) {
-        if (SemuModLevel.reserved(name) || (self.length > 0 && name.len() != self.length)) { return false; }
-        for (int position = 0; position < name.len() && !self.characters.isEmpty(); position++) {
+        if (SemuModLevel.reserved(name) || (self.length > 0 && name.length != self.length)) { return false; }
+        for (int position = 0; position < name.length && !self.characters.isEmpty(); position++) {
             if (!self.characters.contains(name.substring(position, 1))) { return false; }
         }
         return true;
@@ -45,8 +41,8 @@ class SemuModLevel {  // the names one folder level accepts, and how its link is
     }
 
     public string linkName(string name) {
-        if (self.linkCase.equals("upper")) { return name.toUpper(); }
-        if (self.linkCase.equals("lower")) { return name.toLower(); }
+        if (self.linkCase == "upper") { return name.toUpper(); }
+        if (self.linkCase == "lower") { return name.toLower(); }
         return name;
     }
 }
@@ -72,7 +68,7 @@ class SemuModCheck {  // one named file in an entry: its first bytes, its exact 
             long shift = 1;
             bool ended = false;
             while (!ended) {
-                if (position >= header.length() || shift > 562949953421312) { return -1; }
+                if (position >= header.length || shift > 562949953421312) { return -1; }
                 int octet = header.get(position);
                 position++;
                 value += (long)(octet & 127) * shift;
@@ -90,17 +86,17 @@ class SemuModCheck {  // one named file in an entry: its first bytes, its exact 
     public string problem(string entryPath) {  // "" when the file is absent or passes
         string path = PathTools.join(entryPath, self.file);
         if (!FileSystem.isFile(path)) { return ""; }
-        if (!self.startsWith.isEmpty() && !SemuPaths.readPrefix(path, self.startsWith.len()).equals(Bytes.fromString(self.startsWith))) {
+        if (!self.startsWith.isEmpty() && SemuPaths.readPrefix(path, self.startsWith.length) != Bytes.fromString(self.startsWith)) {
             return f"{self.file} does not start with {self.startsWith}";
         }
         if (self.size >= 0) {
-            int found = SemuPaths.readPrefix(path, self.size + 1).length();
+            int found = SemuPaths.readPrefix(path, self.size + 1).length;
             if (found > self.size) { return f"{self.file} is over {self.size} bytes"; }
             if (found < self.size) { return f"{self.file} is {found} bytes, not {self.size}"; }
         }
-        if (self.format.equals("bps")) {
+        if (self.format == "bps") {
             Bytes header = SemuPaths.readPrefix(path, 64);
-            if (!header.slice(0, 4).equals(Bytes.fromString("BPS1"))) { return f"{self.file} does not start with BPS1"; }
+            if (header.slice(0, 4) != Bytes.fromString("BPS1")) { return f"{self.file} does not start with BPS1"; }
             if (SemuModCheck.bpsMetadata(header) != 0) { return f"{self.file} carries metadata or a cut header, which the emulator refuses"; }
         }
         return "";
@@ -131,11 +127,11 @@ class SemuModKind {
         self.target = tokens.resolve(SemuJson.textAt(definition, "target"));
         self.levels = [];
         JSONValue levels = SemuJson.get(definition, "levels");
-        for (int index = 0; levels.isArray() && index < levels.size(); index++) { self.levels.push(SemuModLevel(levels.at(index))); }
+        for (int index = 0; levels.isArray() && index < levels.length; index++) { self.levels.push(SemuModLevel(levels.at(index))); }
         self.reads = SemuJson.strings(SemuJson.get(definition, "reads"));
         self.checks = [];
         JSONValue checks = SemuJson.get(definition, "checks");
-        for (int index = 0; checks.isArray() && index < checks.size(); index++) { self.checks.push(SemuModCheck(checks.at(index))); }
+        for (int index = 0; checks.isArray() && index < checks.length; index++) { self.checks.push(SemuModCheck(checks.at(index))); }
         self.setting = SemuJson.textAt(definition, "setting");
         self.titlePath = SemuJson.textAt(definition, "title_settings.path");
         self.titleLines = [];
@@ -167,11 +163,11 @@ class SemuModKind {
 
     class string settingValue(SemuPlan plan, SemuEmulator emulator, string group) {  // on while any kind of the group is installed
         bool active = false;
-        for kind in SemuModKind.declared(plan, emulator) { if (kind.setting.equals(group) && kind.active()) { active = true; } }
+        for kind in SemuModKind.declared(plan, emulator) { if (kind.setting == group && kind.active()) { active = true; } }
         return SemuJson.textAt(SemuModKind.declaration(plan, emulator), "settings." + group + (active ? ".on" : ".off"));
     }
 
-    public int deepest() { return self.levels.size() - 1; }
+    public int deepest() { return self.levels.length - 1; }
 
     public string libraryPath(SemuPlan plan) {  // "" when mods are off
         string root = plan.path("mods");
@@ -180,12 +176,12 @@ class SemuModKind {
 
     public bool readsName(string name, bool directory) {  // "*" anything, "/" any folder, "x/" that folder, ".ext" a file suffix, else that file
         for wanted in self.reads {
-            if (wanted.equals("*") || (directory && wanted.equals("/"))) { return true; }
-            if (wanted.endsWith("/") && !wanted.equals("/")) {
-                if (directory && name.equals(wanted.substring(0, wanted.len() - 1))) { return true; }
+            if (wanted == "*" || (directory && wanted == "/")) { return true; }
+            if (wanted.endsWith("/") && wanted != "/") {
+                if (directory && name == wanted.substring(0, wanted.length - 1)) { return true; }
             } else if (wanted.startsWith(".")) {
                 if (!directory && name.toLower().endsWith(wanted)) { return true; }
-            } else if (!directory && name.equals(wanted)) {
+            } else if (!directory && name == wanted) {
                 return true;
             }
         }
@@ -265,7 +261,7 @@ class SemuModKind {
         Vector<string> lines = [];
         for entry in self.installed() {
             if (entry.contains("$")) { continue; }  // a name the token pass would expand
-            bool xml = self.entryEscape.equals("xml");
+            bool xml = self.entryEscape == "xml";
             lines.push(self.entryFormat.replace("${target}", xml ? SemuModKind.xml(self.target) : self.target).replace("${entry}", xml ? SemuModKind.xml(entry) : entry));
         }
         return lines.join("\n");

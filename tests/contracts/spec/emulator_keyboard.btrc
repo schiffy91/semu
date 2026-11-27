@@ -2,10 +2,8 @@
 // Deck grip Steam keeps for its presets, every Dolphin control names an input its device has, and
 // the + Steam types (KEYPAD_PLUS) is the key each emulator binds.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -27,7 +25,7 @@ class EmulatorKeyboardTools {
 
     class string value(string line) {  // what follows " = ", "" without one
         int separator = line.indexOf(" = ");
-        return separator < 0 ? "" : line.substring(separator + 3, line.len() - separator - 3);
+        return separator < 0 ? "" : line.substring(separator + 3, line.length - separator - 3);
     }
 
     class string name(string line) {
@@ -63,21 +61,21 @@ class EmulatorKeyboardDolphin {  // every control resolves on its device; a keyb
     class Vector<string> tokens(string value) {  // backticked controls keep their backticks; @(...) hotkeys give their keys
         Vector<string> result = [];
         int index = 0;
-        while (index < value.len()) {
+        while (index < value.length) {
             char character = value.charAt(index);
             if (character == '`') {
                 int end = Strings.find(value, "`", index + 1);
                 if (end < 0) { break; }
                 result.push(value.substring(index, end - index + 1));
                 index = end + 1;
-            } else if (character == '@' && index + 1 < value.len() && value.charAt(index + 1) == '(') {
+            } else if (character == '@' && index + 1 < value.length && value.charAt(index + 1) == '(') {
                 int end = Strings.find(value, ")", index);
                 if (end < 0) { break; }
                 for part in Strings.split(value.substring(index + 2, end - index - 2), "+") { if (!part.isEmpty()) { result.push(part); } }
                 index = end + 1;
             } else if (EmulatorKeyboardDolphin.wordCharacter(character)) {  // a bareword, or a number Dolphin reads as a constant
                 int start = index;
-                while (index < value.len() && (EmulatorKeyboardDolphin.wordCharacter(value.charAt(index)) || value.charAt(index) == '.')) { index++; }
+                while (index < value.length && (EmulatorKeyboardDolphin.wordCharacter(value.charAt(index)) || value.charAt(index) == '.')) { index++; }
                 result.push(value.substring(start, index - start));
             } else {
                 index++;
@@ -89,12 +87,12 @@ class EmulatorKeyboardDolphin {  // every control resolves on its device; a keyb
     class bool known(JSONValue controls, string backend, string control) {  // in the vendored list, or one of the patterns it names
         if (SemuJson.strings(controls.get(backend)).contains(control)) { return true; }
         Vector<string> words = Strings.split(control, " ");
-        bool numbered = words.size() >= 2 && words.get(1).len() > 0 && words.get(1).charAt(0) >= '0' && words.get(1).charAt(0) <= '9';
-        if (backend.equals("SDL")) { return numbered && (words.get(0).equals("Axis") || words.get(0).equals("Button") || words.get(0).equals("Hat")); }
-        if (!backend.equals("XInput2")) { return false; }
-        if (numbered && words.get(0).equals("Click")) { return true; }
-        if (control.len() == 1) { return (control.charAt(0) >= 'A' && control.charAt(0) <= 'Z') || (control.charAt(0) >= '0' && control.charAt(0) <= '9'); }
-        int functionKey = control.startsWith("F") && control.len() <= 3 ? Strings.toInt(control.substring(1, control.len() - 1)) : 0;
+        bool numbered = words.length >= 2 && words.get(1).length > 0 && words.get(1).charAt(0) >= '0' && words.get(1).charAt(0) <= '9';
+        if (backend == "SDL") { return numbered && (words.get(0) == "Axis" || words.get(0) == "Button" || words.get(0) == "Hat"); }
+        if (backend != "XInput2") { return false; }
+        if (numbered && words.get(0) == "Click") { return true; }
+        if (control.length == 1) { return (control.charAt(0) >= 'A' && control.charAt(0) <= 'Z') || (control.charAt(0) >= '0' && control.charAt(0) <= '9'); }
+        int functionKey = control.startsWith("F") && control.length <= 3 ? Strings.toInt(control.substring(1, control.length - 1)) : 0;
         return functionKey >= 1 && functionKey <= 24;
     }
 
@@ -110,20 +108,20 @@ class EmulatorKeyboardDolphin {  // every control resolves on its device; a keyb
         for line in Strings.split(fixture.profile("dolphin", relative), "\n") {
             string name = EmulatorKeyboardTools.name(line);
             string value = EmulatorKeyboardTools.value(line);
-            if (name.equals("Device")) { device = value; }
+            if (name == "Device") { device = value; }
             if (!EmulatorKeyboardDolphin.control(name) || value.isEmpty()) { continue; }
             for term in Strings.split(value, "|") {
                 for token in EmulatorKeyboardDolphin.tokens(term) {
-                    string bare = token.startsWith("`") ? token.substring(1, token.len() - 2) : token;
+                    string bare = token.startsWith("`") ? token.substring(1, token.length - 2) : token;
                     int colon = bare.indexOf(":");
                     string owner = colon < 0 ? device : bare.substring(0, colon);
-                    string named = colon < 0 ? bare : bare.substring(colon + 1, bare.len() - colon - 1);
+                    string named = colon < 0 ? bare : bare.substring(colon + 1, bare.length - colon - 1);
                     string backend = owner.indexOf("/") < 0 ? owner : owner.substring(0, owner.indexOf("/"));
                     bool number = !token.startsWith("`") && !named.isEmpty() && named.charAt(0) >= '0' && named.charAt(0) <= '9';
                     contract.expect(!number, target + " dolphin " + relative + ": " + name + " uses the bare number " + named + ", which Dolphin reads as a constant, never a key");
                     contract.expect(number || EmulatorKeyboardDolphin.known(controls, backend, named), target + " dolphin " + relative + ": " + name + " names " + named + ", which " + backend + " does not have");
                     bool guarded = term.contains("!`Ctrl`") || term.contains("!Ctrl");
-                    contract.expect(!game || !backend.equals("XInput2") || !finals.contains(named) || guarded, target + " dolphin " + relative + ": " + name + " presses " + named + " on a chord Steam types");
+                    contract.expect(!game || backend != "XInput2" || !finals.contains(named) || guarded, target + " dolphin " + relative + ": " + name + " presses " + named + " on a chord Steam types");
                 }
             }
         }
@@ -166,7 +164,7 @@ class EmulatorKeyboardGrips {  // the Deck's grips switch Steam presets; no emul
                 if (grip >= 0 && !held.contains(deckNames.get(grip))) { held.push(deckNames.get(grip)); }
             }
         }
-        contract.expect(held.size() == 4
+        contract.expect(held.length == 4
 , "the default Deck template holds a preset on all four grips: " + held.join(" "));
         for emulatorId in EmulatorHotkeyTools.emulators() {
             SemuEmulator emulator = fixture.emulatorOf(emulatorId);
@@ -181,7 +179,7 @@ class EmulatorKeyboardGrips {  // the Deck's grips switch Steam presets; no emul
 
 class EmulatorKeyboardKeypad {  // Steam types + as KEYPAD_PLUS; the standalone emulators bind that key
     class void run(Contract contract, Fixture fixture, string target) {
-        contract.expect(SteamInputChordNames.key("+").equals("KEYPAD_PLUS") && SteamInputChordNames.key("-").equals("DASH"), "Steam types + as KEYPAD_PLUS and - as the main-row DASH");
+        contract.expect(SteamInputChordNames.key("+") == "KEYPAD_PLUS" && SteamInputChordNames.key("-") == "DASH", "Steam types + as KEYPAD_PLUS and - as the main-row DASH");
         contract.contains(fixture.profile("pcsx2", "config/PCSX2/inis/PCSX2.ini"), "ToggleTurbo = Keyboard/Control & Keyboard/NumpadPlus\nToggleSlowMotion = Keyboard/Control & Keyboard/Minus", target + " pcsx2 binds the keypad + Steam types and the main-row -");
         contract.contains(fixture.profile("ppsspp", "config/ppsspp/PSP/SYSTEM/controls.ini"), "Fast-forward = 1-113:1-157", target + " ppsspp binds NKCODE_NUMPAD_ADD, the keypad + Steam types");
         contract.contains(fixture.profile("melonds", "config/melonDS/melonDS.toml"), "HK_FastForwardToggle = 603979819", target + " melonDS binds Ctrl, the keypad modifier and Key_Plus");

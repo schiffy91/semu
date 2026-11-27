@@ -3,9 +3,8 @@
 // title's linked name and ${composed_scale} the whole multiple the compositor draws the first screen at. The
 // files are Semu's: rewritten while the title keeps its entry, removed once it has none.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../resolve.btrc;
 import ./kind.btrc;
@@ -28,7 +27,7 @@ class SemuModTitleSettings {
             if (kind.titlePath.isEmpty() || written.contains(title)) { continue; }
             string path = SemuModTitleSettings.path(plan, kind, title);
             string content = SemuModTitleSettings.content(plan, kind, title, scale);
-            bool current = FileSystem.isFile(path) && !FileSystem.isSymlink(path) && FileSystem.readText(path).equals(content);
+            bool current = FileSystem.isFile(path) && !FileSystem.isSymlink(path) && FileSystem.readText(path) == content;
             if (path.contains("${") || content.contains("${") || (!current && !SemuPaths.writeOwned(stateRoot, path, content))) {
                 report.note(f"mods: could not write the {kind.emulator} {kind.id} settings for {title}");
                 continue;
@@ -38,7 +37,7 @@ class SemuModTitleSettings {
         }
         for record in manifest.of("file", kind.id) {
             bool kept = false;
-            for file in files { if (file.path.equals(record.path)) { kept = true; } }
+            for file in files { if (file.path == record.path) { kept = true; } }
             if (!kept && SemuPaths.removeOwnedFile(stateRoot, record.path)) { report.add(f"{kind.emulator} {kind.id} {PathTools.basename(record.path)}: settings removed with the last entry of its title"); }
         }
         manifest.replace("file", kind.id, files);

@@ -1,7 +1,5 @@
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -154,8 +152,8 @@ class SemuEsDeDocuments {
         for name in ["gamelists", "themes", "collections"] {
             string library = SemuPaths.normalize(plan.path(name));
             string place = PathTools.join(esDeHome, name);
-            if (library.isEmpty() || library.equals(SemuPaths.normalize(place))) { continue; }
-            if (FileSystem.isSymlink(place) && FileSystem.readLink(place).equals(library)) { continue; }
+            if (library.isEmpty() || library == SemuPaths.normalize(place)) { continue; }
+            if (FileSystem.isSymlink(place) && FileSystem.readLink(place) == library) { continue; }
             if (!FileSystem.isSymlink(place) && FileSystem.isDir(place) && !SemuPaths.removeEmptyDirectory(esDeHome, place)) {
                 diagnostics.add(place, "install", "holds files from before the library took them: run 'semu migrate', or move them into " + library);
                 return false;

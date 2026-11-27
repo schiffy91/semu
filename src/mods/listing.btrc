@@ -4,11 +4,7 @@
 // reads. It warns when ES-DE starts a system's games in another emulator, which would not see these mods.
 // Everything is read from the library and the targets: listing writes nothing.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -36,7 +32,7 @@ class SemuModState {  // one library entry as the emulator will see it
         if (!entry.problem.isEmpty()) { return SemuModState("invalid", entry.problem); }
         string path = SemuModInstaller.linkPath(kind.target, entry.linkRelative);
         if (FileSystem.isSymlink(path)) {
-            if (SemuPaths.linkDestination(path).equals(entry.source)) { return SemuModState("installed", path); }
+            if (SemuPaths.linkDestination(path) == entry.source) { return SemuModState("installed", path); }
             return manifest.ownsLink(PathTools.dirname(manifest.path), path) ? SemuModState("pending", "relinked at the next launch") : SemuModState("shadowed", "a link Semu did not make: " + path);
         }
         if (FileSystem.isDir(path) && SemuModKind.holdsAnything(path)) { return SemuModState("shadowed", "a folder in the emulator's state: " + path); }
@@ -63,7 +59,7 @@ class SemuModListing {
             SemuSystem? system = model.system(systemId);
             if (system == null) { continue; }
             bool bound = false;
-            for binding in system.bindingsFor(plan.platform) { if (binding.emulator.equals(emulatorId)) { bound = true; } }
+            for binding in system.bindingsFor(plan.platform) { if (binding.emulator == emulatorId) { bound = true; } }
             if (bound) { result.push(system); }
         }
         return result;
@@ -73,9 +69,9 @@ class SemuModListing {
         Vector<string> result = [];
         for system in SemuModListing.systems(model, plan, emulatorId) {
             SemuEsDeChoice choice = SemuEsDeChoice.of(model, plan, system);
-            if (choice.emulator.equals(emulatorId)) { continue; }
+            if (choice.emulator == emulatorId) { continue; }
             string mine = emulatorId;
-            for binding in system.bindingsFor(plan.platform) { if (binding.emulator.equals(emulatorId)) { mine = SemuEsDeDocuments.label(model, binding); } }
+            for binding in system.bindingsFor(plan.platform) { if (binding.emulator == emulatorId) { mine = SemuEsDeDocuments.label(model, binding); } }
             string reason = choice.pinned ? "pinned in its gamelist" : "ES-DE's default";
             result.push(f"{system.id} games start in \"{choice.label}\" ({reason}), which does not read these mods: choose \"{mine}\" under {system.id}'s alternative emulators in ES-DE");
         }
@@ -153,12 +149,12 @@ class SemuModListing {
             JSONValue emulator = emulators.at(index);
             lines.push(f"{SemuJson.textAt(emulator, "emulator")} ({SemuJson.strings(emulator.get("systems")).join(", ")})");
             JSONValue kinds = emulator.get("kinds");
-            for (int which = 0; which < kinds.size(); which++) {
+            for (int which = 0; which < kinds.length; which++) {
                 JSONValue kind = kinds.at(which);
                 string setting = SemuJson.textAt(kind, "setting");
                 lines.push(f"  {SemuJson.textAt(kind, "kind")}: {SemuJson.textAt(kind, "library")}" + (setting.isEmpty() ? "" : f" ({setting})"));
                 JSONValue entries = kind.get("entries");
-                if (entries.size() == 0) { lines.push(SemuJson.textAt(report, "library").equals("ok") ? "    (empty)" : "    (library " + SemuJson.textAt(report, "library") + ")"); }
+                if (entries.size() == 0) { lines.push(SemuJson.textAt(report, "library") == "ok" ? "    (empty)" : "    (library " + SemuJson.textAt(report, "library") + ")"); }
                 for (int entry = 0; entry < entries.size(); entry++) { lines.push(SemuModListing.entryLine(entries.at(entry))); }
             }
             for warning in SemuJson.strings(emulator.get("warnings")) { lines.push("  warning: " + warning); }
@@ -170,7 +166,7 @@ class SemuModListing {
         string status = SemuJson.textAt(entry, "status");
         string line = f"    {SemuJson.textAt(entry, "entry")}  {status}";
         if (!SemuJson.textAt(entry, "game").isEmpty()) { line = line + "  " + SemuJson.textAt(entry, "game"); }
-        if (!status.equals("installed")) { line = line + "  (" + SemuJson.textAt(entry, "detail") + ")"; }
+        if (status != "installed") { line = line + "  (" + SemuJson.textAt(entry, "detail") + ")"; }
         Vector<string> ignored = SemuJson.strings(entry.get("ignored"));
         if (!ignored.isEmpty()) { line = line + "  ignored: " + ignored.join(", "); }
         return line;
@@ -181,10 +177,10 @@ class SemuModListing {
         JSONValue emulators = report.get("emulators");
         for (int index = 0; index < emulators.size(); index++) {
             JSONValue emulator = emulators.at(index);
-            if (!SemuJson.textAt(emulator, "emulator").equals(emulatorId)) { continue; }
+            if (SemuJson.textAt(emulator, "emulator") != emulatorId) { continue; }
             Vector<string> parts = [];
             JSONValue kinds = emulator.get("kinds");
-            for (int which = 0; which < kinds.size(); which++) {
+            for (int which = 0; which < kinds.length; which++) {
                 JSONValue entries = kinds.at(which).get("entries");
                 Vector<string> statuses = [];
                 Vector<int> counts = [];
@@ -199,7 +195,7 @@ class SemuModListing {
                     }
                 }
                 Vector<string> tallies = [];
-                for (int position = 0; position < statuses.size(); position++) { tallies.push(f"{counts.get(position)} {statuses.get(position)}"); }
+                for (int position = 0; position < statuses.length; position++) { tallies.push(f"{counts.get(position)} {statuses.get(position)}"); }
                 if (!tallies.isEmpty()) { parts.push(SemuJson.textAt(kinds.at(which), "kind") + " " + tallies.join(", ")); }
             }
             if (!parts.isEmpty()) { result.push("    mods: " + parts.join("; ")); }

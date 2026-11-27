@@ -4,10 +4,8 @@
 // suffix; the version is the bracketed number after the version prefix. ROMs that are not mounted change
 // nothing; a title whose updates are gone loses Semu's choice file.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -32,7 +30,7 @@ class SemuTitleUpdates {
 
     class bool hexadecimal(string value) {
         string digits = "0123456789abcdefABCDEF";
-        for (int position = 0; position < value.len(); position++) {
+        for (int position = 0; position < value.length; position++) {
             if (!digits.contains(value.substring(position, 1))) { return false; }
         }
         return !value.isEmpty();
@@ -40,7 +38,7 @@ class SemuTitleUpdates {
 
     class long number(string digits) {  // -1 unless every character is a digit
         long value = 0;
-        for (int position = 0; position < digits.len(); position++) {
+        for (int position = 0; position < digits.length; position++) {
             int digit = digits.charAt(position) - 48;
             if (digit < 0 || digit > 9 || value > 100000000000000) { return -1; }
             value = value * 10 + (long)digit;
@@ -59,12 +57,12 @@ class SemuTitleUpdates {
             int close = part.indexOf("]");
             if (close < 1) { continue; }
             string token = part.substring(0, close);
-            bool update = token.len() == length && SemuTitleUpdates.hexadecimal(token) && token.toLower().endsWith(updateSuffix.toLower()) && updateSuffix.len() == baseSuffix.len();
-            if (title.isEmpty() && update) { title = token.substring(0, length - updateSuffix.len()) + baseSuffix; }
-            if (version < 0 && !prefix.isEmpty() && token.startsWith(prefix)) { version = SemuTitleUpdates.number(token.substring(prefix.len(), token.len() - prefix.len())); }
+            bool update = token.length == length && SemuTitleUpdates.hexadecimal(token) && token.toLower().endsWith(updateSuffix.toLower()) && updateSuffix.length == baseSuffix.length;
+            if (title.isEmpty() && update) { title = token.substring(0, length - updateSuffix.length) + baseSuffix; }
+            if (version < 0 && !prefix.isEmpty() && token.startsWith(prefix)) { version = SemuTitleUpdates.number(token.substring(prefix.length, token.length - prefix.length)); }
         }
         if (title.isEmpty() || version < 0) { return null; }
-        string spelled = SemuJson.textAt(declaration, "title.case").equals("upper") ? title.toUpper() : title.toLower();
+        string spelled = SemuJson.textAt(declaration, "title.case") == "upper" ? title.toUpper() : title.toLower();
         return SemuTitleUpdate(spelled, PathTools.join(directory, name), version);
     }
 
@@ -90,7 +88,7 @@ class SemuTitleUpdates {
             for key in template.keys() { result.set(key, SemuTitleUpdates.render(template.get(key), selected, paths)); }
             return result;
         }
-        if (template.isString() && template.asString().equals("${paths}")) { return SemuJson.array(paths); }
+        if (template.isString() && template.asString() == "${paths}") { return SemuJson.array(paths); }
         if (template.isString()) { return JSONValue.makeString(template.asString().replace("${selected}", selected)); }
         return template;
     }
@@ -111,14 +109,14 @@ class SemuTitleUpdates {
             SemuTitleUpdate? chosen = null;
             Vector<string> paths = [];
             for update in updates {
-                if (!update.title.equals(title)) { continue; }
+                if (update.title != title) { continue; }
                 paths.push(update.path);
                 if (chosen == null || update.version > chosen.version) { chosen = update; }
             }
             if (chosen == null) { continue; }  // every title came from an update, so this cannot happen
             string path = plan.tokens.resolve(SemuJson.textAt(declaration, "target").replace("${title}", title));
             string content = SemuTitleUpdates.render(declaration.get("json"), chosen.path, paths).stringifyPretty(2) + "\n";
-            bool current = FileSystem.isFile(path) && !FileSystem.isSymlink(path) && FileSystem.readText(path).equals(content);
+            bool current = FileSystem.isFile(path) && !FileSystem.isSymlink(path) && FileSystem.readText(path) == content;
             if (path.contains("${") || (!current && !SemuPaths.writeOwned(stateRoot, path, content))) {
                 report.note("updates: could not write " + path);
                 continue;
@@ -128,7 +126,7 @@ class SemuTitleUpdates {
         }
         for record in manifest.of("file", SemuTitleUpdates.manifestKind()) {
             bool kept = false;
-            for file in files { if (file.path.equals(record.path)) { kept = true; } }
+            for file in files { if (file.path == record.path) { kept = true; } }
             if (!kept && SemuPaths.removeOwnedFile(stateRoot, record.path)) { report.add("updates: " + record.path + " removed, its title has no update left"); }
         }
         manifest.replace("file", SemuTitleUpdates.manifestKind(), files);

@@ -6,10 +6,7 @@
 // point under the finger as the point Dolphin drew there, clamped to the picture. Dolphin keeps its
 // own edge-reaching IR defaults with Auto-Hide off, and its X arrow stays blank, so one pointer shows.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -27,7 +24,7 @@ class WiiPointerSpecText {
     class string between(string text, string startMarker, string endMarker) {  // from one marker to the next after it
         int start = text.indexOf(startMarker);
         if (start < 0) { return ""; }
-        string rest = text.substring(start, text.len() - start);
+        string rest = text.substring(start, text.length - start);
         int end = rest.indexOf(endMarker);
         return end <= 0 ? "" : rest.substring(0, end);
     }
@@ -37,8 +34,8 @@ class WiiPointerSpecText {
         for marker in markers {
             int found = rest.indexOf(marker);
             if (found < 0) { return false; }
-            int after = found + marker.len();
-            rest = rest.substring(after, rest.len() - after);
+            int after = found + marker.length;
+            rest = rest.substring(after, rest.length - after);
         }
         return true;
     }
@@ -61,7 +58,7 @@ class WiiPointerSpecRouting {
         contract.expect(wii.contains("SEMU_RENDER_POINTER_SURFACE_INDEX=0"), "wii: the IR aims at the main screen, index 0");
         contract.expect(!WiiPointerSpecRouting.names(wii, "SEMU_RENDER_TOUCH_"), "wii: the pointer screen is no touch screen");
         for systemId in ["gc", "nds", "n3ds"] {
-            string emulatorId = systemId.equals("gc") ? "dolphin" : "retroarch";
+            string emulatorId = systemId == "gc" ? "dolphin" : "retroarch";
             Vector<string> other = SemuRenderEnvironment.compile(fixture.plan, fixture.systemOf(systemId), emulatorId, "/state/" + emulatorId, fixture.diagnostics);
             contract.expect(!WiiPointerSpecRouting.names(other, "SEMU_RENDER_POINTER_"), systemId + ": no pointer screen, so its window pointer is left alone");
         }

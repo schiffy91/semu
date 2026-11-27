@@ -3,10 +3,7 @@
 // holds win over the folders they were copied from, a file never replaces one, the rest of the old tree ends
 // under _legacy, a dry run changes nothing and a second run moves nothing.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -104,24 +101,24 @@ class LayoutMigrateSpecContract {
         string before = LayoutMigrateSpecContract.tree(bed.root) + LayoutMigrateSpecContract.tree(bed.state);
         SemuLayoutMigration preview = bed.migration(true);
         contract.expect(preview.refusal().isEmpty() && preview.run() && preview.moved > 20 && !preview.done(), "a dry run lists the moves: " + preview.summary());
-        contract.expect((LayoutMigrateSpecContract.tree(bed.root) + LayoutMigrateSpecContract.tree(bed.state)).equals(before), "a dry run changes nothing in the library or the old state");
+        contract.expect((LayoutMigrateSpecContract.tree(bed.root) + LayoutMigrateSpecContract.tree(bed.state)) == before, "a dry run changes nothing in the library or the old state");
         contract.expect(preview.lines.join("\n").contains("move  " + bed.root + "/RetroArch/config/saves/mGBA  ->  " + bed.root + "/saves/retroarch/mGBA"), "the dry run merges into a folder an earlier move would have made, as the real run does");
         SemuLayoutMigration migration = bed.migration(false);
         contract.expect(migration.run() && migration.failed == 0 && migration.done(), "the migration finishes and leaves its marker: " + migration.summary());
-        contract.expect(bed.read("roms/gb/Tetris.zip").equals("rom") && bed.read("media/gb/covers/Tetris.png").equals("art") && bed.read("gamelists/gb/gamelist.xml").equals("list") && bed.read("themes/horizon-es-de/theme.xml").equals("theme"), "games, art, gamelists and themes are folders of the root");
-        contract.expect(bed.read("bios/scph5501.bin").equals("bios") && bed.read("bios/dc/dc_boot.bin").equals("boot") && bed.read("bios/ps2/scph39001.bin").equals("ps2 bios") && bed.read("bios/wiiu/keys.txt").equals("wiiu keys") && bed.read("bios/switch/prod.keys").equals("switch keys"), "firmware and keys gather under bios, each console's in its folder");
-        contract.expect(bed.read("mods/azahar/mods/0004000000033600/romfs/a.bin").equals("mod"), "mods left in an emulator's folder reach the mods library");
-        contract.expect(bed.read("saves/retroarch/Snes9x/ActRaiser.srm").equals("2026 save") && bed.read("saves/retroarch/mGBA/Golden Sun.srm").equals("2024 save") && bed.read("states/retroarch/Snes9x/ActRaiser.state").equals("state"), "RetroArch's saves merge: Semu's newer one wins, an old one Semu never carried comes along");
-        contract.expect(bed.read("_legacy/RetroArch/config/saves/Snes9x/ActRaiser.srm").equals("2024 save"), "the older copy of a save both had stays, under _legacy, never replaced or deleted");
-        contract.expect(bed.read("saves/pcsx2/memcards/Mcd001.ps2").equals("played card") && bed.read("saves/dolphin/GC/MemoryCardA.USA.raw").equals("played card") && bed.read("saves/ryujinx/bis/user/save/1").equals("played switch save"), "a save the emulator's state held wins over the folder it was once copied from");
-        contract.expect(bed.read("_legacy/PCSX2/config/memcards/Mcd001.ps2").equals("old card") && bed.read("saves/cemu/mlc01/usr/save/a.bin").equals("old wiiu save") && bed.read("saves/dolphin/Wii/title/save.bin").equals("played nand"), "the older folder's copy is kept under _legacy; a save only one side had is carried");
-        contract.expect(bed.read("saves/flycast/MK-51035_vmu_save_A1.bin").equals("vmu") && bed.read("states/flycast/Crazy Taxi (USA).state").equals("dreamcast state") && bed.read("saves/ppsspp/SAVEDATA/ULUS10002/DATA.BIN").equals("psp save"), "Flycast's VMUs and states leave its data folder by name; PSP saves come whole");
+        contract.expect(bed.read("roms/gb/Tetris.zip") == "rom" && bed.read("media/gb/covers/Tetris.png") == "art" && bed.read("gamelists/gb/gamelist.xml") == "list" && bed.read("themes/horizon-es-de/theme.xml") == "theme", "games, art, gamelists and themes are folders of the root");
+        contract.expect(bed.read("bios/scph5501.bin") == "bios" && bed.read("bios/dc/dc_boot.bin") == "boot" && bed.read("bios/ps2/scph39001.bin") == "ps2 bios" && bed.read("bios/wiiu/keys.txt") == "wiiu keys" && bed.read("bios/switch/prod.keys") == "switch keys", "firmware and keys gather under bios, each console's in its folder");
+        contract.expect(bed.read("mods/azahar/mods/0004000000033600/romfs/a.bin") == "mod", "mods left in an emulator's folder reach the mods library");
+        contract.expect(bed.read("saves/retroarch/Snes9x/ActRaiser.srm") == "2026 save" && bed.read("saves/retroarch/mGBA/Golden Sun.srm") == "2024 save" && bed.read("states/retroarch/Snes9x/ActRaiser.state") == "state", "RetroArch's saves merge: Semu's newer one wins, an old one Semu never carried comes along");
+        contract.expect(bed.read("_legacy/RetroArch/config/saves/Snes9x/ActRaiser.srm") == "2024 save", "the older copy of a save both had stays, under _legacy, never replaced or deleted");
+        contract.expect(bed.read("saves/pcsx2/memcards/Mcd001.ps2") == "played card" && bed.read("saves/dolphin/GC/MemoryCardA.USA.raw") == "played card" && bed.read("saves/ryujinx/bis/user/save/1") == "played switch save", "a save the emulator's state held wins over the folder it was once copied from");
+        contract.expect(bed.read("_legacy/PCSX2/config/memcards/Mcd001.ps2") == "old card" && bed.read("saves/cemu/mlc01/usr/save/a.bin") == "old wiiu save" && bed.read("saves/dolphin/Wii/title/save.bin") == "played nand", "the older folder's copy is kept under _legacy; a save only one side had is carried");
+        contract.expect(bed.read("saves/flycast/MK-51035_vmu_save_A1.bin") == "vmu" && bed.read("states/flycast/Crazy Taxi (USA).state") == "dreamcast state" && bed.read("saves/ppsspp/SAVEDATA/ULUS10002/DATA.BIN") == "psp save", "Flycast's VMUs and states leave its data folder by name; PSP saves come whole");
         contract.expect(FileSystem.isFile(PathTools.join(bed.state, "flycast/data/flycast/dc_boot.bin")) && FileSystem.isFile(PathTools.join(bed.state, "pcsx2/config/PCSX2/inis/PCSX2.ini")), "what is not a save stays in the old state");
-        contract.expect(bed.read("_legacy/Lime3DS/data/load/mods/x/a.bin").equals("duplicate") && bed.read("_legacy/backups/macos.zip").equals("installer") && bed.read("_legacy/.stfolder/marker.txt").equals("syncthing") && bed.read("_legacy/setup.py").equals("old script") && bed.read("_legacy/ES-DE/es_settings.xml").equals("stale") && bed.read("_legacy/RetroArch/config/shaders/crt.slangp").equals("shader"), "everything else of the old tree, hidden folders too, ends under _legacy");
+        contract.expect(bed.read("_legacy/Lime3DS/data/load/mods/x/a.bin") == "duplicate" && bed.read("_legacy/backups/macos.zip") == "installer" && bed.read("_legacy/.stfolder/marker.txt") == "syncthing" && bed.read("_legacy/setup.py") == "old script" && bed.read("_legacy/ES-DE/es_settings.xml") == "stale" && bed.read("_legacy/RetroArch/config/shaders/crt.slangp") == "shader", "everything else of the old tree, hidden folders too, ends under _legacy");
         Vector<string> top = FileSystem.listDir(bed.root).sorted();
-        contract.expect(top.join(" ").equals(".semu-layout _legacy bios gamelists media mods roms saves states themes"), "the root holds only the new layout, _legacy and the marker: " + top.join(" "));
+        contract.expect(top.join(" ") == ".semu-layout _legacy bios gamelists media mods roms saves states themes", "the root holds only the new layout, _legacy and the marker: " + top.join(" "));
         string after = LayoutMigrateSpecContract.tree(bed.root);
-        contract.expect(SemuLayoutMigration.command(PathTools.join(fixture.project, "config"), bed.root, bed.state, false) == 0 && LayoutMigrateSpecContract.tree(bed.root).equals(after), "a second run moves nothing");
+        contract.expect(SemuLayoutMigration.command(PathTools.join(fixture.project, "config"), bed.root, bed.state, false) == 0 && LayoutMigrateSpecContract.tree(bed.root) == after, "a second run moves nothing");
     }
 
     class void refusals(Contract contract, Fixture fixture) {

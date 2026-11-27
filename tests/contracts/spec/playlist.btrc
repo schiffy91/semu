@@ -1,9 +1,7 @@
 // Playlist spec: each emulator gets an .m3u in a form it opens, and its playlist arguments survive any folder name.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ./standalone.btrc;
 import ./flycast_config.btrc;
@@ -18,16 +16,16 @@ import ../../../src/launch/playlist.btrc;
 class PlaylistSpecParse {  // line handling over the library's real byte shapes
     class void run(Contract contract) {
         Vector<string> dreamcast = SemuPlaylist.entries("Resident Evil - Code - Veronica (USA) (Disc 1).chd\nResident Evil - Code - Veronica (USA) (Disc 2).chd");
-        contract.expect(dreamcast.join("|").equals("Resident Evil - Code - Veronica (USA) (Disc 1).chd|Resident Evil - Code - Veronica (USA) (Disc 2).chd"),
+        contract.expect(dreamcast.join("|") == "Resident Evil - Code - Veronica (USA) (Disc 1).chd|Resident Evil - Code - Veronica (USA) (Disc 2).chd",
             "an LF playlist with no final newline lists both discs in order: " + dreamcast.join("|"));
         Vector<string> carriageReturns = SemuPlaylist.entries("Ace (Disc 1).chd\r\nAce (Disc 2).chd\r\n");
-        contract.expect(carriageReturns.size() == 2 && carriageReturns.get(0).equals("Ace (Disc 1).chd") && !carriageReturns.join("|").contains("\r"), "a CRLF playlist lists two discs with no carriage return: " + carriageReturns.join("|"));
+        contract.expect(carriageReturns.length == 2 && carriageReturns.get(0) == "Ace (Disc 1).chd" && !carriageReturns.join("|").contains("\r"), "a CRLF playlist lists two discs with no carriage return: " + carriageReturns.join("|"));
         Vector<string> marked = SemuPlaylist.entries("\xEF\xBB\xBF#EXTM3U\n\n  Game (Disc 1).iso  \n# note\nGame (Disc 2).iso\n");
-        contract.expect(marked.join("|").equals("Game (Disc 1).iso|Game (Disc 2).iso"), "a BOM, comments, blank lines and surrounding spaces are dropped: " + marked.join("|"));
+        contract.expect(marked.join("|") == "Game (Disc 1).iso|Game (Disc 2).iso", "a BOM, comments, blank lines and surrounding spaces are dropped: " + marked.join("|"));
         contract.expect(SemuPlaylist.entries("").isEmpty() && SemuPlaylist.entries("#EXTM3U\n\n").isEmpty(), "an empty or comment-only playlist lists no disc");
         contract.expect(SemuPlaylist.isPlaylist("X.m3u") && SemuPlaylist.isPlaylist("X.M3U"), "a playlist is an .m3u in any case");
         contract.expect(!SemuPlaylist.isPlaylist("X.chd") && !SemuPlaylist.isPlaylist("/roms/psx/Games"), "a disc image or a plain directory is no playlist");
-        contract.expect(SemuPlaylist.mode(JSONValue.makeObject()).equals("native") && SemuPlaylist.mode(JSONValue.parse("{\"playlist\":{}}")).equals("native"),
+        contract.expect(SemuPlaylist.mode(JSONValue.makeObject()) == "native" && SemuPlaylist.mode(JSONValue.parse("{\"playlist\":{}}")) == "native",
             "a platform that declares no playlist.open passes playlists on (native is the default)");
     }
 }
@@ -52,12 +50,12 @@ class PlaylistSpecLaunch {  // exact argv per emulator over scratch multi-disc f
         for argument in middle { expected.push(argument); }
         expected.push(last);
         contract.expect(launch.ok(), label + " resolves: " + launch.error);
-        contract.expect(launch.argv.join(" | ").equals(expected.join(" | ")), label + " argv is exact: " + launch.argv.join(" | "));
+        contract.expect(launch.argv.join(" | ") == expected.join(" | "), label + " argv is exact: " + launch.argv.join(" | "));
     }
 
     class void expectPassed(Contract contract, string label, SemuLaunchPlan launch, string playlist) {  // a native emulator gets the .m3u itself
         string joined = launch.argv.join(" | ");
-        contract.expect(launch.ok() && launch.argv.last().equals(playlist) && launch.playlist.isEmpty(), label + " receives the .m3u unchanged: " + launch.error + " " + joined);
+        contract.expect(launch.ok() && launch.argv.last() == playlist && launch.playlist.isEmpty(), label + " receives the .m3u unchanged: " + launch.error + " " + joined);
         contract.expect(!joined.contains("(Disc 1)") && !joined.contains("Dreamcast.ContentPath"), label + " argv names no disc and no playlist folder: " + joined);
     }
 
@@ -77,18 +75,18 @@ class PlaylistSpecLaunch {  // exact argv per emulator over scratch multi-disc f
         Vector<string> flags = ["-config", "window:fullscreen=yes", "-config", "config:Dreamcast.ContentPath=\"" + folder + "\""];
         SemuLaunchPlan byFolder = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", name + ".m3u");
         PlaylistSpecLaunch.expectArgv(contract, "flycast RE:CV by its ES-DE folder", bed, byFolder, flags, PathTools.join(folder, discOne));
-        contract.expect(byFolder.rom.equals(PathTools.join(folder, discOne)) && byFolder.playlist.equals(playlist), "flycast RE:CV launches disc 1 and records the playlist: " + byFolder.rom);
+        contract.expect(byFolder.rom == PathTools.join(folder, discOne) && byFolder.playlist == playlist, "flycast RE:CV launches disc 1 and records the playlist: " + byFolder.rom);
         JSONValue printed = JSONValue.parse(byFolder.json());
-        contract.expect(SemuJson.textAt(printed, "playlist").equals(playlist) && SemuJson.textAt(printed, "rom").equals(PathTools.join(folder, discOne)), "--print-plan shows the opened playlist and disc 1: " + byFolder.json());
+        contract.expect(SemuJson.textAt(printed, "playlist") == playlist && SemuJson.textAt(printed, "rom") == PathTools.join(folder, discOne), "--print-plan shows the opened playlist and disc 1: " + byFolder.json());
         SemuLaunchPlan byFile = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", playlist);
         PlaylistSpecLaunch.expectArgv(contract, "flycast RE:CV by ES-DE's absolute inner-file %ROM%", bed, byFile, flags, PathTools.join(folder, discOne));
         string half = PlaylistSpecLaunch.writeFolder(bed, "dreamcast", "Half", "Half (Disc 1).chd\nHalf (Disc 2).chd\n", ["Half (Disc 1).chd"]);
         SemuLaunchPlan halfLaunch = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", "Half.m3u");
-        contract.expect(halfLaunch.ok() && halfLaunch.argv.last().equals(PathTools.join(half, "Half (Disc 1).chd")), "a missing disc 2 does not block disc 1: " + halfLaunch.error);
+        contract.expect(halfLaunch.ok() && halfLaunch.argv.last() == PathTools.join(half, "Half (Disc 1).chd"), "a missing disc 2 does not block disc 1: " + halfLaunch.error);
         string kept = bed.romPath("dreamcast", "Kept.m3u");  // an absolute entry that stays inside the ROM directory is kept as written
         PlaylistSpecLaunch.writeFolder(bed, "dreamcast", "Kept", PathTools.join(kept, "Kept (Disc 1).chd") + "\n", ["Kept (Disc 1).chd"]);
         SemuLaunchPlan keptLaunch = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", "Kept.m3u");
-        contract.expect(keptLaunch.ok() && keptLaunch.argv.last().equals(PathTools.join(kept, "Kept (Disc 1).chd")), "an absolute first disc inside the system ROM directory launches as written: " + keptLaunch.error);
+        contract.expect(keptLaunch.ok() && keptLaunch.argv.last() == PathTools.join(kept, "Kept (Disc 1).chd"), "an absolute first disc inside the system ROM directory launches as written: " + keptLaunch.error);
         bed.write(bed.romPath("dreamcast", "Taxi.chd"), "");
         SemuLaunchPlan taxi = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", "Taxi.chd");
         PlaylistSpecLaunch.expectArgv(contract, "flycast single disc after a playlist", bed, taxi, ["-config", "window:fullscreen=yes"], bed.romPath("dreamcast", "Taxi.chd"));
@@ -132,7 +130,7 @@ class PlaylistSpecLaunch {  // exact argv per emulator over scratch multi-disc f
 
     class void expectFolder(Contract contract, string label, SemuLaunchPlan launch, string folder) {  // read back through Flycast's own grammar
         Vector<string> seen = FlycastConfigGrammar.contentPath(launch.argv);
-        contract.expect(launch.ok() && seen.size() == 1 && seen.get(0).equals(folder), label + " reaches Flycast as exactly its folder: [" + seen.join("] [") + "] from " + launch.argv.join(" | "));
+        contract.expect(launch.ok() && seen.length == 1 && seen.get(0) == folder, label + " reaches Flycast as exactly its folder: [" + seen.join("] [") + "] from " + launch.argv.join(" | "));
         contract.expect(launch.notice.isEmpty(), label + " needs no notice: " + launch.notice);
     }
 
@@ -147,16 +145,16 @@ class PlaylistSpecLaunch {  // exact argv per emulator over scratch multi-disc f
         for name in ["Semi;colon", "It's \"Both\""] {
             string folder = PlaylistSpecLaunch.writeFolder(bed, "dreamcast", name, name + " (Disc 1).chd\n", [name + " (Disc 1).chd"]);
             SemuLaunchPlan launch = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", name + ".m3u");
-            contract.expect(launch.ok() && launch.argv.last().equals(PathTools.join(folder, name + " (Disc 1).chd")), "a folder named " + name + " still boots disc 1: " + launch.error);
+            contract.expect(launch.ok() && launch.argv.last() == PathTools.join(folder, name + " (Disc 1).chd"), "a folder named " + name + " still boots disc 1: " + launch.error);
             contract.lacks(launch.argv.join(" | "), "ContentPath", "a folder named " + name + " cannot be expressed, so the picker argument is left out");
             contract.expect(launch.notice.contains("cannot be quoted") && launch.json().contains("cannot be quoted"), "a folder named " + name + " says why in the plan: " + launch.notice);
         }
         Vector<string> cut = FlycastConfigGrammar.contentPath(["-config", "config:Dreamcast.ContentPath=\"/roms/dreamcast/Say \"Hi\".m3u\""]);
         Vector<string> split = FlycastConfigGrammar.contentPath(["-config", "config:Dreamcast.ContentPath=\"/roms/dreamcast/Semi;colon.m3u\""]);
-        contract.expect(cut.join("|").equals("/roms/dreamcast/Say ") && split.join("|").equals("/roms/dreamcast/Semi|colon.m3u"), "the port reproduces the reviewed breakage of the always-double-quoted form: " + cut.join("|") + " / " + split.join("|"));
-        contract.expect(FlycastConfigGrammar.paths("\"a;b\";c").join("|").equals("a;b|c") && FlycastConfigGrammar.paths("\"say \"\"hi\"\"\"").join("|").equals("say \"hi\""), "the port reads the list loader's quoted entries");
+        contract.expect(cut.join("|") == "/roms/dreamcast/Say " && split.join("|") == "/roms/dreamcast/Semi|colon.m3u", "the port reproduces the reviewed breakage of the always-double-quoted form: " + cut.join("|") + " / " + split.join("|"));
+        contract.expect(FlycastConfigGrammar.paths("\"a;b\";c").join("|") == "a;b|c" && FlycastConfigGrammar.paths("\"say \"\"hi\"\"\"").join("|") == "say \"hi\"", "the port reads the list loader's quoted entries");
         JSONValue quote = JSONValue.parse("{\"marks\":[\"\\\"\",\"'\"],\"unquotable\":[\";\"]}");
-        contract.expect(SemuPlaylist.quoted(quote, "/a/b").equals("\"/a/b\"") && SemuPlaylist.quoted(quote, "/a\"b").equals("'/a\"b'") && SemuPlaylist.quoted(quote, "/a\"'b").isEmpty() && SemuPlaylist.quoted(quote, "/a;b").isEmpty(),
+        contract.expect(SemuPlaylist.quoted(quote, "/a/b") == "\"/a/b\"" && SemuPlaylist.quoted(quote, "/a\"b") == "'/a\"b'" && SemuPlaylist.quoted(quote, "/a\"'b").isEmpty() && SemuPlaylist.quoted(quote, "/a;b").isEmpty(),
             "quoted takes the first mark the value lacks, and none for both marks or a semicolon");
     }
 
@@ -216,11 +214,11 @@ class PlaylistSpecDeclarations {  // every .m3u binding states how its emulator,
         Fixture fixture = Fixture("linux-desktop");
         Vector<string> listing = [];
         for systemId in fixture.plan.systems { if (SemuChecker.listsPlaylists(fixture.systemOf(systemId))) { listing.push(systemId); } }
-        contract.expect(listing.sorted().join(" ").equals("dreamcast gc ps2 psx"), "dreamcast, gc, ps2 and psx are the systems listing .m3u: " + listing.sorted().join(" "));
+        contract.expect(listing.sorted().join(" ") == "dreamcast gc ps2 psx", "dreamcast, gc, ps2 and psx are the systems listing .m3u: " + listing.sorted().join(" "));
         for row in ["flycast linux first_entry", "pcsx2 linux first_entry", "dolphin linux native", "dolphin macos native", "retroarch linux native", "retroarch macos native"] {
             Vector<string> parts = Strings.split(row, " ");
             string open = SemuJson.textAt(fixture.emulatorOf(parts.get(0)).platform(parts.get(1)), "playlist.open");
-            contract.expect(open.equals(parts.get(2)), f"{parts.get(0)} {parts.get(1)} playlist.open is {parts.get(2)}: {open}");
+            contract.expect(open == parts.get(2), f"{parts.get(0)} {parts.get(1)} playlist.open is {parts.get(2)}: {open}");
         }
         contract.expect(SemuJson.strings(SemuJson.get(fixture.emulatorOf("pcsx2").platform("linux"), "playlist.args")).isEmpty(), "pcsx2 needs no playlist arguments");
     }

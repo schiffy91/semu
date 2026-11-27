@@ -2,9 +2,8 @@
 // (type, kind, path, link target). Only what is listed here is ever removed again, so a folder the emulator
 // made or a link someone else made is never touched.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 
 class SemuModRecord {
@@ -34,7 +33,7 @@ class SemuModManifest {
         self.records = [];
         for line in Strings.split(original, "\n") {
             Vector<string> fields = Strings.split(line, "\t");
-            if (fields.size() == 4 && (fields.get(0).equals("link") || fields.get(0).equals("file"))) {
+            if (fields.length == 4 && (fields.get(0) == "link" || fields.get(0) == "file")) {
                 string place = fields.get(2);
                 if (!PathTools.isAbsolute(place)) { place = SemuPaths.normalize(PathTools.join(PathTools.dirname(path), place)); }
                 self.records.push(SemuModRecord(fields.get(0), fields.get(1), place, fields.get(3)));
@@ -52,12 +51,12 @@ class SemuModManifest {
 
     public Vector<SemuModRecord> of(string type, string kind) {
         Vector<SemuModRecord> result = [];
-        for record in self.records { if (record.type.equals(type) && record.kind.equals(kind)) { result.push(record); } }
+        for record in self.records { if (record.type == type && record.kind == kind) { result.push(record); } }
         return result;
     }
 
     public bool owns(string path) {
-        for record in self.records { if (record.path.equals(path)) { return true; } }
+        for record in self.records { if (record.path == path) { return true; } }
         return false;
     }
 
@@ -67,14 +66,14 @@ class SemuModManifest {
         string suffix = "/" + SemuPaths.relative(stateRoot, place);
         string target = FileSystem.readLink(place);
         for record in self.records {
-            if (record.type.equals("link") && record.path.endsWith(suffix) && record.target.equals(target)) { return true; }
+            if (record.type == "link" && record.path.endsWith(suffix) && record.target == target) { return true; }
         }
         return false;
     }
 
     public void replace(string type, string kind, Vector<SemuModRecord> fresh) {  // this kind's records of this type become FRESH
         Vector<SemuModRecord> kept = [];
-        for record in self.records { if (!record.type.equals(type) || !record.kind.equals(kind)) { kept.push(record); } }
+        for record in self.records { if (record.type != type || record.kind != kind) { kept.push(record); } }
         for record in fresh { kept.push(record); }
         self.records = kept;
     }
@@ -91,7 +90,7 @@ class SemuModManifest {
 
     public bool write(string stateRoot) {
         string text = self.text();
-        if (text.equals(self.original)) { return true; }
+        if (text == self.original) { return true; }
         return SemuPaths.writeOwned(stateRoot, self.path, text);
     }
 }

@@ -6,10 +6,7 @@
 // pixel k by k on whole pixels, at any screen size in game and bezel placement, and no screen shape covers or
 // darkens one of its pixels (the shader's shapeMaskB, ported, is opaque at every outermost pixel).
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -134,10 +131,10 @@ class GameBoyFitSpecContract {
         }
         string base = PlacementSpecEnvironment.entry(PlacementSpecEnvironment.compile(fixture, "gbc", "shell"), "SEMU_RENDER_CANVAS_SHELL");
         string berry = PlacementSpecEnvironment.entry(PlacementSpecEnvironment.compile(fixture, "gbc", "berry"), "SEMU_RENDER_CANVAS_SHELL");
-        contract.expect(!base.isEmpty() && base.equals(berry), "the berry recolour keeps the colour shell's silhouette: " + berry + " and " + base);
+        contract.expect(!base.isEmpty() && base == berry, "the berry recolour keeps the colour shell's silhouette: " + berry + " and " + base);
         string advance = PlacementSpecEnvironment.entry(PlacementSpecEnvironment.compile(fixture, "gba", "shell"), "SEMU_RENDER_CANVAS_SHELL");
         string arctic = PlacementSpecEnvironment.entry(PlacementSpecEnvironment.compile(fixture, "gba", "arctic"), "SEMU_RENDER_CANVAS_SHELL");
-        contract.expect(!advance.isEmpty() && advance.equals(arctic), "the arctic recolour keeps the GBA shell's silhouette: " + arctic + " and " + advance);
+        contract.expect(!advance.isEmpty() && advance == arctic, "the arctic recolour keeps the GBA shell's silhouette: " + arctic + " and " + advance);
     }
 
     class void steps(Contract contract, Fixture fixture) {  // the numbers the owner asked for: the largest step whose whole shell fits, 1% leeway

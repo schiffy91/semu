@@ -7,11 +7,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Process;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.System.Process;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -48,7 +46,7 @@ class DeckHarnessSockets {  // display sockets as gamescope's wlroots leaves the
         size_t capacity = sizeof(address.sun_path);
         snprintf(address.sun_path, capacity, "%s", path);
         socklen_t length = (socklen_t)sizeof(address);
-        bool bound = path.len() < (int)capacity && bind(handle, (struct sockaddr*)&address, length) == 0;
+        bool bound = path.length < (int)capacity && bind(handle, (struct sockaddr*)&address, length) == 0;
         close(handle);
         return bound;
     }
@@ -75,8 +73,8 @@ class DeckHarnessScripts {  // read as text: the parts of a run that only the De
         int binary = 0;
         for line in Strings.split(evidence, "\n") {
             if (!line.contains("\"$dir/run.log\"")) { continue; }
-            scans = scans + (line.len() - line.replace("grep ", "").len()) / 5;
-            binary = binary + (line.len() - line.replace("grep -a ", "").len()) / 8;
+            scans = scans + (line.length - line.replace("grep ", "").length) / 5;
+            binary = binary + (line.length - line.replace("grep -a ", "").length) / 8;
         }
         contract.expect(scans >= 8 && scans == binary, f"every grep over run.log reads it as text (grep -a), as a restarted Dolphin leaves NUL bytes there ({binary} of {scans})");
     }
@@ -178,7 +176,7 @@ class DeckHarnessDisplays {  // inject.sh --choose: two displays of the case's o
     class void expect(Contract contract, ExecResult result, string wanted, string label) {
         bool accepted = wanted.startsWith(":");
         string printed = result.stdout();
-        bool matched = result.ok() && printed.equals(wanted + "\n");
+        bool matched = result.ok() && printed == wanted + "\n";
         if (!accepted) { matched = !result.ok() && printed.startsWith("refused: ") && printed.contains(wanted); }
         contract.expect(matched, f"{label}: want {wanted}, got exit {result.code} '{result.stdout().trim()}'");
     }

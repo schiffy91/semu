@@ -1,9 +1,7 @@
 // Render environment spec: every SEMU_RENDER_* the renderer reads is emitted for some system, and every emitted name is read.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -35,7 +33,7 @@ class RenderEnvSpecSources {  // the names the renderer sources ask for, as lite
     }
 
     class bool harnessKnob(string name) {  // set by a person or a test harness, never by the launch
-        return name.equals("SEMU_RENDER_DEBUG") || name.equals("SEMU_RENDER_CAPTURE_FRAME") || name.equals("SEMU_RENDER_GPU_TIME");
+        return name == "SEMU_RENDER_DEBUG" || name == "SEMU_RENDER_CAPTURE_FRAME" || name == "SEMU_RENDER_GPU_TIME";
     }
 }
 
@@ -43,13 +41,13 @@ class RenderEnvSpecMatch {  // %d is one or more digits, %s a variant suffix: no
     class bool isDigit(char value) { return value >= '0' && value <= '9'; }
 
     class bool from(string pattern, int patternIndex, string name, int nameIndex) {
-        if (patternIndex >= pattern.len()) { return nameIndex >= name.len(); }
+        if (patternIndex >= pattern.length) { return nameIndex >= name.length; }
         char current = pattern.charAt(patternIndex);
-        if (current == '%' && patternIndex + 1 < pattern.len()) {
+        if (current == '%' && patternIndex + 1 < pattern.length) {
             char kind = pattern.charAt(patternIndex + 1);
             if (kind == 'd') {
                 int digitEnd = nameIndex;
-                while (digitEnd < name.len() && RenderEnvSpecMatch.isDigit(name.charAt(digitEnd))) {
+                while (digitEnd < name.length && RenderEnvSpecMatch.isDigit(name.charAt(digitEnd))) {
                     digitEnd++;
                     if (RenderEnvSpecMatch.from(pattern, patternIndex + 2, name, digitEnd)) { return true; }
                 }
@@ -57,12 +55,12 @@ class RenderEnvSpecMatch {  // %d is one or more digits, %s a variant suffix: no
             }
             if (kind == 's') {
                 if (RenderEnvSpecMatch.from(pattern, patternIndex + 2, name, nameIndex)) { return true; }
-                bool suffix = nameIndex + 1 < name.len() && name.charAt(nameIndex) == '_'
+                bool suffix = nameIndex + 1 < name.length && name.charAt(nameIndex) == '_'
                     && name.charAt(nameIndex + 1) >= 'A' && name.charAt(nameIndex + 1) <= 'Z';
                 return suffix && RenderEnvSpecMatch.from(pattern, patternIndex + 2, name, nameIndex + 2);
             }
         }
-        return nameIndex < name.len() && name.charAt(nameIndex) == current
+        return nameIndex < name.length && name.charAt(nameIndex) == current
             && RenderEnvSpecMatch.from(pattern, patternIndex + 1, name, nameIndex + 1);
     }
 
@@ -81,10 +79,10 @@ class RenderEnvSpecMatch {  // %d is one or more digits, %s a variant suffix: no
 
 class RenderEnvSpecAssets {  // a stub for every asset a manifest or package names, so every optional name can be emitted
     class void stub(string assets, string reference) {
-        string logical = reference.startsWith("semu:") ? reference.substring(5, reference.len() - 5) : reference;
+        string logical = reference.startsWith("semu:") ? reference.substring(5, reference.length - 5) : reference;
         string shaders = "assets/shaders/";
         if (logical.startsWith(shaders)) {
-            RenderEnvSpecAssets.write(PathTools.join(assets, "share/libretro/shaders/semu/" + logical.substring(shaders.len(), logical.len() - shaders.len())));
+            RenderEnvSpecAssets.write(PathTools.join(assets, "share/libretro/shaders/semu/" + logical.substring(shaders.length, logical.length - shaders.length)));
         } else if (logical.startsWith("assets/")) {
             RenderEnvSpecAssets.write(PathTools.join(assets, "share/semu/" + logical));
         }
@@ -111,7 +109,7 @@ class RenderEnvSpecAssets {  // a stub for every asset a manifest or package nam
     class void layer(string assets, string packageId, string layerId, string reference) {  // the bundled copy the emitter prefers
         if (layerId.isEmpty() || reference.isEmpty()) { return; }
         int dot = Strings.rfind(reference, ".");
-        string extension = dot > 0 ? reference.substring(dot, reference.len() - dot) : "";
+        string extension = dot > 0 ? reference.substring(dot, reference.length - dot) : "";
         RenderEnvSpecAssets.write(PathTools.join(assets, "share/semu/assets/bezels/layers/" + packageId + "/" + layerId + extension));
     }
 
@@ -214,7 +212,7 @@ class RenderEnvSpecContract {
         RenderEnvSpecContract.emittedNames(fixture, emitted);
         RenderEnvSpecContract.editorAuthored(fixture, emitted);
         RenderEnvSpecContract.packageOptions(fixture, emitted);
-        contract.expect(read.size() > 20 && emitted.size() > 20, f"render env: the renderer reads {read.size()} names and the launch emits {emitted.size()}");
+        contract.expect(read.length > 20 && emitted.length > 20, f"render env: the renderer reads {read.length} names and the launch emits {emitted.length}");
         for pattern in read {
             if (RenderEnvSpecSources.harnessKnob(pattern)) { continue; }
             contract.expect(RenderEnvSpecMatch.anyMatched(pattern, emitted), "render env: the renderer reads " + pattern + " but no system emits it");

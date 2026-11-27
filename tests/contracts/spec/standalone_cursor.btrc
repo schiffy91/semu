@@ -6,9 +6,8 @@
 
 #include <string.h>
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/renderer/renderer_abi.btrc;
@@ -24,7 +23,7 @@ class StandaloneCursorText {
     class string between(string text, string startMarker, string endMarker) {  // from one marker to the next after it
         int start = text.indexOf(startMarker);
         if (start < 0) { return ""; }
-        string rest = text.substring(start, text.len() - start);
+        string rest = text.substring(start, text.length - start);
         int end = rest.indexOf(endMarker);
         return end <= 0 ? "" : rest.substring(0, end);
     }
@@ -34,15 +33,15 @@ class StandaloneCursorText {
         for marker in markers {
             int found = rest.indexOf(marker);
             if (found < 0) { return false; }
-            int after = found + marker.len();
-            rest = rest.substring(after, rest.len() - after);
+            int after = found + marker.length;
+            rest = rest.substring(after, rest.length - after);
         }
         return true;
     }
 
     class int count(string text, string needle) {
         int found = 0;
-        for line in Strings.split(text, "\n") { if (line.equals(needle)) { found++; } }
+        for line in Strings.split(text, "\n") { if (line == needle) { found++; } }
         return found;
     }
 }
@@ -99,10 +98,10 @@ class StandaloneCursorSpec {
         string script = StandaloneCursorText.read(fixture, "tests/deck/cursor-crosshair.sh");
         string block = StandaloneCursorText.between(script, "rows=(\n", "\n)\n");
         Vector<string> rows = [];
-        for part in Strings.split(block, "\"") { if (part.len() == SEMU_RENDER_CURSOR_WIDTH) { rows.push(part); } }
-        bool same = rows.size() == SEMU_RENDER_CURSOR_HEIGHT;
+        for part in Strings.split(block, "\"") { if (part.length == SEMU_RENDER_CURSOR_WIDTH) { rows.push(part); } }
+        bool same = rows.length == SEMU_RENDER_CURSOR_HEIGHT;
         for (int line = 0; same && line < SEMU_RENDER_CURSOR_HEIGHT; line++) { same = strcmp(rows.get(line), RendererCursor.row(line)) == 0; }
-        contract.expect(same, f"cursor-crosshair.sh's rows are renderer_cursor.btrc's crosshair ({rows.size()} rows)");
+        contract.expect(same, f"cursor-crosshair.sh's rows are renderer_cursor.btrc's crosshair ({rows.length} rows)");
         contract.contains(script, f"hotspot={SEMU_RENDER_CURSOR_HOTSPOT}  # the centre cell", "with the renderer's hotspot cell");
         contract.contains(script, "offset=$((hotspot * scale + scale / 2))", "and the renderer's hotspot pixel at a scale (RendererCursor.hotspot)");
         contract.expect(RendererCursor.hotspot(2) == SEMU_RENDER_CURSOR_HOTSPOT * 2 + 1 && RendererCursor.hotspot(3) == SEMU_RENDER_CURSOR_HOTSPOT * 3 + 1, "which is hotspot * scale + scale / 2 in the renderer too");

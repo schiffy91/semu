@@ -8,10 +8,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -64,15 +61,15 @@ class SaveSlotDeclarations {  // each emulator's slots, as its pinned source cyc
             SemuEmulator emulator = fixture.emulatorOf(emulatorId);
             int slots = SemuJson.intAt(emulator.definition, "save_states.slots", -1);
             int first = SemuJson.intAt(emulator.definition, "save_states.first_slot", -1);
-            contract.expect(entry.equals(f"{emulatorId}={slots}/{first}") && !SemuJson.textAt(emulator.definition, "save_states.doc").isEmpty(), emulatorId + " declares its slots with the source behind them: " + entry);
+            contract.expect(entry == f"{emulatorId}={slots}/{first}" && !SemuJson.textAt(emulator.definition, "save_states.doc").isEmpty(), emulatorId + " declares its slots with the source behind them: " + entry);
             contract.expect((slots >= 1) == emulator.actions.contains("state.save") && emulator.actions.contains("state.save") == emulator.actions.contains("state.load"), emulatorId + " saves and loads exactly when it has a slot");
             bool choose = slots >= 2;
             contract.expect(choose == emulator.actions.contains("state.next") && choose == emulator.actions.contains("state.prev"), emulatorId + " steps the slot both ways exactly when it has slots to choose");
             JSONValue rows = SemuJson.get(emulator.profile, "hotkeys.keymap");
             for (int index = 0; choose && rows.isArray() && index < rows.size(); index++) {
                 string action = SemuJson.textAt(rows.at(index), "action");
-                if (!action.equals("state.save") && !action.equals("state.load")) { continue; }
-                contract.expect(SemuJson.textAt(rows.at(index), "slot").equals("selected"), emulatorId + " " + action + " binds the selected slot, the one Semu shows");
+                if (action != "state.save" && action != "state.load") { continue; }
+                contract.expect(SemuJson.textAt(rows.at(index), "slot") == "selected", emulatorId + " " + action + " binds the selected slot, the one Semu shows");
             }
         }
         string hotkeys = fixture.profile("dolphin", "dolphin-user/Config/Hotkeys.ini");
@@ -99,8 +96,8 @@ class SaveSlotCounter {  // Semu's counter wraps both ways; RetroArch saves and 
         SemuActionExecutor.execute(launch, "state.prev", SEMU_SOURCE_GAMEPAD);
         contract.expect(InputDeliveryTools.records(wraps) == 4 && InputDeliveryTools.record(wraps, 0, SemuActions.stateNext(), 1) && InputDeliveryTools.record(wraps, 2, SemuActions.stateNext(), 0)
             && InputDeliveryTools.record(wraps, 3, SemuActions.statePrev(), 2), "three slots: next, next, next wraps to 0, previous wraps back to 2");
-        contract.expect(SemuActionRouter.retroarchMessage("SAVE_STATE_SLOT", 3).equals("SAVE_STATE_SLOT 3") && SemuActionRouter.retroarchMessage("SCREENSHOT", 3).equals("SCREENSHOT"), "only slot commands carry the slot");
-        contract.expect(SemuActionRouter.route("state.next", true, false).equals("none") && SemuActionRouter.route("state.load", true, false).equals("udp:LOAD_STATE_SLOT"), "RetroArch's own slot counter is never moved; loads name the slot");
+        contract.expect(SemuActionRouter.retroarchMessage("SAVE_STATE_SLOT", 3) == "SAVE_STATE_SLOT 3" && SemuActionRouter.retroarchMessage("SCREENSHOT", 3) == "SCREENSHOT", "only slot commands carry the slot");
+        contract.expect(SemuActionRouter.route("state.next", true, false) == "none" && SemuActionRouter.route("state.load", true, false) == "udp:LOAD_STATE_SLOT", "RetroArch's own slot counter is never moved; loads name the slot");
         int port = 0;
         int handle = SaveSlotPort.open(&port);
         contract.expect(handle >= 0 && port > 0, "a loopback UDP port for the command-port check");
@@ -123,11 +120,11 @@ class SaveSlotCounter {  // Semu's counter wraps both ways; RetroArch saves and 
 
 class SaveSlotNative {  // an emulator listening for its own key gets that key typed, whoever sent the chord
     class void run(Contract contract) {
-        contract.expect(SemuActionRouter.routeFor("state.save", false, true, true).equals("inject") && SemuActionRouter.routeFor("state.save", false, true, false).equals("none"), "a keyboard save is typed again only where the emulator's key differs");
-        contract.expect(SemuActionRouter.routeFor("state.save", true, true, true).equals("udp:SAVE_STATE_SLOT") && SemuActionRouter.routeFor("ui.menu", false, true, true).equals("semu"), "RetroArch and Semu's own actions ignore native keys");
+        contract.expect(SemuActionRouter.routeFor("state.save", false, true, true) == "inject" && SemuActionRouter.routeFor("state.save", false, true, false) == "none", "a keyboard save is typed again only where the emulator's key differs");
+        contract.expect(SemuActionRouter.routeFor("state.save", true, true, true) == "udp:SAVE_STATE_SLOT" && SemuActionRouter.routeFor("ui.menu", false, true, true) == "semu", "RetroArch and Semu's own actions ignore native keys");
         StandaloneSpecBed bed = StandaloneSpecBed();
         SemuLaunchPlan melonds = bed.launch("melonds", "nds", "Kirby.nds");
-        contract.expect(melonds.ok() && SemuActionExecutor.nativeChordFor(melonds, "state.save").equals("Shift+F1") && SemuActionExecutor.nativeChordFor(melonds, "state.load").equals("F1"), "melonDS saves and loads slot 1 with its own Shift+F1 and F1");
+        contract.expect(melonds.ok() && SemuActionExecutor.nativeChordFor(melonds, "state.save") == "Shift+F1" && SemuActionExecutor.nativeChordFor(melonds, "state.load") == "F1", "melonDS saves and loads slot 1 with its own Shift+F1 and F1");
         contract.expect(SemuActionExecutor.nativeChordFor(melonds, "ui.pause").isEmpty(), "melonDS binds Semu's pause chord itself");
     }
 }
@@ -138,8 +135,8 @@ class SaveSlotMenu {  // never an invisible menu
             SemuEmulator emulator = fixture.emulatorOf(emulatorId);
             string pause = SemuJson.textAt(emulator.definition, "menu.pause");
             string doc = SemuJson.textAt(emulator.definition, "menu.doc");
-            contract.expect((pause.equals("emulator") || pause.equals("none")) && !doc.isEmpty() && !doc.contains("pending"), emulatorId + " declares whether the menu pauses it, from an observation: " + pause);
-            if (!pause.equals("emulator")) { continue; }
+            contract.expect((pause == "emulator" || pause == "none") && !doc.isEmpty() && !doc.contains("pending"), emulatorId + " declares whether the menu pauses it, from an observation: " + pause);
+            if (pause != "emulator") { continue; }
             contract.expect(emulator.actions.contains("ui.pause"), emulatorId + " pauses through its own declared pause action");
             for platformName in emulator.definition.get("platforms").keys() {
                 JSONValue platform = emulator.platform(platformName);
@@ -148,7 +145,7 @@ class SaveSlotMenu {  // never an invisible menu
             }
         }
         SemuLaunchPlan retroarch = LaunchSpecTools.retroarchPlan(fixture);
-        contract.expect(retroarch.pauseAction.equals("ui.pause") && retroarch.menuDrawn, "RetroArch pauses under the drawn menu");
+        contract.expect(retroarch.pauseAction == "ui.pause" && retroarch.menuDrawn, "RetroArch pauses under the drawn menu");
         StandaloneSpecBed bed = StandaloneSpecBed();
         SemuLaunchPlan melonds = bed.launch("melonds", "nds", "Kirby.nds");
         contract.expect(melonds.ok() && !melonds.menuDrawn, "standalone melonDS has no compositor, so no menu");

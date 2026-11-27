@@ -1,8 +1,5 @@
 // Content spec: ES-DE offers each system only the extensions one of its bound emulators, or cores, declares it opens.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/model.btrc;
@@ -46,13 +43,13 @@ class ContentSpecPins {  // the formats that showed the gap, by name
 
     class int count(Vector<string> values, string wanted) {
         int found = 0;
-        for value in values { if (value.equals(wanted)) { found++; } }
+        for value in values { if (value == wanted) { found++; } }
         return found;
     }
 
     class string entry(string systems, string systemId) {  // one <system> of es_systems.xml
         int start = systems.indexOf("<name>" + systemId + "</name>");
-        string rest = start < 0 ? "" : systems.substring(start, systems.len() - start);
+        string rest = start < 0 ? "" : systems.substring(start, systems.length - start);
         return rest.contains("</system>") ? rest.substring(0, rest.indexOf("</system>")) : "";
     }
 

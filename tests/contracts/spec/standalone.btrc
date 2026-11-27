@@ -1,10 +1,8 @@
 // Standalone emulator spec: exact keys, chords, argv and seeds per emulator.
 
-import Library.Console;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -18,8 +16,8 @@ class StandaloneSpecText {
         int count = 0;
         string remaining = text;
         while (!needle.isEmpty() && remaining.contains(needle)) {
-            int start = remaining.indexOf(needle) + needle.len();
-            remaining = remaining.substring(start, remaining.len() - start);
+            int start = remaining.indexOf(needle) + needle.length;
+            remaining = remaining.substring(start, remaining.length - start);
             count++;
         }
         return count;
@@ -30,16 +28,16 @@ class StandaloneSpecText {
         for needle in needles {
             int position = remaining.indexOf(needle);
             if (position < 0) { return false; }
-            int start = position + needle.len();
-            remaining = remaining.substring(start, remaining.len() - start);
+            int start = position + needle.length;
+            remaining = remaining.substring(start, remaining.length - start);
         }
         return true;
     }
 
     class bool lowerHex(string value, int length) {
-        if (value.len() != length) { return false; }
+        if (value.length != length) { return false; }
         string digits = "0123456789abcdef";
-        for (int position = 0; position < value.len(); position++) {
+        for (int position = 0; position < value.length; position++) {
             if (!digits.contains(value.substring(position, 1))) { return false; }
         }
         return true;
@@ -97,9 +95,9 @@ class StandaloneSpecContract {
 
     class bool consumerValid(string group, JSONValue entry) {  // every consumer row names who consumes it
         if (!StandaloneSpecContract.filled(entry, "action")) { return false; }
-        if (group.equals("hotkeys.keymap")) { return StandaloneSpecContract.filled(entry, "setting") || StandaloneSpecContract.filled(entry, "native"); }
+        if (group == "hotkeys.keymap") { return StandaloneSpecContract.filled(entry, "setting") || StandaloneSpecContract.filled(entry, "native"); }
         bool consumer = StandaloneSpecContract.filled(entry, "consumer") || StandaloneSpecContract.filled(entry, "keyboard_consumer");
-        if (group.equals("actions.external")) { consumer = consumer || StandaloneSpecContract.filled(entry, "physical_consumer"); }
+        if (group == "actions.external") { consumer = consumer || StandaloneSpecContract.filled(entry, "physical_consumer"); }
         return consumer;
     }
 
@@ -119,7 +117,7 @@ class StandaloneSpecContract {
 
     class int count(Vector<string> values, string expected) {
         int total = 0;
-        for value in values { if (value.equals(expected)) { total++; } }
+        for value in values { if (value == expected) { total++; } }
         return total;
     }
 
@@ -154,7 +152,7 @@ class StandaloneSpecContract {
                 JSONValue row = rows.at(index);
                 if (!row.has("chord")) { continue; }
                 string action = SemuJson.textAt(row, "action");
-                contract.expect(SemuJson.textAt(row, "chord").equals(input.chord(action)), f"{emulator.id} {action} chord matches target {plan.target.id}");
+                contract.expect(SemuJson.textAt(row, "chord") == input.chord(action), f"{emulator.id} {action} chord matches target {plan.target.id}");
             }
         }
     }
@@ -174,8 +172,8 @@ class StandaloneSpecContract {
                 Vector<string> sources = SemuJson.strings(seed.get("sources"));
                 contract.expect(StandaloneSpecContract.filled(seed, "purpose"), label + " has a purpose");
                 contract.expect(target.startsWith("${state_root}/") && resolved.startsWith(stateRoot + "/"), label + " targets the state root");
-                contract.expect((SemuJson.textAt(seed, "copy").equals("once_if_target_absent") || SemuJson.textAt(seed, "copy").equals("missing_files")) && !SemuJson.boolAt(seed, "overwrite", true), label + " copies without overwriting");
-                contract.expect(SemuJson.textAt(seed, "source_access").equals("read_only"), label + " reads its sources only");
+                contract.expect((SemuJson.textAt(seed, "copy") == "once_if_target_absent" || SemuJson.textAt(seed, "copy") == "missing_files") && !SemuJson.boolAt(seed, "overwrite", true), label + " copies without overwriting");
+                contract.expect(SemuJson.textAt(seed, "source_access") == "read_only", label + " reads its sources only");
                 contract.expect(!sources.isEmpty(), label + " lists sources");
                 for source in sources { contract.expect(fixture.plan.tokens.resolved(fixture.plan.tokens.resolve(source)), label + " source resolves: " + source); }
             }
@@ -197,7 +195,7 @@ class StandaloneSpecContract {
             bool fullscreen = false;
             for argument in SemuJson.strings(platform.get("args")) {
                 string lowered = argument.toLower();
-                if (lowered.contains("fullscreen") || lowered.equals("-f")) { fullscreen = true; }
+                if (lowered.contains("fullscreen") || lowered == "-f") { fullscreen = true; }
             }
             contract.expect(fullscreen, f"{emulator.id} {platformName} starts fullscreen");
         }
@@ -245,7 +243,7 @@ class StandaloneSpecContract {
         string main = fixture.profile("pcsx2", "config/PCSX2/inis/PCSX2.ini");
         string input = fixture.profile("pcsx2", "config/PCSX2/inputprofiles/Steam Deck.ini");
         JSONValue platform = fixture.emulatorOf("pcsx2").platform("linux");
-        contract.expect(SemuJson.textAt(platform, "input.primary_device").equals("SDL-0") && SemuJson.textAt(platform, "input.selection").equals("first_sdl_gamepad"), "pcsx2 Pad1 is the first SDL gamepad");
+        contract.expect(SemuJson.textAt(platform, "input.primary_device") == "SDL-0" && SemuJson.textAt(platform, "input.selection") == "first_sdl_gamepad", "pcsx2 Pad1 is the first SDL gamepad");
         contract.contains(main, "Renderer = 12", target + " pcsx2 forces OpenGL");
         contract.contains(main, "InputProfileName = Steam Deck", target + " pcsx2 selects the generated input profile");
         contract.contains(main, "ConfirmShutdown = false", target + " pcsx2 quits without a prompt");
@@ -260,9 +258,9 @@ class StandaloneSpecContract {
         for line in Strings.split(input, "\n") {
             if (!line.contains(" = SDL-0/")) { continue; }
             bound++;
-            string control = line.substring(line.indexOf("SDL-0/") + 6, line.len() - line.indexOf("SDL-0/") - 6);
-            if (control.startsWith("+") || control.startsWith("-")) { control = control.substring(1, control.len() - 1); }
-            for name in settingNames { if (control.equals(name)) { known++; } }
+            string control = line.substring(line.indexOf("SDL-0/") + 6, line.length - line.indexOf("SDL-0/") - 6);
+            if (control.startsWith("+") || control.startsWith("-")) { control = control.substring(1, control.length - 1); }
+            for name in settingNames { if (control == name) { known++; } }
         }
         contract.expect(bound == 24 && known == bound, f"{target} pcsx2 names every SDL control with a PCSX2 2.6 setting name (FaceSouth, not A): {known} of {bound}");
         // Seen on the Deck: Start did nothing in PCSX2, whose log said "Invalid binding: 'SDL-0/Start |
@@ -356,10 +354,10 @@ class StandaloneSpecContract {
         int quotedValues = 0;
         for line in Strings.split(main, "\n") {
             if (line.startsWith("[") || !line.contains("=")) { continue; }
-            string value = line.substring(line.indexOf("=") + 1, line.len() - line.indexOf("=") - 1);
+            string value = line.substring(line.indexOf("=") + 1, line.length - line.indexOf("=") - 1);
             if (!value.contains(",")) { continue; }
             commaValues++;
-            if (value.len() >= 2 && value.startsWith("\"") && value.endsWith("\"")) { quotedValues++; }
+            if (value.length >= 2 && value.startsWith("\"") && value.endsWith("\"")) { quotedValues++; }
         }
         contract.expect(commaValues >= 18 && quotedValues == commaValues, f"{target} azahar quotes every value with a comma, or QSettings reads it as an empty list: {quotedValues} of {commaValues}");
         contract.contains(main, "graphics_api=2", target + " azahar runs Vulkan for VK_LAYER_SEMU_compositor");
@@ -379,18 +377,18 @@ class StandaloneSpecContract {
         JSONValue config = JSONValue.parse(fixture.profile("ryujinx", "config/Ryujinx/Config.json"));
         JSONValue players = SemuJson.get(config, "input_config");
         JSONValue player = players.isArray() && players.size() > 0 ? players.at(0) : JSONValue.makeObject();
-        contract.expect(SemuJson.textAt(player, "id").equals(StandaloneSpecContract.identity(fixture, "ryujinx_controller_id")), target + " ryujinx player one is the target pad");
+        contract.expect(SemuJson.textAt(player, "id") == StandaloneSpecContract.identity(fixture, "ryujinx_controller_id"), target + " ryujinx player one is the target pad");
         // Seen on the Deck: Ryujinx opened its "configuration is invalid" controller applet. Ryujinx 1.3.3
         // (SDL2GamepadDriver.GenerateGamepadId) names a pad "<index>-" + the .NET Guid string of the SDL GUID
         // with its first four characters (the name CRC) replaced by "0000". Derive it from the SDL GUID.
         string guid = StandaloneSpecContract.identity(fixture, "azahar_controller_guid");
-        if (guid.len() == 32) {
+        if (guid.length == 32) {
             string derived = "0-0000" + guid.substring(2, 2) + guid.substring(0, 2) + "-" + guid.substring(10, 2) + guid.substring(8, 2) + "-" + guid.substring(14, 2) + guid.substring(12, 2)
                 + "-" + guid.substring(16, 4) + "-" + guid.substring(20, 12);
-            contract.expect(StandaloneSpecContract.identity(fixture, "ryujinx_controller_id").equals(derived), f"{target} ryujinx pad id is Ryujinx's CRC-stripped form of the SDL GUID: {derived}");
+            contract.expect(StandaloneSpecContract.identity(fixture, "ryujinx_controller_id") == derived, f"{target} ryujinx pad id is Ryujinx's CRC-stripped form of the SDL GUID: {derived}");
         }
-        contract.expect(SemuJson.textAt(player, "backend").equals("GamepadSDL2") && players.size() == 1, target + " ryujinx player one reads SDL2");  // its slot follows the play mode (performance.btrc)
-        contract.expect(SemuJson.textAt(config, "graphics_backend").equals("Vulkan"), target + " ryujinx runs Vulkan for VK_LAYER_SEMU_compositor");
+        contract.expect(SemuJson.textAt(player, "backend") == "GamepadSDL2" && players.size() == 1, target + " ryujinx player one reads SDL2");  // its slot follows the play mode (performance.btrc)
+        contract.expect(SemuJson.textAt(config, "graphics_backend") == "Vulkan", target + " ryujinx runs Vulkan for VK_LAYER_SEMU_compositor");
         contract.expect(SemuJson.boolAt(config, "start_fullscreen", false) && !SemuJson.boolAt(config, "show_confirm_exit", true), target + " ryujinx fullscreen without an exit prompt");
         contract.expect(!SemuJson.boolAt(config, "check_updates_on_start", true), target + " ryujinx never checks for updates");
     }
@@ -413,7 +411,7 @@ class StandaloneSpecContract {
         for argument in middle { expected.push(argument); }
         expected.push(romPath);
         contract.expect(launch.ok(), launch.emulator + " launch plan resolves: " + launch.error);
-        contract.expect(launch.argv.join(" | ").equals(expected.join(" | ")), launch.emulator + " argv is exact: " + launch.argv.join(" | "));
+        contract.expect(launch.argv.join(" | ") == expected.join(" | "), launch.emulator + " argv is exact: " + launch.argv.join(" | "));
     }
 
     class void launches(Contract contract) {
@@ -433,7 +431,7 @@ class StandaloneSpecContract {
         SemuLaunchPlan flycast = bed.launch("flycast", "dreamcast", "Taxi.chd");
         StandaloneSpecContract.expectArgv(contract, bed, flycast, ["-config", "window:fullscreen=yes"], bed.romPath("dreamcast", "Taxi.chd"));
         string boot = PathTools.join(bed.stateRoot("flycast"), "data/flycast/dc_boot.bin");
-        contract.expect(FileSystem.isFile(boot) && FileSystem.readText(boot).equals("boot"), "flycast seeds the Dreamcast boot ROM from ${bios}/dc");
+        contract.expect(FileSystem.isFile(boot) && FileSystem.readText(boot) == "boot", "flycast seeds the Dreamcast boot ROM from ${bios}/dc");
         SemuLaunchPlan melonds = bed.launch("melonds", "nds", "Kirby.nds");
         StandaloneSpecContract.expectArgv(contract, bed, melonds, ["--fullscreen"], bed.romPath("nds", "Kirby.nds"));
         contract.expect(melonds.environment.contains("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1"), "melonDS keeps reading the pad unfocused");
@@ -452,11 +450,11 @@ class StandaloneSpecContract {
         string configRoot = PathTools.join(bed.stateRoot("ryujinx"), "config/Ryujinx");
         StandaloneSpecContract.expectArgv(contract, bed, ryujinx, ["--root-data-dir", configRoot, "--fullscreen", "--graphics-backend", "vulkan"], bed.romPath("switch", "Odyssey.nsp"));
         string keys = PathTools.join(configRoot, "system/prod.keys");
-        contract.expect(FileSystem.isFile(keys) && FileSystem.readText(keys).equals("owned"), "ryujinx keys come from the library's bios/switch folder");
+        contract.expect(FileSystem.isFile(keys) && FileSystem.readText(keys) == "owned", "ryujinx keys come from the library's bios/switch folder");
         contract.expect(!FileSystem.exists(keys + ".semu-partial"), "a seed interrupted mid-copy is replaced by a whole copy, never left half-written");
         bed.write(PathTools.join(bed.bios, "switch/prod.keys"), "newer");
         bed.launch("ryujinx", "switch", "Odyssey.nsp");
-        contract.expect(FileSystem.readText(keys).equals("owned"), "an existing seeded key file is never overwritten");
+        contract.expect(FileSystem.readText(keys) == "owned", "an existing seeded key file is never overwritten");
     }
 
     class void seededPaths(Contract contract) {  // Deck-specific seed sources the old spec pinned
@@ -476,10 +474,10 @@ class StandaloneSpecContract {
             for (int index = 0; index < seeds.size(); index++) {
                 Vector<string> sources = SemuJson.strings(seeds.at(index).get("sources"));
                 string first = sources.isEmpty() ? "" : sources.get(0);
-                if (SemuJson.textAt(seeds.at(index), "purpose").equals("prod_keys")) { prodKeys = first; }
-                if (SemuJson.textAt(seeds.at(index), "purpose").equals("title_keys")) { titleKeys = first; }
+                if (SemuJson.textAt(seeds.at(index), "purpose") == "prod_keys") { prodKeys = first; }
+                if (SemuJson.textAt(seeds.at(index), "purpose") == "title_keys") { titleKeys = first; }
             }
-            contract.expect(prodKeys.equals("${bios}/switch/prod.keys") && titleKeys.equals("${bios}/switch/title.keys"), "ryujinx " + platformName + " reads its keys from the library's bios/switch folder");
+            contract.expect(prodKeys == "${bios}/switch/prod.keys" && titleKeys == "${bios}/switch/title.keys", "ryujinx " + platformName + " reads its keys from the library's bios/switch folder");
         }
     }
 

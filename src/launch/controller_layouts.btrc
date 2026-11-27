@@ -16,11 +16,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-import Library.Console;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../lib/settings.btrc;
 import ../renderer/action_abi.btrc;
@@ -85,7 +83,7 @@ class SemuControllerLayouts {
         Vector<string> files = SemuControllerLayouts.listing(set.directory);
         int position = files.indexOf(active);
         if (position < 0) { return false; }
-        int count = SemuControllerLayouts.presses(position, set.sharedIndex, files.size());
+        int count = SemuControllerLayouts.presses(position, set.sharedIndex, files.length);
         string route = SemuPacedTyper.route();
         Vector<SemuKeyStep> steps = SemuPacedTyper.steps(SemuKeyNames.chord(set.chords.get(player0)), count, set.pressMs, set.gapMs);
         if (relink) { steps = SemuPacedTyper.then(steps, SemuPacedTyper.steps(SemuKeyNames.chord(set.linkChords.get(player0)), 1, set.pressMs, set.gapMs), set.gapMs); }
@@ -152,9 +150,9 @@ class SemuControllerLayouts {
     class void next(SemuLaunchPlan launch) { SemuControllerLayouts.step(launch, 0, 1); }  // Controller Layout: player 1's next
 
     class void pick(SemuLaunchPlan launch, string action) {  // <system>.controller.<layout>: that layout for player 1
-        int dot = action.len() - 1;
+        int dot = action.length - 1;
         while (dot >= 0 && action.charAt(dot) != '.') { dot--; }
-        string layout = action.substring(dot + 1, action.len() - dot - 1);
+        string layout = action.substring(dot + 1, action.length - dot - 1);
         SemuControllerLayouts.select(launch, 0, launch.players.layoutIds.indexOf(layout));
     }
 }

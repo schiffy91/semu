@@ -4,13 +4,9 @@
 // bezel ring and opening per screen. Writes config/bezels/<id>/bezel.json and keeps what a
 // measurement or the editor already put there when the math agrees with it, and what the preset does not
 // decide: a ring's bevel and painted band, bowed tube edges, an edited reflection.
-import Library.Bytes;
-import Library.Console;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ./preset.btrc;
@@ -28,10 +24,10 @@ class ImageSize {  // pixel dimensions from a PNG IHDR or a JPEG start-of-frame,
 
     class ImageSize of(string path) {
         Bytes data = SemuPaths.readBytes(path);
-        if (data.len >= 24 && data.get(0) == 137 && data.get(1) == 80 && data.get(2) == 78 && data.get(3) == 71) { return ImageSize(ImageSize.be32(data, 16), ImageSize.be32(data, 20)); }
-        if (data.len >= 4 && data.get(0) == 255 && data.get(1) == 216) {
+        if (data.length >= 24 && data.get(0) == 137 && data.get(1) == 80 && data.get(2) == 78 && data.get(3) == 71) { return ImageSize(ImageSize.be32(data, 16), ImageSize.be32(data, 20)); }
+        if (data.length >= 4 && data.get(0) == 255 && data.get(1) == 216) {
             int at = 2;
-            while (at + 9 < data.len) {
+            while (at + 9 < data.length) {
                 if (data.get(at) != 255) { at++; continue; }
                 int marker = data.get(at + 1);
                 if (marker == 255) { at++; continue; }
@@ -105,7 +101,7 @@ class BezelRepository {  // the packages and the systems that bind them
 
     public JSONValue? package(string id) {
         if (id.isEmpty() || id.contains("/") || id.contains("..") || !FileSystem.isFile(self.packagePath(id))) { return null; }
-        return JSONValue.readFile(self.packagePath(id));
+        return JSONValue.parse(Path.readAll(self.packagePath(id)));
     }
 
     public Vector<string> packageIds() {
@@ -116,7 +112,7 @@ class BezelRepository {  // the packages and the systems that bind them
 
     public JSONValue? system(string id) {
         string path = PathTools.join(PathTools.join(PathTools.join(self.configRoot, "systems"), id), "system.json");
-        return FileSystem.isFile(path) ? JSONValue.readFile(path) : null;
+        return FileSystem.isFile(path) ? JSONValue.parse(Path.readAll(path)) : null;
     }
 
     public Map<string, Vector<string>> bindings() {  // package id -> system ids, in system order
@@ -124,7 +120,7 @@ class BezelRepository {  // the packages and the systems that bind them
         for system in FileSystem.listDir(PathTools.join(self.configRoot, "systems")).sorted() {
             string path = PathTools.join(PathTools.join(PathTools.join(self.configRoot, "systems"), system), "bezels.json");
             if (!FileSystem.isFile(path)) { continue; }
-            JSONValue variants = JSONValue.readFile(path).get("variants");
+            JSONValue variants = JSONValue.parse(Path.readAll(path)).get("variants");
             if (variants == null || !variants.isArray()) { continue; }
             for (int index = 0; index < variants.size(); index++) {
                 string bezel = SemuJson.textAt(variants.at(index), "bezel");
@@ -207,22 +203,22 @@ class BezelGeometry {  // one package: its preset, screens, layers and the canva
     class Vector<string> textureKeys() { return ["BackgroundImage", "DeviceImage", "DecalImage", "CabinetGlassImage", "TopLayerImage", "LEDImage", "DeviceLEDImage"]; }
 
     class string layerId(string texture) {
-        if (texture.equals("BackgroundImage")) { return "background"; }
-        if (texture.equals("DeviceImage")) { return "device"; }
-        if (texture.equals("DecalImage")) { return "decal"; }
-        if (texture.equals("CabinetGlassImage")) { return "glass"; }
-        if (texture.equals("TopLayerImage")) { return "top"; }
-        if (texture.equals("LEDImage")) { return "led"; }
+        if (texture == "BackgroundImage") { return "background"; }
+        if (texture == "DeviceImage") { return "device"; }
+        if (texture == "DecalImage") { return "decal"; }
+        if (texture == "CabinetGlassImage") { return "glass"; }
+        if (texture == "TopLayerImage") { return "top"; }
+        if (texture == "LEDImage") { return "led"; }
         return "device_led";
     }
 
     class string prefix(string texture) {
-        if (texture.equals("BackgroundImage")) { return "BG"; }
-        if (texture.equals("DeviceImage")) { return "DEVICE"; }
-        if (texture.equals("DecalImage")) { return "DECAL"; }
-        if (texture.equals("CabinetGlassImage")) { return "CAB_GLASS"; }
-        if (texture.equals("TopLayerImage")) { return "TOP"; }
-        if (texture.equals("LEDImage")) { return "LED"; }
+        if (texture == "BackgroundImage") { return "BG"; }
+        if (texture == "DeviceImage") { return "DEVICE"; }
+        if (texture == "DecalImage") { return "DECAL"; }
+        if (texture == "CabinetGlassImage") { return "CAB_GLASS"; }
+        if (texture == "TopLayerImage") { return "TOP"; }
+        if (texture == "LEDImage") { return "LED"; }
         return "DEVICELED";
     }
 
@@ -247,23 +243,23 @@ class BezelGeometry {  // one package: its preset, screens, layers and the canva
             MegaBezelLayerRect placed = self.placement.layer(layer.prefix, (double)size.w / (double)size.h, self.screens[0], background, device);
             layer.rect = placed.rect;
             layer.viewport = self.params.mode("HSM_" + layer.prefix + "_FOLLOW_LAYER") == 0;
-            if (texture.equals("BackgroundImage")) { background = placed; }
-            if (texture.equals("DeviceImage")) { device = placed; }
+            if (texture == "BackgroundImage") { background = placed; }
+            if (texture == "DeviceImage") { device = placed; }
             found.push(layer);
         }
         BezelLayer screens = BezelLayer("cutouts", "", "CRT");
         screens.order = self.params.get("HSM_CRT_LAYER_ORDER");
         found.push(screens);
-        while (found.size() > 0) {  // ascending draw order, ties in Mega Bezel's own sequence
+        while (found.length > 0) {  // ascending draw order, ties in Mega Bezel's own sequence
             int best = 0;
-            for (int index = 1; index < found.size(); index++) { if (found[index].order < found[best].order) { best = index; } }
+            for (int index = 1; index < found.length; index++) { if (found[index].order < found[best].order) { best = index; } }
             self.layers.push(found[best]);
             Vector<BezelLayer> rest = [];
-            for (int index = 0; index < found.size(); index++) { if (index != best) { rest.push(found[index]); } }
+            for (int index = 0; index < found.length; index++) { if (index != best) { rest.push(found[index]); } }
             found = rest;
         }
-        for layer in self.layers { if (layer.id.equals("device") && layer.visible) { self.canvasLayer = layer; } }
-        if (self.canvasLayer == null) { for layer in self.layers { if (layer.id.equals("background")) { self.canvasLayer = layer; } } }
+        for layer in self.layers { if (layer.id == "device" && layer.visible) { self.canvasLayer = layer; } }
+        if (self.canvasLayer == null) { for layer in self.layers { if (layer.id == "background") { self.canvasLayer = layer; } } }
         if (self.canvasLayer == null) { self.failure = "the preset draws no background or device layer to hold the canvas"; }
     }
 
@@ -282,7 +278,7 @@ class BezelGeometry {  // one package: its preset, screens, layers and the canva
     public double plateRadius(double fraction) { return fraction * (double)self.canvasHeight() / self.frame().h; }
 
     public BezelLayer? layer(string id) {
-        for layer in self.layers { if (layer.id.equals(id)) { return layer; } }
+        for layer in self.layers { if (layer.id == id) { return layer; } }
         return null;
     }
 }
@@ -304,9 +300,9 @@ class BezelPackageWriter {
 
     class bool hidden(JSONValue layers, string layerId) {  // the committed package names this layer and sets it invisible (the editor's eye)
         if (layers == null || !layers.isArray()) { return false; }
-        for (int index = 0; index < layers.size(); index++) {
+        for (int index = 0; index < layers.length; index++) {
             JSONValue layer = layers.at(index);
-            if (SemuJson.textAt(layer, "id").equals(layerId)) { return !SemuJson.boolAt(layer, "visible", true); }
+            if (SemuJson.textAt(layer, "id") == layerId) { return !SemuJson.boolAt(layer, "visible", true); }
         }
         return false;
     }
@@ -334,7 +330,7 @@ class BezelPackageWriter {
         package.set("layers", layers);
         package.set("frame", JSONValue.makeNull());  // the computed ring replaces any drawn frame
         JSONValue screens = package.get("screens");
-        if (screens == null || !screens.isArray() || screens.size() != geometry.count) { return f"{geometry.count} screens on the system, {screens == null ? 0 : screens.size()} in the package"; }
+        if (screens == null || !screens.isArray() || screens.length != geometry.count) { return f"{geometry.count} screens on the system, {screens == null ? 0 : screens.length} in the package"; }
         for (int index = 0; index < geometry.count; index++) { self.screen(geometry, index, screens.at(index)); }
         return self.repository.save(packageId, package) ? "" : "could not write the package";
     }
@@ -358,7 +354,7 @@ class BezelPackageWriter {
             ring.set("outer", BezelPackageWriter.rectJson(bezel));
             ring.set("inner_radius", JSONValue.makeFloat(geometry.plateRadius(placed.tubeRadius)));
             ring.set("outer_radius", JSONValue.makeFloat(geometry.plateRadius(placed.bezelRadius)));
-            bool painted = kept && SemuJson.textAt(previous, "color").equals("none");  // the art paints this bezel: a band for the reflection, no fill
+            bool painted = kept && SemuJson.textAt(previous, "color") == "none";  // the art paints this bezel: a band for the reflection, no fill
             ring.set("color", JSONValue.makeString(painted ? "none" : geometry.placement.bezelColor()));
             JSONValue? bevel = kept ? previous.get("bevel") : null;  // the lip's lit chamfer is the package's, never the preset's; a new ring has none: every plate draws its own opening, and a lit rim on a TV read as a light bar (M16 item 10)
             ring.set("bevel", bevel != null && bevel.isNumber() ? bevel : JSONValue.makeFloat(0.0));
@@ -377,7 +373,7 @@ class BezelPackageWriter {
         }
         screen.set("aspect", JSONValue.makeFloat(placed.aspect));
         screen.set("fit", JSONValue.makeString("aspect"));
-        if (opening.equals("bezel_outer") || screen.get("shape") == null || !screen.get("shape").isObject()) {
+        if (opening == "bezel_outer" || screen.get("shape") == null || !screen.get("shape").isObject()) {
             JSONValue previous = screen.get("shape");
             JSONValue shape = JSONValue.makeObject();
             shape.set("kind", JSONValue.makeString("rounded"));
@@ -436,7 +432,7 @@ class BezelPackageWriter {
         for key in ["canvas", "shell", "canvas_layer", "layers", "frame"] { if (base.has(key)) { package.set(key, base.get(key)); } }
         JSONValue screens = package.get("screens");
         JSONValue source = base.get("screens");
-        for (int index = 0; index < screens.size() && index < source.size(); index++) {
+        for (int index = 0; index < screens.length && index < source.size(); index++) {
             for key in ["tube", "image", "ring", "reflection", "aspect", "shape", "surround", "provenance"] { if (source.at(index).has(key)) { screens.at(index).set(key, source.at(index).get(key)); } }
             screens.at(index).set("inset", JSONValue.makeNull());
             screens.at(index).set("measurement", JSONValue.makeNull());

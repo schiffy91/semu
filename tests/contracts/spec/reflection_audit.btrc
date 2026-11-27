@@ -8,10 +8,8 @@
 // one strength, the TVs' 0.4 (the owner found them inconsistent: 0.2 to 0.5 from the presets' global amounts).
 // tests/visual/reflection-audit.sh measures the same matrix on the render host (tests/visual/reflection-audit.tsv).
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -142,7 +140,7 @@ class ReflectionAuditChecks {
     class int count(string text, string needle) {
         int found = 0;
         int at = Strings.find(text, needle, 0);
-        while (at >= 0) { found++; at = Strings.find(text, needle, at + needle.len()); }
+        while (at >= 0) { found++; at = Strings.find(text, needle, at + needle.length); }
         return found;
     }
 

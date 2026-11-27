@@ -16,8 +16,7 @@
 #include <unistd.h>
 #include "semu_evdev.h"
 
-import Library.Console;
-import Library.Vector;
+import Library.System.Terminal.Console;
 
 class VirtualPadButtons {  // the names the tests use, as evdev codes of the plain test pad
     class int code(char* name) {

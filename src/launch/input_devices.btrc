@@ -11,9 +11,7 @@
 #include <unistd.h>
 #include "semu_evdev.h"
 
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Platform;
 import ./input_state.btrc;
 import ./input_filters.btrc;
 import ./menu_modal.btrc;

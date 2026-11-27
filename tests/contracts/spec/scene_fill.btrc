@@ -10,10 +10,8 @@
 // scanlines never beat into bands, bezel placement lets a room leave 1% of its plate off screen (the NES at 2x on
 // the Deck), and the editor's copy of all of it matches the renderer's.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -35,7 +33,7 @@ class SceneFillSpecChecks {
     class void startSelect(Contract contract, Fixture fixture) {
         for variant in ["", "berry"] {
             Vector<string> decal = PlacementSpecEnvironment.layers(PlacementSpecEnvironment.compile(fixture, "gbc", variant), "/decal.png");
-            contract.expect(decal.size() == 1 && decal[0].contains("|0,0,1,1|0|0|1|"), "gbc" + (variant.isEmpty() ? "" : ":" + variant) + " draws Duimon's Start and Select buttons (GBC_Decal.png) on the whole shell, under the screen: " + decal.join(" "));
+            contract.expect(decal.length == 1 && decal[0].contains("|0,0,1,1|0|0|1|"), "gbc" + (variant.isEmpty() ? "" : ":" + variant) + " draws Duimon's Start and Select buttons (GBC_Decal.png) on the whole shell, under the screen: " + decal.join(" "));
         }
     }
 
@@ -44,7 +42,7 @@ class SceneFillSpecChecks {
         Vector<string> room = PlacementSpecEnvironment.layers(environment, "/background.png");
         Vector<string> night = PlacementSpecEnvironment.layers(environment, "/ambient.png");
         Vector<string> light = PlacementSpecEnvironment.layers(environment, "/led.png");
-        contract.expect(room.size() == 1 && room[0].endsWith("|0|1") && night.size() == 1 && night[0].endsWith("|0.2|1") && light.size() == 1 && light[0].endsWith("|-|0"),
+        contract.expect(room.length == 1 && room[0].endsWith("|0|1") && night.length == 1 && night[0].endsWith("|0.2|1") && light.length == 1 && light[0].endsWith("|-|0"),
             "the NES room and the night plate over it carry on past the canvas (|1); its LED stays on the canvas: " + room.join(" ") + " " + night.join(" ") + " " + light.join(" "));
         struct RendererLayerConfig parsed;
         bool roomParsed = RendererConfigKeys.parseLayer(&parsed, "/plates/room.png|0,0,1,1|0|0|1|-|0|1") && parsed.room == 1 && parsed.lift == 0.0f;
@@ -55,7 +53,7 @@ class SceneFillSpecChecks {
         int end = pass < 0 ? -1 : Strings.find(source, "\n", pass);
         string layerPass = pass < 0 || end < 0 ? "" : source.substring(pass, end - pass);
         contract.expect(layerPass.contains("uLayer.w>0.5") && layerPass.contains("roomPlate(") && source.contains("vec4 roomPlate(") && source.contains("vec4 roomPlate(sampler2D t,vec2 p,vec4 r){vec2 q=artUv(p,r);") && source.contains("if(q.y<=1.0)return textureGrad(t,vec2(x,max(q.y,0.0)),dx,dy);"),
-            "the compositor's layer pass draws a room past its rectangle, its edge rows and columns carried outward: " + layerPass.substring(0, layerPass.len() < 120 ? layerPass.len() : 120));
+            "the compositor's layer pass draws a room past its rectangle, its edge rows and columns carried outward: " + layerPass.substring(0, layerPass.length < 120 ? layerPass.length : 120));
     }
 
     class void coverage(Contract contract, Fixture fixture) {
@@ -71,7 +69,7 @@ class SceneFillSpecChecks {
             for variant in SceneFillSpecChecks.variants(fixture, systemId) {
                 Vector<string> environment = PlacementSpecEnvironment.compile(fixture, systemId, variant);
                 string label = systemId + (variant.isEmpty() ? "" : ":" + variant);
-                if (!PlacementSpecEnvironment.entry(environment, "SEMU_RENDER_BEZELS").equals("1")) { continue; }  // bezel off: pure black outside the picture, by design
+                if (PlacementSpecEnvironment.entry(environment, "SEMU_RENDER_BEZELS") != "1") { continue; }  // bezel off: pure black outside the picture, by design
                 struct RendererVariantConfig config;
                 PlacementSpecGeometry.load(environment, &config);
                 bool room = false;
@@ -121,7 +119,7 @@ class SceneFillSpecChecks {
                 }
             }
         }
-        contract.expect(plain && found.size() >= 4, "the DS and 3DS shells (and their vertical shells) draw the device plate on its canvas, no room field: " + found.join(" "));
+        contract.expect(plain && found.length >= 4, "the DS and 3DS shells (and their vertical shells) draw the device plate on its canvas, no room field: " + found.join(" "));
     }
 
     class void editor(Contract contract, Fixture fixture) {  // the editor preview places and draws a room exactly as the renderer does
@@ -161,7 +159,7 @@ class SceneFillSpecChecks {
             if (PlacementSpecEnvironment.layers(environment, "/background.png").isEmpty() || !PlacementSpecEnvironment.layers(environment, "/background.png")[0].endsWith("|1") || nativeHeight < 1) { continue; }
             rooms++;
             string named = PlacementSpecEnvironment.entry(environment, "SEMU_RENDER_PLACEMENT");
-            int placement = named.equals("game") ? 1 : (named.equals("bezel") ? 2 : 0);
+            int placement = named == "game" ? 1 : (named == "bezel" ? 2 : 0);
             for (int size = 0; size < 2; size++) {
                 struct RendererCanvasRect canvas;
                 struct RendererCanvasRect picture;

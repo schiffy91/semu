@@ -7,9 +7,8 @@
 // 120 Hz, where its frames come evenly. The Deck harnesses run their private gamescope at the refresh Game Mode's
 // display runs, so a case sees what the owner sees, and the Deck cases measure Sonic Adventure there.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ./emulator_osd.btrc;
@@ -21,7 +20,7 @@ class FlycastPacingSpecChecks {
 
     class bool before(string text, string first, string second) {  // FIRST appears, and SECOND after it
         int at = text.indexOf(first);
-        return at >= 0 && Strings.find(text, second, at + first.len()) >= 0;
+        return at >= 0 && Strings.find(text, second, at + first.length) >= 0;
     }
 }
 
@@ -82,7 +81,7 @@ class FlycastPacingSpecContract {
         string section = milestone > 0 && gaps > milestone ? text.substring(milestone, gaps - milestone) : "";
         contract.contains(section, "\n  - Item 8 on the Deck (2026-10-06, ", "PLAN.md M16 records item 8's measurement on the Deck");
         int status = text.indexOf("\n## Status\n");
-        string live = status > 0 ? text.substring(status, text.len() - status) : "";
+        string live = status > 0 ? text.substring(status, text.length - status) : "";
         contract.contains(live, "\n- M16 item 8 (Dreamcast speed): ", "the live Status block carries it");
     }
 

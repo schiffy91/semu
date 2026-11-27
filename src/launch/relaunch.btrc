@@ -4,8 +4,6 @@
 // for Restart Game (SemuGameRestart), the one action that restarts: the supervisor stops the
 // emulator as it does on quit, waits for its group, and `semu launch` plans the same game again.
 
-import Library.JSON;
-import Library.Vector;
 import ../lib/settings.btrc;
 import ../emit/rendering.btrc;
 import ../emit/render_choices.btrc;

@@ -11,8 +11,8 @@
 #include <unistd.h>
 #include "semu_x11.h"
 
-import Library.Console;
-import Library.Platform;
+import Library.System.Terminal.Console;
+import Library.System.Platform;
 import ./input_state.btrc;
 
 struct SemuX11Runtime {  // libxcb entry points, resolved once per process
@@ -124,7 +124,7 @@ class SemuX11Library {  // libxcb and libxcb-xinput through dlopen, as gamepad.b
             && SemuX11Loaded.setup != null && SemuX11Loaded.extensionData != null && SemuX11Loaded.flush != null
             && SemuX11Loaded.pollEvent != null && SemuX11Loaded.disconnect != null && SemuX11Loaded.inputExtension != null
             && SemuX11Loaded.queryVersion != null && SemuX11Loaded.queryVersionReply != null && SemuX11Loaded.selectEvents != null;
-        if (!complete && Environment.get("SEMU_RENDER_DEBUG", "").len() > 0) { Console.error("semu: no X key adapter: libxcb or libxcb-xinput did not load"); }
+        if (!complete && Environment.get("SEMU_RENDER_DEBUG", "").length > 0) { Console.error("semu: no X key adapter: libxcb or libxcb-xinput did not load"); }
         SemuX11Loaded.ready = complete ? 1 : 0;
         return complete;
     }
@@ -176,7 +176,7 @@ class SemuX11KeyListener {  // the supervisor's X key source: connect, yield dec
     class bool active(struct SemuKeySource* source) { return source->kind != 0 && source->descriptor >= 0; }
 
     class void report(string reason) {  // the first failure only, so a missing server is not logged every rescan
-        if (SemuX11Loaded.reported != 0 || Environment.get("SEMU_RENDER_DEBUG", "").len() == 0) { return; }
+        if (SemuX11Loaded.reported != 0 || Environment.get("SEMU_RENDER_DEBUG", "").length == 0) { return; }
         SemuX11Loaded.reported = 1;
         Console.error("semu: no X key adapter: " + reason);
     }
@@ -217,7 +217,7 @@ class SemuX11KeyListener {  // the supervisor's X key source: connect, yield dec
         source->opcode = opcode;
         source->connection = connection;
         source->buffered = 0;
-        if (Environment.get("SEMU_RENDER_DEBUG", "").len() > 0) { Console.error("semu: listening for keys on X display " + display); }
+        if (Environment.get("SEMU_RENDER_DEBUG", "").length > 0) { Console.error("semu: listening for keys on X display " + display); }
         return true;
     }
 

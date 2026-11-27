@@ -8,9 +8,8 @@
 
 #include <string.h>
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/renderer/renderer_abi.btrc;
@@ -87,7 +86,7 @@ class NominalFrameSpecContract {
             for (int size = 0; size < 2; size++) {
                 for (int state = 0; state < 4; state++) {
                     struct RendererCanvasRect first;
-                    for (int index = 0; index < sizes.size(); index++) {
+                    for (int index = 0; index < sizes.length; index++) {
                         Vector<string> parts = Strings.split(sizes[index], "x");
                         struct RendererCanvasRect canvas;
                         struct RendererPixelRect drawn;
@@ -115,13 +114,13 @@ class NominalFrameSpecContract {
             NominalFrameSpecPlace.framed(environment, &variant, atoi(parts[0]), atoi(parts[1]), SEMU_PLACEMENT_BEZEL, 1280, 800, &canvas, &drawn);
             found.push(NominalFrameSpecPlace.text(&drawn));
         }
-        contract.expect(found.join("|").equals("640x480 at 320,160|640x480 at 320,160|640x480 at 320,160|640x480 at 320,160"),
+        contract.expect(found.join("|") == "640x480 at 320,160|640x480 at 320,160|640x480 at 320,160|640x480 at 320,160",
             "the PS1 at integer bezel on the Deck: the placeholder, the 320 and 512 modes and the 480-line interlaced mode all fill the same 640x480 frame at 320,160: " + found.join(", "));
         NominalFrameSpecPlace.framed(environment, &variant, 640, 472, SEMU_PLACEMENT_BEZEL, 1280, 800, &canvas, &drawn);
         string interlaced = NominalFrameSpecPlace.text(&drawn);
         NominalFrameSpecPlace.framed(environment, &variant, 640, 478, SEMU_PLACEMENT_BEZEL, 1280, 800, &canvas, &drawn);
         string blip = NominalFrameSpecPlace.text(&drawn);
-        contract.expect(interlaced.equals("630x472 at 325,164") && blip.equals("638x478 at 321,161"),
+        contract.expect(interlaced == "630x472 at 325,164" && blip == "638x478 at 321,161",
             "Beetle's 640x472 sits in that frame at 1x, 4 black rows above and below as a CRT's border (630x472 at 325,164), the 478-line blip with one row each (638x478 at 321,161): " + interlaced + ", " + blip);
         NominalFrameSpecPlace.framed(environment, &variant, 640, 480, SEMU_PLACEMENT_BEZEL, 1920, 1080, &canvas, &drawn);
         string docked = NominalFrameSpecPlace.text(&drawn);
@@ -129,7 +128,7 @@ class NominalFrameSpecContract {
         string dockedShort = NominalFrameSpecPlace.text(&drawn);
         NominalFrameSpecPlace.framed(environment, &variant, 640, 474, SEMU_PLACEMENT_BEZEL, 1920, 1080, &canvas, &drawn);
         string halfRow = NominalFrameSpecPlace.text(&drawn);
-        contract.expect(docked.equals("960x720 at 480,180") && dockedShort.equals("944x708 at 488,186") && halfRow.equals("948x711 at 486,184"),
+        contract.expect(docked == "960x720 at 480,180" && dockedShort == "944x708 at 488,186" && halfRow == "948x711 at 486,184",
             "docked the frame is 3x of 240 lines (960x720 at 480,180): the 480-line mode fills it at 1.5 rows a line, 472 lines are 708 rows with 6 black ones each side, and an odd border (711 of 720) splits on whole rows, 4 below: " + docked + ", " + dockedShort + ", " + halfRow);
         int states[4] = {SEMU_PLACEMENT_GAME, SEMU_PLACEMENT_BEZEL, SEMU_PLACEMENT_GAME_FRACTIONAL, SEMU_PLACEMENT_BEZEL_FRACTIONAL};
         Vector<string> outside = [];
@@ -175,7 +174,7 @@ class NominalFrameSpecContract {
         struct RendererPixelRect drawn;
         NominalFrameSpecPlace.framed(sixtyFour, &n64, 320, 240, SEMU_PLACEMENT_BEZEL, 1280, 800, &canvas, &drawn);
         string cropped = NominalFrameSpecPlace.text(&drawn);
-        contract.expect(n64.nominal_lines == 237 && cropped.equals("626x474 at 327,163"), "the N64's nominal frame is GLideN64's 237 cropped lines, so its TV keeps the picture it drew (626x474 at 327,163, as in the VM): " + cropped);
+        contract.expect(n64.nominal_lines == 237 && cropped == "626x474 at 327,163", "the N64's nominal frame is GLideN64's 237 cropped lines, so its TV keeps the picture it drew (626x474 at 327,163, as in the VM): " + cropped);
         Vector<string> playStation2 = PlacementSpecEnvironment.compile(fixture, "ps2", "");
         struct RendererVariantConfig ps2;
         PlacementSpecGeometry.load(playStation2, &ps2);
@@ -186,8 +185,8 @@ class NominalFrameSpecContract {
             found.push(NominalFrameSpecPlace.text(&drawn));
         }
         bool same = true;
-        for entry in found { if (!entry.equals(found[0])) { same = false; } }
-        contract.expect(ps2.nominal_lines == 448 && same && found[0].equals("597x448 at 341,176"),
+        for entry in found { if (entry != found[0]) { same = false; } }
+        contract.expect(ps2.nominal_lines == 448 && same && found[0] == "597x448 at 341,176",
             "the PS2's set holds its 448-line frame (597x448 at 341,176, S3's): a 480- or 512-line picture is fitted to the frame, never past the opening, and a 224-line field drawn twice fills it: " + found.join(", "));
     }
 

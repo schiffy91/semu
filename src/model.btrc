@@ -1,8 +1,4 @@
-import Library.FileSystem;
-import Library.JSON;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ./lib/json.btrc;
 
 class SemuDiagnostics {
@@ -100,7 +96,7 @@ class SemuSystem {
 
     public SemuSystemBinding? bindingFor(string platform, string emulator, string core) {
         for binding in self.bindingsFor(platform) {
-            if (binding.emulator.equals(emulator) && (core.isEmpty() || binding.core.equals(core))) { return binding; }
+            if (binding.emulator == emulator && (core.isEmpty() || binding.core == core)) { return binding; }
         }
         return null;
     }
@@ -176,7 +172,7 @@ class SemuInput {
             if (!toast.isEmpty()) { entries.push(action + "=" + toast); }
             for key in definition.keys().sorted() {  // loading_toast while a shader chain compiles, confirm_toast, unavailable_toast, done_toast
                 if (!key.endsWith("_toast") || SemuJson.textAt(definition, key).isEmpty()) { continue; }
-                entries.push(action + ":" + key.substring(0, key.len() - 6) + "=" + SemuJson.textAt(definition, key));
+                entries.push(action + ":" + key.substring(0, key.length - 6) + "=" + SemuJson.textAt(definition, key));
             }
         }
         return entries.join("|");
@@ -258,7 +254,7 @@ class SemuModel {
             result.set(key, base.get(key).isObject() && replacement.isObject() ? SemuModel.overlay(base.get(key), replacement) : replacement);
         }
         for key in refinement.keys() {
-            if (key.equals("extends") || base.has(key) || refinement.get(key).isNull()) { continue; }
+            if (key == "extends" || base.has(key) || refinement.get(key).isNull()) { continue; }
             result.set(key, refinement.get(key));
         }
         return result;
@@ -273,7 +269,7 @@ class SemuModel {
         string targetsDir = PathTools.join(configRoot, "targets");
         for name in SemuModel.sortedEntries(targetsDir) {
             if (!name.endsWith(".json")) { continue; }
-            string identifier = name.substring(0, name.len() - 5);
+            string identifier = name.substring(0, name.length - 5);
             model.targets.put(identifier, SemuTarget(identifier, SemuModel.readObject(PathTools.join(targetsDir, name), diagnostics)));
         }
         string systemsDir = PathTools.join(configRoot, "systems");
@@ -286,7 +282,7 @@ class SemuModel {
                 string manifest = PathTools.join(directory, name + ".json");
                 if (!FileSystem.isFile(manifest)) { continue; }
                 JSONValue value = SemuModel.readObject(manifest, diagnostics);
-                if (name.equals("shaders")) { system.shaders = value; } else { system.bezels = value; }
+                if (name == "shaders") { system.shaders = value; } else { system.bezels = value; }
             }
             model.systems.put(identifier, system);
         }

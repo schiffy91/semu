@@ -1,8 +1,7 @@
 // Harness spec: the Deck scripts keep the argv of an emulator that dies early, and the multi-disc code keeps the naming contract.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/renderer/action_abi.btrc;
 import ../../../src/renderer/variant_keys.btrc;
@@ -12,7 +11,7 @@ class HarnessSpecDeckScripts {  // read as text: these run only on the Deck, nev
         string project = Fixture("linux-desktop").project;
         Vector<string> scripts = ["tests/deck/system-matrix.sh", "tests/deck/input-check.sh"];
         Vector<string> firstWaits = ["for wait in $waits", "-lt $(( first - 4 ))"];  // where each script first sleeps toward a capture
-        for (int index = 0; index < scripts.size(); index++) {
+        for (int index = 0; index < scripts.length; index++) {
             string name = scripts.get(index);
             string source = FileSystem.readText(PathTools.join(project, name));
             contract.contains(source, "record_argv() {", name + " records the emulator argv in one place");
@@ -62,22 +61,22 @@ class HarnessSpecStyle {  // no one- or two-letter names in the multi-disc, chec
     class bool typeWord(string word) {  // a type a name can follow: a primitive or a capitalised class, maybe a pointer, maybe the first parameter's after "("
         if (word.endsWith(",") || word.endsWith(")") || word.endsWith(";")) { return false; }
         int open = -1;
-        for (int index = 0; index < word.len(); index++) { if (word.charAt(index) == '(') { open = index; } }
-        string bare = open < 0 ? word : word.substring(open + 1, word.len() - open - 1);
-        while (bare.endsWith("*")) { bare = bare.substring(0, bare.len() - 1); }
+        for (int index = 0; index < word.length; index++) { if (word.charAt(index) == '(') { open = index; } }
+        string bare = open < 0 ? word : word.substring(open + 1, word.length - open - 1);
+        while (bare.endsWith("*")) { bare = bare.substring(0, bare.length - 1); }
         if (HarnessSpecStyle.primitives().contains(bare)) { return true; }
-        return bare.len() > 0 && bare.charAt(0) >= 65 && bare.charAt(0) <= 90;
+        return bare.length > 0 && bare.charAt(0) >= 65 && bare.charAt(0) <= 90;
     }
 
     class string bound(string word) {  // the name in "name", "name,", "name)" or "name) {"
         string name = word;
-        while (name.len() > 0 && (name.endsWith(",") || name.endsWith(")") || name.endsWith(";") || name.endsWith("{"))) { name = name.substring(0, name.len() - 1); }
+        while (name.length > 0 && (name.endsWith(",") || name.endsWith(")") || name.endsWith(";") || name.endsWith("{"))) { name = name.substring(0, name.length - 1); }
         return name;
     }
 
     class bool identifier(string name) {
         if (name.isEmpty() || !((name.charAt(0) >= 97 && name.charAt(0) <= 122) || (name.charAt(0) >= 65 && name.charAt(0) <= 90))) { return false; }
-        for (int index = 1; index < name.len(); index++) {
+        for (int index = 1; index < name.length; index++) {
             char character = name.charAt(index);
             if (!((character >= 97 && character <= 122) || (character >= 65 && character <= 90) || (character >= 48 && character <= 57) || character == 95)) { return false; }
         }
@@ -92,14 +91,14 @@ class HarnessSpecStyle {  // no one- or two-letter names in the multi-disc, chec
             if (comment >= 0) { code = code.substring(0, comment); }
             if (code.startsWith("//")) { continue; }
             Vector<string> words = Strings.split(code, " ");
-            for (int index = 0; index + 1 < words.size(); index++) {
+            for (int index = 0; index + 1 < words.length; index++) {
                 string next = words.get(index + 1);
                 bool typed = HarnessSpecStyle.typeWord(words.get(index));
-                bool declared = typed && index + 2 < words.size() && words.get(index + 2).equals("=");
-                bool looped = words.get(index).equals("for") && index + 2 < words.size() && words.get(index + 2).equals("in");
+                bool declared = typed && index + 2 < words.length && words.get(index + 2) == "=";
+                bool looped = words.get(index) == "for" && index + 2 < words.length && words.get(index + 2) == "in";
                 bool parameter = typed && (next.endsWith(",") || next.endsWith(")"));
                 string name = HarnessSpecStyle.bound(next);
-                if ((declared || looped || parameter) && (name.len() <= 2 || HarnessSpecStyle.abbreviations().contains(name)) && HarnessSpecStyle.identifier(name)) { found.push(name); }
+                if ((declared || looped || parameter) && (name.length <= 2 || HarnessSpecStyle.abbreviations().contains(name)) && HarnessSpecStyle.identifier(name)) { found.push(name); }
             }
         }
         return found;
@@ -128,9 +127,9 @@ class HarnessSpecStyle {  // no one- or two-letter names in the multi-disc, chec
             Vector<string> found = FileSystem.isFile(path) ? HarnessSpecStyle.shortNames(FileSystem.readText(path)) : ["(missing)"];
             contract.expect(found.isEmpty(), name + " binds no one- or two-letter name and no abbreviation: " + found.join(" "));
         }
-        contract.expect(HarnessSpecStyle.shortNames("        string gc = PlaylistSpecLaunch.writeFolder(bed);\n        for (int ix = 0; ix < 2; ix++) {\n        for dc in names {").join(" ").equals("gc ix dc"), "the style scan finds a two-letter declaration, loop index and loop variable");
-        contract.expect(HarnessSpecStyle.shortNames("    class void load(string id, int x) {\n        int16_t at = point;\n        SemuActions.code(X, Y);\n").join(" ").equals("id x at"), "the style scan finds short parameters and an int16_t local, never a call's arguments");
-        contract.expect(HarnessSpecStyle.shortNames("        string cfg = fixture.profile(\"retroarch\", \"retroarch.cfg\");\n").join(" ").equals("cfg"), "the style scan finds an abbreviation the reviews named");
+        contract.expect(HarnessSpecStyle.shortNames("        string gc = PlaylistSpecLaunch.writeFolder(bed);\n        for (int ix = 0; ix < 2; ix++) {\n        for dc in names {").join(" ") == "gc ix dc", "the style scan finds a two-letter declaration, loop index and loop variable");
+        contract.expect(HarnessSpecStyle.shortNames("    class void load(string id, int x) {\n        int16_t at = point;\n        SemuActions.code(X, Y);\n").join(" ") == "id x at", "the style scan finds short parameters and an int16_t local, never a call's arguments");
+        contract.expect(HarnessSpecStyle.shortNames("        string cfg = fixture.profile(\"retroarch\", \"retroarch.cfg\");\n").join(" ") == "cfg", "the style scan finds an abbreviation the reviews named");
     }
 }
 

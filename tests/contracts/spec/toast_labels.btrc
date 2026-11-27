@@ -3,9 +3,6 @@
 // "SHADER: SHARP CRT (EASYMODE + H" and "SHADER: GDV-NTSC (RETRO CRISIS" named nothing. Every label a toast carries (each
 // system's bezel, shader and output variants) fits its toast whole, so the toast names the preset in full.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/emit/render_choices.btrc;
@@ -16,8 +13,8 @@ class ToastLabelsSpecContract {
             string label = SemuJson.textAt(variants.at(index), "label");
             if (label.isEmpty()) { continue; }
             string toast = template.replace("{label}", SemuRenderLabels.toastSafe(label, 31));
-            counted.push(toast.len());
-            if (toast.len() > 31) { cut.push(where + ": " + toast); }
+            counted.push(toast.length);
+            if (toast.length > 31) { cut.push(where + ": " + toast); }
         }
     }
 
@@ -34,7 +31,7 @@ class ToastLabelsSpecContract {
             ToastLabelsSpecContract.labels(SemuJson.get(fixture.systemOf(systemId).shaders, "variants"), shader, systemId + " shader", cut, counted);
             ToastLabelsSpecContract.labels(SemuJson.get(fixture.systemOf(systemId).definition, "display.outputs"), output, systemId + " output", cut, counted);
         }
-        contract.expect(bezel.equals("BEZEL: {label}") && shader.equals("SHADER: {label}") && output.equals("ASPECT: {label}") && counted.size() >= 60 && cut.isEmpty(),
-            f"every bezel, shader and output label ({counted.size()}) fits its toast whole in the renderer's 31 characters, so a toast names the preset in full: " + cut.join(" | "));
+        contract.expect(bezel == "BEZEL: {label}" && shader == "SHADER: {label}" && output == "ASPECT: {label}" && counted.length >= 60 && cut.isEmpty(),
+            f"every bezel, shader and output label ({counted.length}) fits its toast whole in the renderer's 31 characters, so a toast names the preset in full: " + cut.join(" | "));
     }
 }

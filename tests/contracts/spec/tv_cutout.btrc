@@ -14,9 +14,8 @@
 // gradient (edgeCover), a ramp one device pixel wide however the bend stretches it. The functions are ported below and
 // run over the PS1's whole curved edge at 1280x800 and 1920x1080; the shader must carry exactly them.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -196,7 +195,7 @@ class TvCutoutChecks {
         int at = Strings.find(source, "\n" + start, 0);
         if (at < 0) { return ""; }
         int end = Strings.find(source, "\n", at + 1);
-        return source.substring(at + 1, (end < 0 ? source.len() : end) - at - 1);
+        return source.substring(at + 1, (end < 0 ? source.length : end) - at - 1);
     }
 
     class void shader(Contract contract, Fixture fixture) {  // compositor.frag carries exactly the functions modelled above, where the lip is drawn
@@ -255,11 +254,11 @@ class TvCutoutChecks {
                     && strstr(variant.layers[chosen].file.value, "ambient") != null;
                 if (!right) { wrong.push(f"{cell} chose layer {chosen}"); continue; }
                 string bevel = SemuJson.textAt(SemuBezelPackage.screen(package, "main"), "ring.bevel");
-                if (!bevel.equals("0")) { wrong.push(cell + " still draws the lit chamfer (ring.bevel " + bevel + ")"); continue; }
+                if (bevel != "0") { wrong.push(cell + " still draws the lit chamfer (ring.bevel " + bevel + ")"); continue; }
                 lit.push(cell);
             }
         }
-        contract.expect(wrong.isEmpty() && lit.size() >= 19, f"every TV's lip stands in its night plate's light with no lit chamfer ({lit.size()} variants), and no other package lights one: " + wrong.join(" | "));
+        contract.expect(wrong.isEmpty() && lit.length >= 19, f"every TV's lip stands in its night plate's light with no lit chamfer ({lit.length} variants), and no other package lights one: " + wrong.join(" | "));
         string compositor = FileSystem.readText(PathTools.join(fixture.project, "src/renderer/renderer_compositor.btrc"));
         int light = Strings.find(compositor, "RendererCompositor.roomLight(gl, resources, variant, geometry, variantIndex, frame, layered);", 0);
         int game = Strings.find(compositor, "SEMU_RENDER_PASS_GAME, true);  // alpha carries the screen shape mask", 0);
@@ -278,7 +277,7 @@ class TvCutoutChecks {
         string text = FileSystem.readText(PathTools.join(fixture.project, "PLAN.md"));
         int start = Strings.find(text, "### M16.", 0);
         int end = start < 0 ? -1 : Strings.find(text, "\n## ", start);
-        string section = start < 0 ? "" : text.substring(start, (end < 0 ? text.len() : end) - start);
+        string section = start < 0 ? "" : text.substring(start, (end < 0 ? text.length : end) - start);
         contract.contains(section, "- Item 10 (TV cutout):", "PLAN.md M16 records item 10's causes and fix");
         contract.contains(section, "- Item 3 (GB studio):", "PLAN.md M16 records the studio's deletion");
         contract.contains(section, "`tests/deck/m16-check.cases`", "PLAN.md M16 names the Deck cases still to run");

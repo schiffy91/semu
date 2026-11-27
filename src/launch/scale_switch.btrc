@@ -9,9 +9,8 @@
 
 #include <stdlib.h>
 
-import Library.Console;
-import Library.JSON;
-import Library.Strings;
+import Library.System.Terminal.Console;
+import Library.Core.Text.Strings;
 import ../lib/settings.btrc;
 import ../emit/render_choices.btrc;
 import ../emit/render_scale.btrc;

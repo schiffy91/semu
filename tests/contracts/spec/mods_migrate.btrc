@@ -5,9 +5,8 @@
 // time, records each move so a second run moves nothing and --reverse renames them back, and deletes nothing.
 // Every tree is scratch (decision M6): the bed's emulation root and library are inside the fixture's scratch.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/model.btrc;
@@ -131,42 +130,42 @@ class ModsSpecMigrate {
         string totals = SemuModMover.totals(bed.root);
         string inodes = bed.inodes(0);
         contract.expect(bed.count("move") == 6 && bed.count("duplicate: already in the library") == 1 && bed.count("empty: left in place") == 1 && bed.count("not a mod: name is not 16 characters") == 1, "the plan holds the six moves, the Lime3DS duplicate, the empty pack and the non-title folder");
-        contract.expect(bed.snapshot().equals(before), "planning changes nothing");
+        contract.expect(bed.snapshot() == before, "planning changes nothing");
         contract.expect(bed.run() == 0, "the migration succeeds");
         bool landed = true;
         for pair in ModsSpecMigrateBed.moved() { landed = landed && FileSystem.isDir(bed.library(ModsSpecMigrateBed.side(pair, 1))) && !SemuModMover.present(bed.old(ModsSpecMigrateBed.side(pair, 0))); }
         contract.expect(landed, "each entry sits in the library and is gone from its old tree");
-        contract.expect(bed.inodes(1).equals(inodes) && !inodes.contains("absent"), "each entry keeps its inode: a rename, no data copied");
-        contract.expect(FileSystem.readText(bed.library("azahar/mods/0004000000033600/code.ips")).equals("PATCH-oot") && FileSystem.readText(bed.library("ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer/exefs/main.npdm")).equals("npdm"), "the files inside the entries are unchanged");
-        contract.expect(FileSystem.isDir(bed.old("Azahar/data/load/textures/00040000000AEB00")) && FileSystem.readText(bed.old("Azahar/data/load/textures/notatitle/tex.png")).equals("stray"), "the empty pack and the non-title folder stay");
-        contract.expect(FileSystem.readText(bed.old("Lime3DS/data/load/textures/0004000000033600/tex.png")).equals("png-lime") && FileSystem.readText(bed.library("azahar/textures/0004000000033600/tex.png")).equals("png-0004000000033600"), "the Lime3DS duplicate stays, and the first source (Azahar) is the one in the library");
-        contract.expect(FileSystem.readText(bed.old("Lime3DS/data/load/mods/README.txt")).equals("readme") && FileSystem.readText(bed.old("Azahar/data/nand/keep.bin")).equals("nand"), "a README and the nand are untouched");
+        contract.expect(bed.inodes(1) == inodes && !inodes.contains("absent"), "each entry keeps its inode: a rename, no data copied");
+        contract.expect(FileSystem.readText(bed.library("azahar/mods/0004000000033600/code.ips")) == "PATCH-oot" && FileSystem.readText(bed.library("ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer/exefs/main.npdm")) == "npdm", "the files inside the entries are unchanged");
+        contract.expect(FileSystem.isDir(bed.old("Azahar/data/load/textures/00040000000AEB00")) && FileSystem.readText(bed.old("Azahar/data/load/textures/notatitle/tex.png")) == "stray", "the empty pack and the non-title folder stay");
+        contract.expect(FileSystem.readText(bed.old("Lime3DS/data/load/textures/0004000000033600/tex.png")) == "png-lime" && FileSystem.readText(bed.library("azahar/textures/0004000000033600/tex.png")) == "png-0004000000033600", "the Lime3DS duplicate stays, and the first source (Azahar) is the one in the library");
+        contract.expect(FileSystem.readText(bed.old("Lime3DS/data/load/mods/README.txt")) == "readme" && FileSystem.readText(bed.old("Azahar/data/nand/keep.bin")) == "nand", "a README and the nand are untouched");
         contract.expect(FileSystem.isDir(bed.old("Ryujinx/config/mods/contents/0100f2c0115b6000")) && FileSystem.listDir(bed.old("Ryujinx/config/mods/contents/0100f2c0115b6000")).isEmpty(), "the old Switch title folder stays, empty");
-        contract.expect(SemuModMover.totals(bed.root).equals(totals), "every file is still there: " + SemuModMover.totals(bed.root) + " against " + totals);
+        contract.expect(SemuModMover.totals(bed.root) == totals, "every file is still there: " + SemuModMover.totals(bed.root) + " against " + totals);
         contract.expect(bed.records() == 6 && !FileSystem.exists(bed.migration.place("lock")), f"six moves are recorded and the lock is released: {bed.records()}");
         string after = bed.snapshot();
-        contract.expect(bed.run() == 0 && bed.records() == 6 && bed.snapshot().equals(after), "a second run moves nothing and records nothing");
-        contract.expect(bed.reverse() == 0 && bed.inodes(0).equals(inodes), "reverse renames all six back to their old places");
+        contract.expect(bed.run() == 0 && bed.records() == 6 && bed.snapshot() == after, "a second run moves nothing and records nothing");
+        contract.expect(bed.reverse() == 0 && bed.inodes(0) == inodes, "reverse renames all six back to their old places");
         string reversed = bed.snapshot();
-        contract.expect(bed.reverse() == 0 && bed.snapshot().equals(reversed), "a second reverse changes nothing");
+        contract.expect(bed.reverse() == 0 && bed.snapshot() == reversed, "a second reverse changes nothing");
         bed.run();
         FileSystem.mkdirp(bed.old("Azahar/data/load/mods/0004000000033600"));
         string recordLine = "";
         for line in Strings.split(FileSystem.readText(bed.migration.place("tsv")), "\n") { if (line.contains("\tmoved\t") && line.contains("load/mods/0004000000033600")) { recordLine = line; } }
-        contract.expect(bed.migration.restore(recordLine).outcome.equals("left: something is back at the old place"), "reverse leaves an entry whose old place is taken again, and says so");
+        contract.expect(bed.migration.restore(recordLine).outcome == "left: something is back at the old place", "reverse leaves an entry whose old place is taken again, and says so");
         contract.expect(bed.reverse() == 0, "a reverse that leaves such an entry still succeeds: leaving is no failure");
         contract.expect(FileSystem.isFile(bed.library("azahar/mods/0004000000033600/code.ips")) && FileSystem.listDir(bed.old("Azahar/data/load/mods/0004000000033600")).isEmpty() && FileSystem.isDir(bed.old("Azahar/data/load/mods/0004000000125500")), "reverse leaves an entry whose old place was taken again, and restores the rest");
     }
 
     class void refusals(Contract contract) {
-        contract.expect(SemuModMigration.decide(false, false).startsWith("refused: other filesystem") && SemuModMigration.decide(false, true).equals("copy") && SemuModMigration.decide(true, false).equals("move") && SemuModMigration.decide(true, true).equals("move"), "another filesystem is refused unless a copy is allowed; one filesystem is always a rename");
+        contract.expect(SemuModMigration.decide(false, false).startsWith("refused: other filesystem") && SemuModMigration.decide(false, true) == "copy" && SemuModMigration.decide(true, false) == "move" && SemuModMigration.decide(true, true) == "move", "another filesystem is refused unless a copy is allowed; one filesystem is always a rename");
         ModsSpecMigrateBed bed = ModsSpecMigrateBed("Emulation");
         bed.owner();
         string before = bed.snapshot();
         FileSystem.mkdirp(bed.bed.fixture.plan.stateRoot());
         FileSystem.writeText(bed.migration.place("lock"), Strings.fromInt((int)getpid()) + "\n");
         before = bed.snapshot();
-        contract.expect(bed.run() == 1 && bed.snapshot().equals(before), "a lock held by a live process refuses the run, moving nothing");
+        contract.expect(bed.run() == 1 && bed.snapshot() == before, "a lock held by a live process refuses the run, moving nothing");
         FileSystem.writeText(bed.migration.place("lock"), "999999\n");
         contract.expect(bed.run() == 0 && bed.records() == 6 && !FileSystem.exists(bed.migration.place("lock")), "a lock left by a dead process is taken over and released");
         ModsSpecMigrateBed linked = ModsSpecMigrateBed("Drive/Emulation");  // the Mac: the library reached through a linked folder
@@ -180,8 +179,8 @@ class ModsSpecMigrate {
         FileSystem.symlink(PathTools.join(elsewhere, "0004000000099900"), linked.old("Azahar/data/load/textures/0004000000099900"));
         ModsSpecTree.write(linked.library("ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer/mine.txt"), "mine");
         contract.expect(linked.count("symlink: never followed") == 2 && linked.count("move") == 5 && linked.count("duplicate") == 2, "below a linked ancestor the moves still plan; a linked root and a linked entry are reported");
-        contract.expect(linked.run() == 0 && FileSystem.isDir(linked.library("azahar/mods/0004000000033600")) && FileSystem.isSymlink(linked.old("Lime3DS/data/load/mods")) && FileSystem.readText(PathTools.join(elsewhere, "0004000000099900/code.ips")).equals("PATCH-elsewhere") && !FileSystem.exists(linked.library("azahar/mods/0004000000099900")), "the run moves through the linked ancestor and leaves the links and what they point at alone");
-        contract.expect(FileSystem.readText(linked.library("ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer/mine.txt")).equals("mine") && FileSystem.isFile(linked.old("Ryujinx/config/mods/contents/0100f2c0115b6000/!!!TOTK Optimizer/exefs/main.npdm")), "an entry already in the library is a duplicate: neither side changes");
+        contract.expect(linked.run() == 0 && FileSystem.isDir(linked.library("azahar/mods/0004000000033600")) && FileSystem.isSymlink(linked.old("Lime3DS/data/load/mods")) && FileSystem.readText(PathTools.join(elsewhere, "0004000000099900/code.ips")) == "PATCH-elsewhere" && !FileSystem.exists(linked.library("azahar/mods/0004000000099900")), "the run moves through the linked ancestor and leaves the links and what they point at alone");
+        contract.expect(FileSystem.readText(linked.library("ryujinx/contents/0100f2c0115b6000/!!!TOTK Optimizer/mine.txt")) == "mine" && FileSystem.isFile(linked.old("Ryujinx/config/mods/contents/0100f2c0115b6000/!!!TOTK Optimizer/exefs/main.npdm")), "an entry already in the library is a duplicate: neither side changes");
         ModsSpecMigrateBed off = ModsSpecMigrateBed("Emulation");
         off.owner();
         for name in ["mods", "paths.mods"] { off.bed.fixture.plan.tokens.put(name, ""); }
@@ -192,8 +191,8 @@ class ModsSpecMigrate {
         FileSystem.mkdirp(target);
         FileSystem.symlink(target, through.mods);
         string linkedBefore = through.snapshot();
-        contract.expect(through.migration.refusal().equals(through.mods + " is a link; Semu never moves mods through it") && through.run() == 1, "a library that is itself a link is refused");
-        contract.expect(through.snapshot().equals(linkedBefore) && FileSystem.listDir(target).isEmpty() && FileSystem.isFile(through.old("Azahar/data/load/mods/0004000000033600/code.ips")), "and neither the old trees nor the link's target change");
+        contract.expect(through.migration.refusal() == through.mods + " is a link; Semu never moves mods through it" && through.run() == 1, "a library that is itself a link is refused");
+        contract.expect(through.snapshot() == linkedBefore && FileSystem.listDir(target).isEmpty() && FileSystem.isFile(through.old("Azahar/data/load/mods/0004000000033600/code.ips")), "and neither the old trees nor the link's target change");
         ModsSpecMigrateBed unmounted = ModsSpecMigrateBed("SD/Emulation");
         contract.expect(unmounted.run() == 1 && !FileSystem.exists(PathTools.join(unmounted.bed.fixture.scratch, "SD")), "an unmounted card refuses, creating no library on the root disk");
     }
@@ -205,12 +204,12 @@ class ModsSpecMigrate {
         ModsSpecTree.write(PathTools.join(source, "code.ips"), "PATCH");
         string destination = PathTools.join(fixture.scratch, "copy/library/title");
         contract.expect(SemuModMover.copyEntry(source, destination).isEmpty(), "copyEntry copies a whole entry: " + SemuModMover.copyEntry(source, destination));
-        contract.expect(SemuModMover.totals(destination).equals(SemuModMover.totals(source)) && SemuModMover.totals(source).equals("2 files, 9 bytes, 0 links") && !SemuModMover.present(destination + ".semu-partial"), "the copy is counted against its source and no .semu-partial is left");
-        contract.expect(FileSystem.readText(PathTools.join(source, "code.ips")).equals("PATCH"), "the source stays: a copy never removes it");
+        contract.expect(SemuModMover.totals(destination) == SemuModMover.totals(source) && SemuModMover.totals(source) == "2 files, 9 bytes, 0 links" && !SemuModMover.present(destination + ".semu-partial"), "the copy is counted against its source and no .semu-partial is left");
+        contract.expect(FileSystem.readText(PathTools.join(source, "code.ips")) == "PATCH", "the source stays: a copy never removes it");
         string second = PathTools.join(fixture.scratch, "copy/library/second");
         FileSystem.mkdirp(second + ".semu-partial");
         contract.expect(!SemuModMover.copyEntry(source, second).isEmpty() && !SemuModMover.present(second), "a partial copy left from before is never overwritten or removed");
-        contract.expect(SemuModMover.renameExclusive(PathTools.join(source, "code.ips"), PathTools.join(source, "romfs/a.bin")) != 0 && FileSystem.readText(PathTools.join(source, "romfs/a.bin")).equals("aaaa"), "the exclusive rename refuses an existing destination");
+        contract.expect(SemuModMover.renameExclusive(PathTools.join(source, "code.ips"), PathTools.join(source, "romfs/a.bin")) != 0 && FileSystem.readText(PathTools.join(source, "romfs/a.bin")) == "aaaa", "the exclusive rename refuses an existing destination");
         string shortCopy = PathTools.join(fixture.scratch, "copy/library/short");
         ModsSpecTree.write(PathTools.join(shortCopy + ".semu-partial", "code.ips"), "PATCH");
         string refused = SemuModMover.adopt(source, shortCopy + ".semu-partial", shortCopy);
@@ -237,7 +236,7 @@ class ModsSpecMigrate {
         Fixture fixture = bed.bed.fixture;
         string overlay = "{\"paths\":{\"state_root\":\"" + PathTools.join(fixture.scratch, "state") + "\",\"content_root\":\"" + PathTools.join(fixture.scratch, "content") + "\",\"emulation_root\":\"" + bed.root + "\",\"mods\":\"" + bed.mods + "\"}}";
         Vector<string> words = ["semu", "mods", "migrate", "--dry-run", "--target", "linux-desktop", "--project", fixture.project, "--asset-root", fixture.plan.assetRoot, "--semu-home", fixture.plan.semuHome, "--settings-json", overlay];
-        contract.expect(RenderVariantTools.cliQuietly(words) && bed.snapshot().equals(before), "semu mods migrate --dry-run runs through the command line and changes nothing");
+        contract.expect(RenderVariantTools.cliQuietly(words) && bed.snapshot() == before, "semu mods migrate --dry-run runs through the command line and changes nothing");
         words.set(3, "--allow-copy");
         contract.expect(RenderVariantTools.cliQuietly(words) && bed.records() == 6, "semu mods migrate moves through the command line");
         for kind in SemuModLayout.kinds(fixture.model, fixture.plan) {

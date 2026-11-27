@@ -1,10 +1,8 @@
 // Emulator hotkey spec: Semu-owned actions never reach an emulator's own keymap, and no native
 // shortcut an emulator keeps shares a Semu chord unless it does the same thing.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -24,7 +22,7 @@ class EmulatorHotkeyTools {
         if (!groups.isObject()) { return result; }
         for name in groups.keys() {
             JSONValue spec = groups.get(name);
-            if (SemuJson.textAt(spec, "kind").equals("collisions")) { continue; }
+            if (SemuJson.textAt(spec, "kind") == "collisions") { continue; }
             JSONValue rows = SemuJson.get(emulator.profile, SemuJson.textAt(spec, "rows"));
             for (int index = 0; rows.isArray() && index < rows.size(); index++) { result.push(rows.at(index)); }
         }
@@ -34,7 +32,7 @@ class EmulatorHotkeyTools {
     class string actionFor(SemuInput input, string chord) {  // the Semu action bound to CHORD, "" when none is
         JSONValue actions = input.definition.get("actions");
         for action in actions.keys() {
-            if (SemuJson.textAt(actions.get(action), "chord").equals(chord)) { return action; }
+            if (SemuJson.textAt(actions.get(action), "chord") == chord) { return action; }
         }
         return "";
     }
@@ -52,14 +50,14 @@ class EmulatorHotkeyOwnership {  // ui.menu*, visual.* and (where the supervisor
         for emulatorId in EmulatorHotkeyTools.emulators() {
             SemuEmulator emulator = fixture.emulatorOf(emulatorId);
             for action in emulator.actions {
-                contract.expect(!SemuActionRouter.semuOwned(action) || action.equals("app.quit"), emulatorId + " declares no Semu-owned action but quit: " + action);
+                contract.expect(!SemuActionRouter.semuOwned(action) || action == "app.quit", emulatorId + " declares no Semu-owned action but quit: " + action);
             }
             JSONValue rows = EmulatorHotkeyTools.compiled(emulator);
             for (int index = 0; index < rows.size(); index++) {
                 string action = SemuJson.textAt(rows.at(index), "action");
                 if (!SemuActionRouter.semuOwned(action)) { continue; }
                 Vector<string> platforms = SemuJson.strings(rows.at(index).get("platforms"));
-                contract.expect(action.equals("app.quit") && platforms.size() == 1 && platforms.contains("macos"), emulatorId + " compiles " + action + " into its own keymap only on macOS, whose supervisor reads no keyboard");
+                contract.expect(action == "app.quit" && platforms.length == 1 && platforms.contains("macos"), emulatorId + " compiles " + action + " into its own keymap only on macOS, whose supervisor reads no keyboard");
             }
         }
         Fixture mac = Fixture("macos");
@@ -79,12 +77,12 @@ class EmulatorHotkeyDefaults {  // a native default that shares a Semu chord is 
             int separator = line.indexOf("\\KeySeq=");
             if (!line.startsWith("Shortcuts\\") || separator < 0) { continue; }
             string setting = line.substring(10, separator - 10);
-            string value = line.substring(separator + 8, line.len() - separator - 8);
-            if (value.isEmpty() || value.equals("false")) { continue; }
+            string value = line.substring(separator + 8, line.length - separator - 8);
+            if (value.isEmpty() || value == "false") { continue; }
             bound++;
             contract.expect(!chords.contains(value) || own.contains(setting), target + " azahar binds the Semu chord " + value + " only to Semu's own row, not " + setting);
         }
-        contract.expect(bound == own.size(), f"{target} azahar binds exactly Semu's {own.size()} rows: {bound}");
+        contract.expect(bound == own.length, f"{target} azahar binds exactly Semu's {own.length} rows: {bound}");
         contract.lacks(main, "[Shortcuts]", target + " azahar writes no [Shortcuts] group, which it never reads");
         JSONValue defaults = SemuJson.get(emulator.profile, "native_shortcuts.defaults");
         contract.expect(defaults.isArray() && defaults.size() == 43, target + " azahar vendors all 43 default_hotkeys rows");
@@ -111,7 +109,7 @@ class EmulatorHotkeyDefaults {  // a native default that shares a Semu chord is 
             Fixture fixture = Fixture(target);
             EmulatorHotkeyDefaults.azahar(contract, fixture, target);
             for emulatorId in EmulatorHotkeyTools.emulators() {
-                if (emulatorId.equals("retroarch")) { continue; }  // RetroArch's keyboard defaults: retroarch_keyboard.btrc
+                if (emulatorId == "retroarch") { continue; }  // RetroArch's keyboard defaults: retroarch_keyboard.btrc
                 JSONValue shortcuts = SemuJson.get(fixture.emulatorOf(emulatorId).profile, "native_shortcuts");
                 string label = target + " " + emulatorId;
                 contract.expect(shortcuts.isObject() && !SemuJson.textAt(shortcuts, "source").isEmpty() && !SemuJson.textAt(shortcuts, "why").isEmpty() && SemuJson.get(shortcuts, "fallback").isBool(), label + " declares its native shortcuts with their pinned source");
@@ -141,7 +139,7 @@ class EmulatorHotkeyFixed {  // compiled-in shortcuts: the same action as the Se
                 fixedKeys.push(key + "=" + SemuJson.textAt(row, "action"));
                 string chordAction = EmulatorHotkeyTools.actionFor(fixture.input(), key);
                 if (chordAction.isEmpty()) { continue; }
-                bool same = SemuJson.textAt(row, "action").equals(chordAction);
+                bool same = SemuJson.textAt(row, "action") == chordAction;
                 bool accepted = !SemuJson.textAt(row, "accepted").isEmpty() && !steam.contains(key);
                 contract.expect(same || accepted, emulatorId + "'s fixed " + key + " does what Semu's " + chordAction + " does, or no Steam binding sends it");
             }
@@ -161,9 +159,9 @@ class EmulatorHotkeyFixed {  // compiled-in shortcuts: the same action as the Se
 class EmulatorHotkeyQuoting {  // QSettings reads an unquoted comma value as a list, which Azahar sees as empty
     class void run(Contract contract, Fixture fixture) {
         JSONValue encoding = SemuJson.get(fixture.emulatorOf("azahar").profile, "compiler.line_groups.keymap_hotkeys.chord_encoding");
-        contract.expect(SemuJson.boolAt(encoding, "quote_commas", false) && SemuChords.compile(encoding, "Ctrl+Enter").equals("Ctrl+Return") && SemuChords.compile(encoding, "Ctrl++").equals("Ctrl++"), "azahar keymap values are Qt portable text (the main Enter key is Return), quoted when they hold a comma");
-        contract.expect(SemuChords.compile(encoding, "Ctrl+,").equals("\"Ctrl+,\"") && SemuChords.bare(encoding, "Ctrl+,").equals("Ctrl+,"), "a comma chord is written quoted and compared bare");
-        contract.expect(SemuChords.compile(encoding, "Ctrl+S").equals("Ctrl+S"), "a chord without a comma stays unquoted");
+        contract.expect(SemuJson.boolAt(encoding, "quote_commas", false) && SemuChords.compile(encoding, "Ctrl+Enter") == "Ctrl+Return" && SemuChords.compile(encoding, "Ctrl++") == "Ctrl++", "azahar keymap values are Qt portable text (the main Enter key is Return), quoted when they hold a comma");
+        contract.expect(SemuChords.compile(encoding, "Ctrl+,") == "\"Ctrl+,\"" && SemuChords.bare(encoding, "Ctrl+,") == "Ctrl+,", "a comma chord is written quoted and compared bare");
+        contract.expect(SemuChords.compile(encoding, "Ctrl+S") == "Ctrl+S", "a chord without a comma stays unquoted");
     }
 }
 
@@ -173,10 +171,10 @@ class EmulatorHotkeySteam {  // Esc quits RetroArch on macOS and leaves Cemu's f
         JSONValue bindings = root.get("hotkey_bindings");
         string rightStick = "";
         for (int index = 0; index < bindings.size(); index++) {
-            contract.expect(!SemuJson.textAt(bindings.at(index), "action").equals("ui.escape"), "no hotkey binding sends Escape");
-            if (SemuJson.textAt(bindings.at(index), "button").equals("R3")) { rightStick = SemuJson.textAt(bindings.at(index), "action"); }
+            contract.expect(SemuJson.textAt(bindings.at(index), "action") != "ui.escape", "no hotkey binding sends Escape");
+            if (SemuJson.textAt(bindings.at(index), "button") == "R3") { rightStick = SemuJson.textAt(bindings.at(index), "action"); }
         }
-        contract.expect(rightStick.equals("ui.menu.back"), "R3 in the hotkey set closes the Semu menu instead of sending Esc");
+        contract.expect(rightStick == "ui.menu.back", "R3 in the hotkey set closes the Semu menu instead of sending Esc");
         Vector<string> quick = SemuJson.strings(SemuJson.get(root, "radial.quick_slots"));
         contract.expect(!quick.contains("ui.escape") && quick.contains("state.prev") && quick.contains("state.next"), "the quick radial steps the slot both ways and sends no Escape");
         SteamInputDocument document = SteamInputDocument(root);

@@ -6,9 +6,7 @@
 // at it, and the renderer keeps placing by the native size. A frame host that draws whole steps of the
 // frame itself (RetroArch) offers only the scales whose frame fits the target's screen.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -26,17 +24,17 @@ class SemuRenderScaleSpec {  // how one emulator (and RetroArch core) takes a sc
         JSONValue hosted = SemuJson.get(platform, "retroarch.render_scale");
         JSONValue own = hosted.isObject() ? hosted : SemuJson.get(platform, "render_scale");
         self.frame = hosted.isObject() ? SemuJson.textAt(hosted, "cores." + core) : SemuJson.textAt(own, "frame");
-        self.fitsDisplay = SemuJson.textAt(own, "fit").equals("display");
-        bool live = SemuJson.textAt(own, "apply").equals("live");
+        self.fitsDisplay = SemuJson.textAt(own, "fit") == "display";
+        bool live = SemuJson.textAt(own, "apply") == "live";
         self.increase = live ? SemuJson.textAt(own, "live.increase") : "";
         self.decrease = live ? SemuJson.textAt(own, "live.decrease") : "";
         self.pressMs = SemuJson.intAt(own, "live.press_ms", 40);
         self.gapMs = SemuJson.intAt(own, "live.gap_ms", 40);
     }
 
-    public bool supported() { return self.frame.equals("scaled") || self.frame.equals("declared"); }
+    public bool supported() { return self.frame == "scaled" || self.frame == "declared"; }
 
-    public bool scaledFrames() { return self.frame.equals("scaled"); }
+    public bool scaledFrames() { return self.frame == "scaled"; }
 
     public bool live() { return self.supported() && !self.increase.isEmpty() && !self.decrease.isEmpty(); }  // the emulator steps its scale on its own hotkeys while running
 }
@@ -49,8 +47,8 @@ class SemuRenderScale {
     class string label(int scale) { return scale <= 1 ? "NATIVE" : Strings.fromInt(scale) + "X"; }  // the toast font's own letters
 
     class int parse(string value) {  // "2x" or "2": 2; 0 for anything else
-        string digits = value.endsWith("x") ? value.substring(0, value.len() - 1) : value;
-        if (digits.isEmpty() || digits.len() > 2 || !digits.isDigit()) { return 0; }
+        string digits = value.endsWith("x") ? value.substring(0, value.length - 1) : value;
+        if (digits.isEmpty() || digits.length > 2 || !digits.isDigit()) { return 0; }
         return Strings.toInt(digits);
     }
 
@@ -129,7 +127,7 @@ class SemuRenderScale {
         string native = SemuJson.textAt(source, "native");
         if (scale <= 1 && !native.isEmpty()) { return native; }
         JSONValue screen = SemuJson.get(system.definition, "display.screens.0");
-        bool combined = SemuJson.textAt(source, "basis").equals("combined");
+        bool combined = SemuJson.textAt(source, "basis") == "combined";
         int width = (combined ? SemuRenderScale.frameWidth(system) : SemuJson.intAt(screen, "native.w", 0)) * scale;
         int height = (combined ? SemuRenderScale.frameHeight(system) : SemuJson.intAt(screen, "native.h", 0)) * scale;
         return SemuJson.textAt(source, "format").replace("${scale}", Strings.fromInt(scale)).replace("${width}", Strings.fromInt(width)).replace("${height}", Strings.fromInt(height));

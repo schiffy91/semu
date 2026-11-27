@@ -1,6 +1,3 @@
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
 import ./lib/json.btrc;
 import ./model.btrc;
 import ./resolve.btrc;
@@ -30,7 +27,7 @@ class SemuContent {
     // first_entry playlist is opened by Semu, which hands the emulator disc 1.
     class bool opens(SemuEmulator emulator, JSONValue platform, string core, string extension) {
         string lowered = extension.toLower();
-        if (lowered.equals(".m3u") && SemuJson.textAt(platform, "playlist.open").equals("first_entry")) { return true; }
+        if (lowered == ".m3u" && SemuJson.textAt(platform, "playlist.open") == "first_entry") { return true; }
         for declared in SemuContent.opened(emulator, core) { if (lowered.endsWith(declared)) { return true; } }
         return false;
     }
@@ -41,7 +38,7 @@ class SemuContent {
         bool valid = list != null && list.isArray();
         for (int index = 0; valid && index < list.size(); index++) {
             JSONValue item = list.at(index);
-            valid = item.isString() && item.asString().startsWith(".") && item.asString().equals(item.asString().toLower());
+            valid = item.isString() && item.asString().startsWith(".") && item.asString() == item.asString().toLower();
         }
         if (!valid) { diagnostics.add(file, field, "must be an array of lowercase extensions starting with a dot"); }
     }
@@ -69,7 +66,7 @@ class SemuContent {
 class SemuChecker {
     class bool validId(string identifier) {
         if (identifier.isEmpty()) { return false; }
-        for (int index = 0; index < identifier.len(); index++) {
+        for (int index = 0; index < identifier.length; index++) {
             int value = identifier.charAt(index);
             bool lower = value >= 97 && value <= 122;
             bool digit = value >= 48 && value <= 57;
@@ -127,13 +124,13 @@ class SemuChecker {
     }
 
     class bool listsPlaylists(SemuSystem system) {
-        for extension in system.extensions { if (extension.toLower().equals(".m3u")) { return true; } }
+        for extension in system.extensions { if (extension.toLower() == ".m3u") { return true; } }
         return false;
     }
 
     class bool playlistDeclared(JSONValue platform) {  // native passes the .m3u on; first_entry opens it
         string open = SemuJson.textAt(platform, "playlist.open");
-        return open.equals("native") || open.equals("first_entry");
+        return open == "native" || open == "first_entry";
     }
 
     class void checkPlaylist(string file, string platformName, JSONValue platform, SemuDiagnostics diagnostics) {
@@ -151,13 +148,13 @@ class SemuChecker {
         bool allStrings = arguments.isArray();
         for (int index = 0; allStrings && index < arguments.size(); index++) { allStrings = arguments.at(index).isString(); }
         if (!allStrings) { diagnostics.add(file, field + ".args", "must be an array of strings"); }
-        if (!SemuJson.textAt(playlist, "open").equals("first_entry")) { diagnostics.add(file, field + ".args", "only a first_entry playlist takes arguments"); }
+        if (SemuJson.textAt(playlist, "open") != "first_entry") { diagnostics.add(file, field + ".args", "only a first_entry playlist takes arguments"); }
     }
 
     class void checkQuote(string file, string field, JSONValue quote, SemuDiagnostics diagnostics) {  // single-character marks and refusals
         bool valid = quote.isObject() && SemuJson.get(quote, "marks").isArray() && SemuJson.strings(quote.get("marks")).size() > 0;
         for name in ["marks", "unquotable"] {
-            for character in SemuJson.strings(SemuJson.get(quote, name)) { if (character.len() != 1) { valid = false; } }
+            for character in SemuJson.strings(SemuJson.get(quote, name)) { if (character.length != 1) { valid = false; } }
         }
         if (!valid) { diagnostics.add(file, field, "needs marks (and may name unquotable), each one character"); }
     }
@@ -183,7 +180,7 @@ class SemuChecker {
 
     class bool check(SemuModel model, SemuPlan? plan, SemuDiagnostics diagnostics) {
         if (plan == null) { return false; }
-        if (!plan.platform.equals("linux") && !plan.platform.equals("macos")) { diagnostics.add(plan.target.id, "platform", "only linux and macos targets are supported"); }
+        if (plan.platform != "linux" && plan.platform != "macos") { diagnostics.add(plan.target.id, "platform", "only linux and macos targets are supported"); }
         if (plan.assetRoot.isEmpty()) { diagnostics.add(plan.target.id, "asset_root", "SEMU_ASSET_ROOT or --asset-root is required"); }
         if (plan.systems.isEmpty()) { diagnostics.add(plan.target.id, "systems", "no system serves this platform"); }
         for systemId in plan.systems {

@@ -1,11 +1,8 @@
 // Shared contract helpers: the check counter and a fixture over the real config tree.
 
-import Library.Console;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.System.Platform;
 import ../../src/lib/json.btrc;
 import ../../src/lib/paths.btrc;
 import ../../src/model.btrc;
@@ -40,7 +37,7 @@ class Contract {
     }
 
     public void skip(string label, string reason) {  // a skip fails unless SEMU_ALLOW_SKIP=1 says the host lacks it
-        bool allowed = Environment.get("SEMU_ALLOW_SKIP", "").equals("1");
+        bool allowed = Environment.get("SEMU_ALLOW_SKIP", "") == "1";
         Console.error((allowed ? "SKIP: " : "FAIL: ") + label + ": " + reason);
         self.checks++;
         if (!allowed) { self.failures++; }
@@ -122,7 +119,7 @@ class Fixture {
         SemuEmulator? emulator = self.model.emulator(emulatorId);
         if (emulator == null) { return ""; }
         for file in SemuProfiles.render(self.model, self.plan, emulator, self.diagnostics) {
-            if (file.path.equals(relative)) { return file.content; }
+            if (file.path == relative) { return file.content; }
         }
         return "";
     }

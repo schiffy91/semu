@@ -2,11 +2,6 @@
 // aspect, tube scales), common/common-functions.inc (position offsets), common-functions-bezel.inc
 // (bezel edge) and bezel-images.inc (layer transforms). Everything is in viewport fractions before
 // zoom, pan and the viewport flips; toScreen applies those for what a monitor shows.
-import Library.JSON;
-import Library.Map;
-import Library.Math;
-import Library.Strings;
-import Library.Vector;
 import ./preset.btrc;
 
 class BezelRect {
@@ -73,23 +68,23 @@ class MegaBezelParams {  // converted the way params-0-screen-scale.inc, params-
     }
 
     class double conversion(string name) {
-        if (name.equals("HSM_VIEWPORT_ZOOM") || name.equals("HSM_NON_INTEGER_SCALE") || name.equals("HSM_NON_INTEGER_SCALE_OFFSET") || name.equals("HSM_INT_SCALE_MAX_HEIGHT")
-            || name.equals("HSM_SNAP_TO_CLOSEST_INT_SCALE_TOLERANCE") || name.equals("HSM_2ND_SCREEN_SCALE_OFFSET") || name.equals("HSM_TUBE_EMPTY_THICKNESS_X_SCALE")
-            || name.equals("HSM_TUBE_BLACK_EDGE_THICKNESS_X_SCALE") || name.equals("HSM_TUBE_BLACK_EDGE_CORNER_RADIUS_SCALE") || name.equals("HSM_SCREEN_CORNER_RADIUS_SCALE")
-            || name.equals("HSM_BZL_INNER_CORNER_RADIUS_SCALE") || name.equals("HSM_BZL_SCALE_OFFSET") || name.equals("HSM_BZL_INDEPENDENT_SCALE") || name.equals("HSM_BZL_OPACITY")
-            || name.equals("HSM_BZL_COLOR_SATURATION") || name.equals("HSM_BZL_COLOR_VALUE") || name.equals("HSM_BZL_BRIGHTNESS") || name.equals("HSM_BZL_NOISE")
-            || name.equals("HSM_BZL_BRIGHTNESS_MULT_SIDES") || name.equals("HSM_BZL_BRIGHTNESS_MULT_SIDE_LEFT") || name.equals("HSM_BZL_BRIGHTNESS_MULT_SIDE_RIGHT")
-            || name.equals("HSM_BZL_BRIGHTNESS_MULT_TOP") || name.equals("HSM_BZL_BRIGHTNESS_MULT_BOTTOM") || name.endsWith("_CROP_PERCENT_ZOOM") || name.endsWith("_CROP_PERCENT_TOP")
+        if (name == "HSM_VIEWPORT_ZOOM" || name == "HSM_NON_INTEGER_SCALE" || name == "HSM_NON_INTEGER_SCALE_OFFSET" || name == "HSM_INT_SCALE_MAX_HEIGHT"
+            || name == "HSM_SNAP_TO_CLOSEST_INT_SCALE_TOLERANCE" || name == "HSM_2ND_SCREEN_SCALE_OFFSET" || name == "HSM_TUBE_EMPTY_THICKNESS_X_SCALE"
+            || name == "HSM_TUBE_BLACK_EDGE_THICKNESS_X_SCALE" || name == "HSM_TUBE_BLACK_EDGE_CORNER_RADIUS_SCALE" || name == "HSM_SCREEN_CORNER_RADIUS_SCALE"
+            || name == "HSM_BZL_INNER_CORNER_RADIUS_SCALE" || name == "HSM_BZL_SCALE_OFFSET" || name == "HSM_BZL_INDEPENDENT_SCALE" || name == "HSM_BZL_OPACITY"
+            || name == "HSM_BZL_COLOR_SATURATION" || name == "HSM_BZL_COLOR_VALUE" || name == "HSM_BZL_BRIGHTNESS" || name == "HSM_BZL_NOISE"
+            || name == "HSM_BZL_BRIGHTNESS_MULT_SIDES" || name == "HSM_BZL_BRIGHTNESS_MULT_SIDE_LEFT" || name == "HSM_BZL_BRIGHTNESS_MULT_SIDE_RIGHT"
+            || name == "HSM_BZL_BRIGHTNESS_MULT_TOP" || name == "HSM_BZL_BRIGHTNESS_MULT_BOTTOM" || name.endsWith("_CROP_PERCENT_ZOOM") || name.endsWith("_CROP_PERCENT_TOP")
             || name.endsWith("_CROP_PERCENT_BOTTOM") || name.endsWith("_CROP_PERCENT_LEFT") || name.endsWith("_CROP_PERCENT_RIGHT") || name.endsWith("_OPACITY")) { return 0.01; }
-        if (name.equals("HSM_VIEWPORT_POSITION_X") || name.equals("HSM_VIEWPORT_POSITION_Y") || name.equals("HSM_SCREEN_POSITION_Y")) { return -0.001; }
-        if (name.equals("HSM_SCREEN_POSITION_X") || name.equals("HSM_DUALSCREEN_CORE_IMAGE_SPLIT_OFFSET") || name.equals("HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION")
-            || name.equals("HSM_DUALSCREEN_POSITION_OFFSET_BETWEEN_SCREENS") || name.equals("HSM_2ND_SCREEN_POS_X") || name.equals("HSM_2ND_SCREEN_POS_Y")) { return 0.001; }
-        if (name.equals("HSM_TUBE_EMPTY_THICKNESS") || name.equals("HSM_TUBE_BLACK_EDGE_THICKNESS")) { return 0.007; }
-        if (name.equals("HSM_BZL_OUTER_CORNER_RADIUS_SCALE")) { return 0.009; }
-        if (name.equals("HSM_BZL_WIDTH")) { return 0.0008624; }
-        if (name.equals("HSM_BZL_HEIGHT")) { return 0.0008732; }
-        if (name.equals("HSM_BZL_OUTER_POSITION_Y")) { return 0.0005; }
-        if (name.equals("HSM_BZL_COLOR_HUE")) { return 1.0 / 360.0; }
+        if (name == "HSM_VIEWPORT_POSITION_X" || name == "HSM_VIEWPORT_POSITION_Y" || name == "HSM_SCREEN_POSITION_Y") { return -0.001; }
+        if (name == "HSM_SCREEN_POSITION_X" || name == "HSM_DUALSCREEN_CORE_IMAGE_SPLIT_OFFSET" || name == "HSM_DUALSCREEN_VIEWPORT_SPLIT_LOCATION"
+            || name == "HSM_DUALSCREEN_POSITION_OFFSET_BETWEEN_SCREENS" || name == "HSM_2ND_SCREEN_POS_X" || name == "HSM_2ND_SCREEN_POS_Y") { return 0.001; }
+        if (name == "HSM_TUBE_EMPTY_THICKNESS" || name == "HSM_TUBE_BLACK_EDGE_THICKNESS") { return 0.007; }
+        if (name == "HSM_BZL_OUTER_CORNER_RADIUS_SCALE") { return 0.009; }
+        if (name == "HSM_BZL_WIDTH") { return 0.0008624; }
+        if (name == "HSM_BZL_HEIGHT") { return 0.0008732; }
+        if (name == "HSM_BZL_OUTER_POSITION_Y") { return 0.0005; }
+        if (name == "HSM_BZL_COLOR_HUE") { return 1.0 / 360.0; }
         if (name.endsWith("_SCALE") || name.endsWith("_SCALE_X") || name.endsWith("_POS_Y")) { return 0.01; }  // image layers
         if (name.endsWith("_POS_X")) { return -0.01; }
         return 1.0;

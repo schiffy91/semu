@@ -5,10 +5,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -44,7 +42,7 @@ class LaunchSpecQuitChord {  // pure state machine over synthetic evdev events
     class void run(Contract contract, Fixture fixture) {
         Vector<string> configured = fixture.input().quitChord();
         int window = fixture.input().chordWindowMs();
-        contract.expect(configured.size() == 2 && configured.contains("start") && configured.contains("select") && window == 250, "config/input declares Start+Select within 250 ms");
+        contract.expect(configured.length == 2 && configured.contains("start") && configured.contains("select") && window == 250, "config/input declares Start+Select within 250 ms");
         struct SemuChordState chord;
         contract.expect(SemuQuitChord.configure(&chord, configured, window) && chord.count == 2, "the configured buttons become a chord");
         int start = SemuKeyNames.button("start");
@@ -68,7 +66,7 @@ class LaunchSpecQuitChord {  // pure state machine over synthetic evdev events
         contract.expect(!SemuQuitChord.configure(&chord, unknown, 250), "an unknown button name disables the chord");
         SemuLaunchPlan launch = LaunchSpecTools.retroarchPlan(fixture);
         contract.expect(launch.ok(), "the RetroArch launch plan resolves: " + launch.error);
-        contract.expect(launch.quitButtons.size() == configured.size() && launch.quitButtons.get(0).equals(configured.get(0)) && launch.chordWindowMs == window, "the launch plan carries the configured chord and window");
+        contract.expect(launch.quitButtons.size() == configured.length && launch.quitButtons.get(0) == configured.get(0) && launch.chordWindowMs == window, "the launch plan carries the configured chord and window");
         string supervisor = LaunchSpecTools.source(fixture, "src/launch/supervisor.btrc");
         contract.lacks(supervisor, "BTN_SELECT", "the supervisor names no quit button");
         contract.lacks(supervisor, "select_at", "the old hardcoded chord timestamps are gone");
@@ -151,7 +149,7 @@ class LaunchSpecSettings {  // malformed user files are reported and never repla
         FileSystem.writeText(file, "{\"ui\": {\"theme\": ");
         contract.expect(!SemuSettingsStore.readable(home), "a truncated semu.json is not readable");
         contract.expect(!SemuSettingsStore.put(home, "ui.theme", JSONValue.makeString("linear-es-de")), "settings put refuses a malformed semu.json");
-        contract.expect(FileSystem.readText(file).equals("{\"ui\": {\"theme\": "), "the malformed semu.json is left untouched");
+        contract.expect(FileSystem.readText(file) == "{\"ui\": {\"theme\": ", "the malformed semu.json is left untouched");
         FileSystem.writeText(PathTools.join(home, "overrides/broken.json"), "[1, 2");
         SemuDiagnostics diagnostics = SemuDiagnostics();
         Fixture.resolved(fixture.model, "linux-desktop", home, fixture.plan.assetRoot, "", diagnostics);
@@ -160,7 +158,7 @@ class LaunchSpecSettings {  // malformed user files are reported and never repla
         string fresh = PathTools.join(fixture.scratch, "launch-spec/fresh-home");
         FileSystem.mkdirp(fresh);
         contract.expect(SemuSettingsStore.readable(fresh) && SemuSettingsStore.put(fresh, "ui.theme", JSONValue.makeString("linear-es-de")), "an absent semu.json is created");
-        contract.expect(SemuJson.textAt(SemuJson.readFile(PathTools.join(fresh, "semu.json")), "ui.theme").equals("linear-es-de"), "the written value reads back");
+        contract.expect(SemuJson.textAt(SemuJson.readFile(PathTools.join(fresh, "semu.json")), "ui.theme") == "linear-es-de", "the written value reads back");
     }
 }
 
@@ -171,7 +169,7 @@ class LaunchSpecSettingsUi {  // controller modes come from config; the launcher
         contract.lacks(source, "input.systems.wii", "the settings UI names no system setting");
         SemuSystem wii = fixture.systemOf("wii");
         string setting = "input.systems.wii.players.1.layout";
-        contract.expect(SemuJson.get(wii.definition, "controllers.layouts").size() == 4 && SemuJson.textAt(wii.definition, "controllers.default").equals("nunchuk"), "wii system.json declares its four controller layouts and the default");
+        contract.expect(SemuJson.get(wii.definition, "controllers.layouts").size() == 4 && SemuJson.textAt(wii.definition, "controllers.default") == "nunchuk", "wii system.json declares its four controller layouts and the default");
         string document = SemuSettingsUi.document(fixture.model, fixture.plan).stringify();
         contract.contains(document, "\"key\":\"" + setting + "\"", "the INPUT page offers player 1's Wii layout");
         contract.contains(document, "\"nunchuk\"", "the choices come from the emulator's package");
@@ -179,11 +177,11 @@ class LaunchSpecSettingsUi {  // controller modes come from config; the launcher
         FileSystem.mkdirp(PathTools.join(assets, "bin"));
         string launcher = PathTools.join(assets, "bin/semu");
         FileSystem.writeText(launcher, "#!/bin/sh\n");
-        chmod(launcher, 0644);
+        chmod(launcher, 0o644);
         string previous = fixture.plan.assetRoot;
         fixture.plan.assetRoot = assets;
         contract.expect(SemuSettingsUi.launcher(fixture.plan).isEmpty(), "a non-executable bin/semu is not trusted");
-        chmod(launcher, 0755);
+        chmod(launcher, 0o755);
         contract.expect(SemuSettingsUi.launcher(fixture.plan).endsWith("/bin/semu"), "an executable bin/semu is trusted");
         fixture.plan.assetRoot = previous;
     }
@@ -234,14 +232,14 @@ class LaunchSpecSystemFiles {  // RetroArch's system folder is a copy in the sta
         fixture.plan.tokens.put("bios", bios);
         SemuLaunchPlan first = LaunchSpecTools.retroarchPlan(fixture);
         string system = PathTools.join(fixture.plan.stateRoot(), "retroarch/system");
-        contract.expect(first.ok() && FileSystem.readText(PathTools.join(system, "Mupen64plus/mupen64plus.ini")).equals("library ini"), "the library's system files are copied into the state root: " + first.error);
+        contract.expect(first.ok() && FileSystem.readText(PathTools.join(system, "Mupen64plus/mupen64plus.ini")) == "library ini", "the library's system files are copied into the state root: " + first.error);
         contract.contains(FileSystem.readText(PathTools.join(fixture.plan.stateRoot(), "retroarch/retroarch.cfg")), "system_directory = \"" + system + "\"", "RetroArch's system_directory is that copy, never the library");
         FileSystem.writeText(PathTools.join(system, "Mupen64plus/mupen64plus.ini"), "rewritten by the core");
         FileSystem.writeText(PathTools.join(bios, "scph5501.bin"), "added later");
         SemuLaunchPlan second = LaunchSpecTools.retroarchPlan(fixture);
-        contract.expect(second.ok() && FileSystem.readText(PathTools.join(system, "scph5501.bin")).equals("added later"), "a BIOS file added to the library later reaches the copy");
-        contract.expect(FileSystem.readText(PathTools.join(system, "Mupen64plus/mupen64plus.ini")).equals("rewritten by the core"), "a file a core rewrote is never replaced");
-        contract.expect(FileSystem.readText(PathTools.join(bios, "Mupen64plus/mupen64plus.ini")).equals("library ini"), "the library copy is untouched");
+        contract.expect(second.ok() && FileSystem.readText(PathTools.join(system, "scph5501.bin")) == "added later", "a BIOS file added to the library later reaches the copy");
+        contract.expect(FileSystem.readText(PathTools.join(system, "Mupen64plus/mupen64plus.ini")) == "rewritten by the core", "a file a core rewrote is never replaced");
+        contract.expect(FileSystem.readText(PathTools.join(bios, "Mupen64plus/mupen64plus.ini")) == "library ini", "the library copy is untouched");
     }
 }
 

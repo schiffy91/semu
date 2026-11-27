@@ -7,9 +7,8 @@
 // off the frame, and the hook draws the GS output one texel to one pixel and publishes that picture, with PCSX2's
 // own rectangle giving only its shape; when Semu composes nothing PCSX2's own picture is drawn as before.
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 
@@ -17,8 +16,8 @@ class Ps2PictureSpecText {
     class string section(string document, string header) {  // the lines under HEADER, up to the next section
         int start = document.indexOf(header + "\n");
         if (start < 0) { return ""; }
-        int from = start + header.len() + 1;
-        string rest = document.substring(from, document.len() - from);
+        int from = start + header.length + 1;
+        string rest = document.substring(from, document.length - from);
         int next = rest.indexOf("\n[");
         return next < 0 ? rest : rest.substring(0, next + 1);
     }
@@ -26,10 +25,10 @@ class Ps2PictureSpecText {
     class bool ordered(string text, Vector<string> parts) {  // each part found after the one before it
         int position = 0;
         for part in parts {
-            string rest = text.substring(position, text.len() - position);
+            string rest = text.substring(position, text.length - position);
             int found = rest.indexOf(part);
             if (found < 0) { return false; }
-            position = position + found + part.len();
+            position = position + found + part.length;
         }
         return true;
     }

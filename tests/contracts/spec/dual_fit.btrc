@@ -10,10 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -113,7 +111,7 @@ class DualFitSpecGeometry {
         Vector<string> size = Strings.split(fields[2], "x");
         struct RendererCanvasRect canvas;
         struct RendererCompositionGeometry geometry;
-        DualFitSpecGeometry.place(fixture, fields[0], fields[1], fields[3].equals("game") ? SEMU_PLACEMENT_GAME : SEMU_PLACEMENT_BEZEL, Strings.toInt(size[0]), Strings.toInt(size[1]), &canvas, &geometry);
+        DualFitSpecGeometry.place(fixture, fields[0], fields[1], fields[3] == "game" ? SEMU_PLACEMENT_GAME : SEMU_PLACEMENT_BEZEL, Strings.toInt(size[0]), Strings.toInt(size[1]), &canvas, &geometry);
         int top = DualFitSpecGeometry.step(&geometry.lanes[0]);
         int bottom = DualFitSpecGeometry.step(&geometry.lanes[1]);
         contract.expect(top == Strings.toInt(fields[4]) && bottom == Strings.toInt(fields[5]), row + f": top {top}x, bottom {bottom}x (" + DualFitSpecGeometry.text(&geometry, &canvas) + ")");
@@ -268,9 +266,9 @@ class DualFitSpecNotice {  // FIT: INTEGER GAME (SAME) once the geometry shows t
         for variantId in ["main_right", "main_left", "side_by_side", "stacked"] {
             SemuLaunchPlan launch = RadialBed.launch(fixture, "nds", "fit-" + variantId, "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"" + variantId + "\"}}}}", "Mario.nds");
             SemuActionExecutor.execute(launch, "visual.placement.next", SEMU_SOURCE_X11);
-            bool fractional = RadialBed.record(launch, 0, SemuActions.placementSelect(), 2, 0) && SemuJson.textAt(RadialBed.saved(launch), "visual.systems.nds.placement").equals("game_fractional");
+            bool fractional = RadialBed.record(launch, 0, SemuActions.placementSelect(), 2, 0) && SemuJson.textAt(RadialBed.saved(launch), "visual.systems.nds.placement") == "game_fractional";
             SemuActionExecutor.execute(launch, "visual.placement.next", SEMU_SOURCE_X11);
-            bool integer = RadialBed.record(launch, 1, SemuActions.placementSelect(), 0, 0) && SemuJson.textAt(RadialBed.saved(launch), "visual.systems.nds.placement").equals("game");
+            bool integer = RadialBed.record(launch, 1, SemuActions.placementSelect(), 0, 0) && SemuJson.textAt(RadialBed.saved(launch), "visual.systems.nds.placement") == "game";
             contract.expect(fractional && integer, "nds:" + variantId + ": Fit steps from integer bezel to non-integer game (81/2) and back to integer game (81/0), saving each");
         }
         SemuLaunchPlan shell = RadialBed.launch(fixture, "nds", "fit-vertical", "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"vertical\"}}}}", "Mario.nds");

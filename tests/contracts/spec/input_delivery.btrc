@@ -6,10 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -145,19 +142,19 @@ class InputDeliveryChords {  // a chord fires on its own key with exactly its mo
         InputDeliveryTools.fresh();
         SemuLaunchPlan launch = InputDeliveryTools.launch(PathTools.join(fixture.scratch, "delivery/chords"), ["visual.bezels.toggle=Ctrl+B", "visual.bezel.next=Ctrl+Shift+B", "speed.fast=Ctrl++", "speed.rewind=Ctrl+-"], InputDeliveryTools.none());
         Vector<string> shiftFirst = InputDeliveryTools.fired(launch, [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_B]);
-        contract.expect(shiftFirst.size() == 1 && shiftFirst.get(0).equals("visual.bezel.next"), "Ctrl, Shift, B fires Ctrl+Shift+B once and never Ctrl+B");
+        contract.expect(shiftFirst.length == 1 && shiftFirst.get(0) == "visual.bezel.next", "Ctrl, Shift, B fires Ctrl+Shift+B once and never Ctrl+B");
         Vector<string> shiftLast = InputDeliveryTools.fired(launch, [KEY_LEFTCTRL, KEY_B, KEY_LEFTSHIFT]);
-        contract.expect(shiftLast.size() == 1 && shiftLast.get(0).equals("visual.bezels.toggle"), "Ctrl, B, Shift fires Ctrl+B once; the late Shift fires nothing");
+        contract.expect(shiftLast.length == 1 && shiftLast.get(0) == "visual.bezels.toggle", "Ctrl, B, Shift fires Ctrl+B once; the late Shift fires nothing");
         Vector<string> keyFirst = InputDeliveryTools.fired(launch, [KEY_B, KEY_LEFTSHIFT, KEY_LEFTCTRL]);
         contract.expect(keyFirst.isEmpty(), "modifiers pressed after the key fire nothing");
         Vector<string> rightHand = InputDeliveryTools.fired(launch, [KEY_RIGHTCTRL, KEY_RIGHTSHIFT, KEY_B]);
-        contract.expect(rightHand.size() == 1 && rightHand.get(0).equals("visual.bezel.next"), "right-hand modifiers count as the chord's modifiers");
+        contract.expect(rightHand.length == 1 && rightHand.get(0) == "visual.bezel.next", "right-hand modifiers count as the chord's modifiers");
         Vector<string> keypad = InputDeliveryTools.fired(launch, [KEY_LEFTCTRL, KEY_KPPLUS]);
-        contract.expect(keypad.size() == 1 && keypad.get(0).equals("speed.fast"), "Ctrl++ matches the KEYPAD_PLUS Steam types");
+        contract.expect(keypad.length == 1 && keypad.get(0) == "speed.fast", "Ctrl++ matches the KEYPAD_PLUS Steam types");
         Vector<string> equal = InputDeliveryTools.fired(launch, [KEY_LEFTCTRL, KEY_EQUAL]);
-        contract.expect(equal.size() == 1 && equal.get(0).equals("speed.fast"), "Ctrl++ still matches the main-row key");
+        contract.expect(equal.length == 1 && equal.get(0) == "speed.fast", "Ctrl++ still matches the main-row key");
         Vector<string> minus = InputDeliveryTools.fired(launch, [KEY_LEFTCTRL, KEY_KPMINUS]);
-        contract.expect(minus.size() == 1 && minus.get(0).equals("speed.rewind"), "Ctrl+- matches the keypad minus too");
+        contract.expect(minus.length == 1 && minus.get(0) == "speed.rewind", "Ctrl+- matches the keypad minus too");
         int lastFunction = KEY_F24;
         int keypadPlus = KEY_KPPLUS;
         int keypadMinus = KEY_KPMINUS;
@@ -234,7 +231,7 @@ class InputDeliveryOnce {  // one execution per chord: per-action dedupe and the
 
 class InputDeliveryRoutes {  // RetroArch keeps the command port; unknown and undeclared actions do nothing
     class void run(Contract contract, Fixture fixture) {
-        contract.expect(SemuActionRouter.route("state.save", true, false).equals("udp:SAVE_STATE_SLOT"), "a gamepad save reaches RetroArch over the command port");
+        contract.expect(SemuActionRouter.route("state.save", true, false) == "udp:SAVE_STATE_SLOT", "a gamepad save reaches RetroArch over the command port");
         string visual = PathTools.join(fixture.scratch, "delivery/visual");
         string home = PathTools.join(fixture.scratch, "delivery/visual-home");
         FileSystem.mkdirp(home);

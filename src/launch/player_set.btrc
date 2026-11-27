@@ -6,9 +6,7 @@
 // and the facts of the emulator's live switch (emulator.json controllers). SemuControllerLayouts and
 // SemuPlayersPage change it; the menu and the renderer show it.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -70,7 +68,7 @@ class SemuPlayerSet {
         self.pageOpen = false;
     }
 
-    public bool connected(int player0) { return player0 == 0 || (player0 >= 0 && player0 < self.pads.size() && self.pads.get(player0) >= 0); }
+    public bool connected(int player0) { return player0 == 0 || (player0 >= 0 && player0 < self.pads.length && self.pads.get(player0) >= 0); }
 
     public bool playersAvailable() { return self.count >= 2; }
 
@@ -82,16 +80,16 @@ class SemuPlayerSet {
 
     public bool layoutsAvailable() { return self.choosable() >= 2; }
 
-    public bool live(int layout) { return layout >= 0 && layout < self.layoutApply.size() && self.layoutApply.get(layout).equals("live") && !self.directory.isEmpty(); }
+    public bool live(int layout) { return layout >= 0 && layout < self.layoutApply.length && self.layoutApply.get(layout) == "live" && !self.directory.isEmpty(); }
 
-    public bool links(int layout) { return layout < 0 || layout >= self.layoutLinks.size() || self.layoutLinks.get(layout); }  // the game sees the controller while LAYOUT runs
+    public bool links(int layout) { return layout < 0 || layout >= self.layoutLinks.length || self.layoutLinks.get(layout); }  // the game sees the controller while LAYOUT runs
 
     public bool relinks(int player0, int layout) {  // switching PLAYER0 to LAYOUT changes the link the game sees: one press of its link key
-        return player0 >= 0 && player0 < self.linked.size() && self.linked.get(player0) != self.links(layout);
+        return player0 >= 0 && player0 < self.linked.length && self.linked.get(player0) != self.links(layout);
     }
 
     public bool waiting(int player0) {  // a connected player's chosen layout is not the one its emulator runs: it applies at Restart Game
-        return self.connected(player0) && player0 < self.layouts.size() && player0 < self.runningLayouts.size() && self.layouts.get(player0) != self.runningLayouts.get(player0);
+        return self.connected(player0) && player0 < self.layouts.length && player0 < self.runningLayouts.length && self.layouts.get(player0) != self.runningLayouts.get(player0);
     }
 
     public bool pending() {  // something only Restart Game applies: a pad dealt anew or a layout read at boot
@@ -118,7 +116,7 @@ class SemuPlayerSet {
 
     public string layoutLabel(int player0) {
         int layout = self.layouts.get(player0);
-        return layout >= 0 && layout < self.layoutLabels.size() ? self.layoutLabels.get(layout) : "";
+        return layout >= 0 && layout < self.layoutLabels.length ? self.layoutLabels.get(layout) : "";
     }
 
     public void show(Vector<string> shown) {  // the menu rows this launch adds: CONTROLLER where layouts apply, PLAYERS where the game takes more than one, RESTART GAME with either, a second output or a render scale
@@ -180,12 +178,12 @@ class SemuPlayerSets {
             set.layoutLabels.push(SemuJson.textAt(declared.at(index), "label"));
             set.layoutApply.push(fields == null ? "" : SemuJson.textAt(fields, "apply"));
             set.layoutProfiles.push(fields == null ? "" : SemuJson.textAt(fields, "profile"));
-            set.layoutLinks.push(fields == null || !SemuJson.textAt(fields, "connection").equals("disconnected"));
+            set.layoutLinks.push(fields == null || SemuJson.textAt(fields, "connection") != "disconnected");
         }
         set.chords = SemuPlayerSets.nativeChords(emulator, "layout_hotkeys");
         set.linkChords = SemuPlayerSets.nativeChords(emulator, "connection_hotkeys");
         JSONValue? controllers = emulator == null ? null : SemuJson.get(emulator.definition, "controllers");
-        if (controllers != null && controllers.isObject() && SemuJson.textAt(controllers, "switch").equals("profile_cycle")) {
+        if (controllers != null && controllers.isObject() && SemuJson.textAt(controllers, "switch") == "profile_cycle") {
             set.directory = plan.tokens.resolve(SemuJson.textAt(controllers, "directory"));
             set.active = SemuJson.textAt(controllers, "active");
             set.store = plan.tokens.resolve(SemuJson.textAt(controllers, "store"));

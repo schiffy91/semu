@@ -1,7 +1,5 @@
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
-
+import Library.Core.Text.Strings;
+import Library.System.FileSystem;
 class SemuJson {
     class string text(JSONValue? value) {
         if (value == null) { return ""; }
@@ -71,7 +69,7 @@ class SemuJson {
     }
 
     class JSONValue readFile(string path) {
-        JSONValue value = JSONValue.readFile(path);
+        JSONValue value = JSONValue.parse(Path.readAll(path));
         return value == null ? JSONValue.makeError() : value;
     }
 }

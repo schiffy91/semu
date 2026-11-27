@@ -12,9 +12,7 @@
 #include <time.h>
 #include <unistd.h>
 
-import Library.Console;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
 
 #define SEMU_POLL_MS 10
 #define SEMU_GRACEFUL_QUIT_MS 1500
@@ -56,7 +54,7 @@ class SemuCommandPort {  // one loopback UDP datagram, e.g. RetroArch's network 
         target.sin_port = htons((unsigned short)port);
         target.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         char buffer[64];
-        int length = command.len() < 63 ? command.len() : 63;
+        int length = command.length < 63 ? command.length : 63;
         for (int index = 0; index < length; index++) { buffer[index] = command.charAt(index); }
         buffer[length] = 0;
         size_t targetSize = sizeof(target);
@@ -68,9 +66,9 @@ class SemuCommandPort {  // one loopback UDP datagram, e.g. RetroArch's network 
 
 class SemuProcessGroup {  // process-group spawning, supervision and the bounded group kill
     class char** cStrings(Vector<string> values) {
-        int slots = values.size() + 1;
+        int slots = values.length + 1;
         char** result = (char**)calloc((size_t)slots, sizeof(char*));
-        for (int index = 0; index < values.size(); index++) {
+        for (int index = 0; index < values.length; index++) {
             string value = values.get(index);
             result[index] = strdup(value);
         }
@@ -83,7 +81,7 @@ class SemuProcessGroup {  // process-group spawning, supervision and the bounded
         if (child < 0) { return -1; }
         if (child == 0) {
             setpgid(0, 0);
-            for (int index = 0; index < environment.size(); index++) {
+            for (int index = 0; index < environment.length; index++) {
                 string assignment = environment.get(index);
                 char* copy = strdup(assignment);
                 putenv(copy);

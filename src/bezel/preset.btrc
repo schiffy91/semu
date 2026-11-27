@@ -2,13 +2,10 @@
 // #reference chain first and the referencing file's values last (video_shader_parse), the first
 // assignment inside one file kept (config_file), textures made absolute, parameter defaults from
 // the shader tree's own #pragma parameter lines.
-import Library.Console;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Map;
-import Library.Platform;
-import Library.Strings;
-import Library.Vector;
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.System.Platform;
+import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 
 class BezelPaths {
@@ -21,7 +18,7 @@ class BezelPaths {
 
     class string unquote(string text) {
         string value = text.trim();
-        if (value.len() >= 2 && value.startsWith("\"") && value.endsWith("\"")) { return value.substring(1, value.len() - 2); }
+        if (value.length >= 2 && value.startsWith("\"") && value.endsWith("\"")) { return value.substring(1, value.length - 2); }
         return value;
     }
 
@@ -49,7 +46,7 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
         self.ready = false;
         self.failure = "";
         if (root.isEmpty() || !FileSystem.isDir(root)) { self.failure = "no bezel tree (build it with `make bezel-tree` or set SEMU_BEZEL_TREE)"; return; }
-        JSONValue manifest = JSONValue.readFile(PathTools.join(configRoot, "assets/bezels.json"));
+        JSONValue manifest = JSONValue.parse(Path.readAll(PathTools.join(configRoot, "assets/bezels.json")));
         JSONValue? sources = manifest == null ? null : manifest.get("upstreams");
         if (sources == null || !sources.isObject()) { self.failure = "config/assets/bezels.json has no upstreams"; return; }
         for name in sources.keys() {
@@ -75,7 +72,7 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
     }
 
     class string packFile(string configRoot, string treeRoot, string upstream, string relative) {  // one upstream file, for callers without a loaded tree
-        JSONValue manifest = JSONValue.readFile(PathTools.join(configRoot, "assets/bezels.json"));
+        JSONValue manifest = JSONValue.parse(Path.readAll(PathTools.join(configRoot, "assets/bezels.json")));
         JSONValue? sources = manifest == null ? null : manifest.get("upstreams");
         string pack = sources == null ? "" : SemuJsonText.at(sources.get(upstream), "pack");
         if (treeRoot.isEmpty() || pack.isEmpty()) { return ""; }
@@ -93,10 +90,10 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
     public string reference(string path) {  // pack path -> "upstream:relative", else "semu:config-relative", else the path itself
         for name in self.upstreams.keys() {
             string root = self.upstreams.get(name) + "/";
-            if (path.startsWith(root)) { return name + ":" + path.substring(root.len(), path.len() - root.len()); }
+            if (path.startsWith(root)) { return name + ":" + path.substring(root.length, path.length - root.length); }
         }
         string config = self.configRoot + "/";
-        if (path.startsWith(config)) { return "semu:" + path.substring(config.len(), path.len() - config.len()); }
+        if (path.startsWith(config)) { return "semu:" + path.substring(config.length, path.length - config.length); }
         return path;
     }
 
@@ -104,8 +101,8 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
         int colon = Strings.find(reference, ":", 0);
         if (colon <= 0) { return reference; }
         string name = reference.substring(0, colon);
-        string rest = reference.substring(colon + 1, reference.len() - colon - 1);
-        if (name.equals("semu")) { return PathTools.join(self.configRoot, rest); }
+        string rest = reference.substring(colon + 1, reference.length - colon - 1);
+        if (name == "semu") { return PathTools.join(self.configRoot, rest); }
         return self.upstreams.has(name) ? PathTools.join(self.upstreams.get(name), rest) : reference;
     }
 
@@ -120,7 +117,7 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
                 if (!text.startsWith("#pragma")) { continue; }
                 int parameter = Strings.find(text, "parameter", 0);
                 if (parameter < 0) { continue; }
-                string rest = text.substring(parameter + 9, text.len() - parameter - 9).trim();
+                string rest = text.substring(parameter + 9, text.length - parameter - 9).trim();
                 int space = Strings.find(rest, " ", 0);
                 int tab = Strings.find(rest, "\t", 0);
                 if (tab >= 0 && (space < 0 || tab < space)) { space = tab; }
@@ -130,8 +127,8 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
                 int closing = quote < 0 ? -1 : Strings.find(rest, "\"", quote + 1);
                 if (closing < 0 || into.has(parameterName)) { continue; }
                 Vector<string> numbers = [];
-                for token in Strings.split(rest.substring(closing + 1, rest.len() - closing - 1).trim(), " ") { if (!token.trim().isEmpty()) { numbers.push(token.trim()); } }
-                if (numbers.size() == 0) { continue; }
+                for token in Strings.split(rest.substring(closing + 1, rest.length - closing - 1).trim(), " ") { if (!token.trim().isEmpty()) { numbers.push(token.trim()); } }
+                if (numbers.length == 0) { continue; }
                 JSONValue number = JSONValue.parse(numbers[0]);
                 if (number != null && number.isNumber()) { into.put(parameterName, number.asFloat()); }
             }
@@ -175,7 +172,7 @@ class MegaBezelPreset {  // one preset with its chain flattened
         for line in Strings.split(FileSystem.readText(path), "\n") {
             string text = line.trim();
             if (!text.startsWith("#reference")) { continue; }
-            string target = BezelPaths.unquote(text.substring(10, text.len() - 10));
+            string target = BezelPaths.unquote(text.substring(10, text.length - 10));
             MegaBezelPreset.gather(BezelPaths.resolve(path, target), depth + 1, into);
         }
         into.push(path);
@@ -193,7 +190,7 @@ class MegaBezelPreset {  // one preset with its chain flattened
             if (equals <= 0) { continue; }
             string key = line.substring(0, equals).trim();
             if (key.isEmpty() || found.has(key)) { continue; }
-            found.put(key, BezelPaths.unquote(line.substring(equals + 1, line.len() - equals - 1)));
+            found.put(key, BezelPaths.unquote(line.substring(equals + 1, line.length - equals - 1)));
         }
         return found;
     }

@@ -4,10 +4,8 @@
 // GameCube pads and one stored profile per player and layout, PCSX2 Pad1/Pad2, Ryujinx players and
 // Cemu controllers; a single-player system renders one.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -42,7 +40,7 @@ class PlayersBed {  // a launch-like plan: the target, a system, settings, and a
     class string file(Fixture fixture, SemuPlan plan, string emulatorId, string relative) {  // one rendered profile file, "" when not rendered
         SemuDiagnostics diagnostics = SemuDiagnostics();
         for file in SemuProfiles.render(fixture.model, plan, fixture.emulatorOf(emulatorId), diagnostics) {
-            if (file.path.equals(relative)) { return file.content; }
+            if (file.path == relative) { return file.content; }
         }
         return "";
     }
@@ -57,7 +55,7 @@ class PlayersBed {  // a launch-like plan: the target, a system, settings, and a
     class string section(string text, string header) {  // the INI section HEADER up to the next one
         int start = text.indexOf(header + "\n");
         if (start < 0) { return ""; }
-        string rest = text.substring(start + header.len() + 1, text.len() - start - header.len() - 1);
+        string rest = text.substring(start + header.length + 1, text.length - start - header.length - 1);
         int end = rest.indexOf("\n[");
         return end < 0 ? rest : rest.substring(0, end);
     }
@@ -65,28 +63,28 @@ class PlayersBed {  // a launch-like plan: the target, a system, settings, and a
 
 class PlayersRosterSpec {  // the roster's order, names and identities
     class void run(Contract contract) {
-        contract.expect(SemuPadGuid.sdl(3, 0x28de, 0x11ff, 1, "Microsoft X-Box 360 pad 0").equals("030079f6de280000ff11000001000000"), "SDL's GUID of Steam's pad 0 carries the CRC of its evdev name (as ES-DE logs it on the Deck)");
-        contract.expect(SemuPadGuid.ryujinx(3, 0x28de, 0x11ff, 1).equals("00000003-28de-0000-ff11-000001000000"), "Ryujinx's spelling zeroes the CRC (the Deck's device identity after its index)");
+        contract.expect(SemuPadGuid.sdl(3, 0x28de, 0x11ff, 1, "Microsoft X-Box 360 pad 0") == "030079f6de280000ff11000001000000", "SDL's GUID of Steam's pad 0 carries the CRC of its evdev name (as ES-DE logs it on the Deck)");
+        contract.expect(SemuPadGuid.ryujinx(3, 0x28de, 0x11ff, 1) == "00000003-28de-0000-ff11-000001000000", "Ryujinx's spelling zeroes the CRC (the Deck's device identity after its index)");
         Vector<string> names = SemuPadRoster.slotNames("[slot 0]\nVID=0x28de\nname=Steam Deck Controller\n[slot 2]\nname=Xbox Series X Controller\n");
-        contract.expect(names.size() == 3 && names.get(0).equals("Steam Deck Controller") && names.get(1).isEmpty() && names.get(2).equals("Xbox Series X Controller"), "the slot file names pads by slot, a gap stays empty");
+        contract.expect(names.length == 3 && names.get(0) == "Steam Deck Controller" && names.get(1).isEmpty() && names.get(2) == "Xbox Series X Controller", "the slot file names pads by slot, a gap stays empty");
         contract.expect(SemuPadRoster.steamSlot("Microsoft X-Box 360 pad 12", "Microsoft X-Box 360 pad ") == 12 && SemuPadRoster.steamSlot("Microsoft X-Box 360 pad", "Microsoft X-Box 360 pad ") < 0 && SemuPadRoster.steamSlot("8BitDo Pro 2", "Microsoft X-Box 360 pad ") < 0, "only Steam's pads have a slot");
         contract.expect(SemuPadRoster.hex("28de\n") == 0x28de && SemuPadRoster.hex("0003") == 3, "sysfs ids read as hex");
         JSONValue pads = PlayersBed.pads(5);
         Vector<string> order = [];
         for (int index = 0; index < pads.size(); index++) { order.push(SemuJson.textAt(pads.at(index), "name") + "/" + SemuJson.textAt(pads.at(index), "same_name_index") + "/" + SemuJson.textAt(pads.at(index), "index")); }
-        contract.expect(order.join(",").equals("Steam Deck Controller/0/0,Xbox Series X Controller/0/1,Xbox Series X Controller/1/2,DualSense Wireless Controller/0/3,8BitDo Pro 2/0/4"), "Steam's slots come first by slot (not by event node), named from the slot file, numbered per name; another pad follows: " + order.join(","));
-        bool distinct = !SemuJson.textAt(pads.at(1), "guid").equals(SemuJson.textAt(pads.at(2), "guid")) && SemuJson.textAt(pads.at(2), "same_guid_index").equals("0");
-        contract.expect(distinct && SemuJson.textAt(pads.at(1), "ryujinx_guid").equals(SemuJson.textAt(pads.at(2), "ryujinx_guid")), "Steam's pads differ in SDL's GUID (their names' CRC) and match in Ryujinx's");
+        contract.expect(order.join(",") == "Steam Deck Controller/0/0,Xbox Series X Controller/0/1,Xbox Series X Controller/1/2,DualSense Wireless Controller/0/3,8BitDo Pro 2/0/4", "Steam's slots come first by slot (not by event node), named from the slot file, numbered per name; another pad follows: " + order.join(","));
+        bool distinct = SemuJson.textAt(pads.at(1), "guid") != SemuJson.textAt(pads.at(2), "guid") && SemuJson.textAt(pads.at(2), "same_guid_index") == "0";
+        contract.expect(distinct && SemuJson.textAt(pads.at(1), "ryujinx_guid") == SemuJson.textAt(pads.at(2), "ryujinx_guid"), "Steam's pads differ in SDL's GUID (their names' CRC) and match in Ryujinx's");
         Vector<string> noSlots = [];
         Vector<JSONValue> twinPads = [];
         twinPads.push(SemuPadRoster.pad(4, "8BitDo Pro 2", 3, 0x2dc8, 0x6006, 0x0111, -1, noSlots, null));
         twinPads.push(SemuPadRoster.pad(6, "8BitDo Pro 2", 3, 0x2dc8, 0x6006, 0x0111, -1, noSlots, null));
         JSONValue twins = SemuPadRoster.order(twinPads);
-        contract.expect(SemuJson.textAt(twins.at(0), "same_guid_index").equals("0") && SemuJson.textAt(twins.at(1), "same_guid_index").equals("1") && SemuJson.textAt(twins.at(1), "same_name_index").equals("1"), "two pads of one model share SDL's GUID: Cemu's <n>_<guid> counts them 0 and 1");
+        contract.expect(SemuJson.textAt(twins.at(0), "same_guid_index") == "0" && SemuJson.textAt(twins.at(1), "same_guid_index") == "1" && SemuJson.textAt(twins.at(1), "same_name_index") == "1", "two pads of one model share SDL's GUID: Cemu's <n>_<guid> counts them 0 and 1");
         JSONValue sdlNames = SemuJson.get(Fixture("linux-desktop").input().definition, "players.sdl_names");
         JSONValue renamed = SemuPadRoster.pad(8, "Microsoft X-Box 360 pad", 3, 0x045e, 0x028e, 0x0114, -1, noSlots, sdlNames);
-        contract.expect(SemuJson.textAt(renamed, "name").equals("Xbox 360 Controller") && SemuJson.textAt(renamed, "evdev_name").equals("Microsoft X-Box 360 pad") && SemuJson.textAt(renamed, "guid").equals(SemuPadGuid.sdl(3, 0x045e, 0x028e, 0x0114, "Microsoft X-Box 360 pad")), "a pad SDL renames carries SDL's name (Dolphin's device name) and keeps the evdev name's GUID");
-        contract.expect(SemuJson.textAt(SemuPadRoster.pad(9, "Sony Interactive Entertainment DualSense Wireless Controller", 3, 0x054c, 0x0ce6, 0x8111, -1, noSlots, sdlNames), "name").equals("PS5 Controller") && SemuJson.textAt(SemuPadRoster.pad(10, "8BitDo Pro 2", 3, 0x2dc8, 0x6006, 0x0111, -1, noSlots, sdlNames), "name").equals("8BitDo Pro 2"), "a DualSense is SDL's PS5 Controller; a pad SDL does not rename keeps its evdev name");
+        contract.expect(SemuJson.textAt(renamed, "name") == "Xbox 360 Controller" && SemuJson.textAt(renamed, "evdev_name") == "Microsoft X-Box 360 pad" && SemuJson.textAt(renamed, "guid") == SemuPadGuid.sdl(3, 0x045e, 0x028e, 0x0114, "Microsoft X-Box 360 pad"), "a pad SDL renames carries SDL's name (Dolphin's device name) and keeps the evdev name's GUID");
+        contract.expect(SemuJson.textAt(SemuPadRoster.pad(9, "Sony Interactive Entertainment DualSense Wireless Controller", 3, 0x054c, 0x0ce6, 0x8111, -1, noSlots, sdlNames), "name") == "PS5 Controller" && SemuJson.textAt(SemuPadRoster.pad(10, "8BitDo Pro 2", 3, 0x2dc8, 0x6006, 0x0111, -1, noSlots, sdlNames), "name") == "8BitDo Pro 2", "a DualSense is SDL's PS5 Controller; a pad SDL does not rename keeps its evdev name");
     }
 }
 
@@ -97,25 +95,25 @@ class PlayersRowsSpec {  // the rows: counts, pads dealt, identities per player
         contract.expect(rows.size() == 4, "a Wii game on Dolphin takes four players");
         JSONValue device = SemuJson.get(Fixture.definitionOf(deck), "device_identities");
         bool first = true;
-        for key in ["dolphin_pad", "cemu_uuid", "ryujinx_controller_id"] { first = first && SemuJson.textAt(rows.at(0), key).equals(SemuJson.textAt(device, key)); }
-        contract.expect(first && SemuJson.textAt(rows.at(0), "dolphin_pointer").equals(SemuJson.textAt(device, "dolphin_pointer")) && SemuJson.textAt(rows.at(0), "dolphin_motion").equals(SemuJson.textAt(device, "dolphin_wiimote")), "player 1 on the first pad keeps the target's device identities, pointer and motion");
+        for key in ["dolphin_pad", "cemu_uuid", "ryujinx_controller_id"] { first = first && SemuJson.textAt(rows.at(0), key) == SemuJson.textAt(device, key); }
+        contract.expect(first && SemuJson.textAt(rows.at(0), "dolphin_pointer") == SemuJson.textAt(device, "dolphin_pointer") && SemuJson.textAt(rows.at(0), "dolphin_motion") == SemuJson.textAt(device, "dolphin_wiimote"), "player 1 on the first pad keeps the target's device identities, pointer and motion");
         JSONValue templates = SemuJson.get(Fixture.definitionOf(deck), "players.identities");
         bool consistent = true;
         for key in ["dolphin_pad", "cemu_uuid", "ryujinx_controller_id"] { consistent = consistent && SemuPlayers.fill(SemuJson.textAt(templates, key), rows.at(1), device).contains("${") == false; }
         JSONValue padZero = JSONValue.parse(rows.at(0).stringify());
         SemuPlayers.padFields(padZero, Fixture.padsOf(deck).at(0));
-        for key in ["dolphin_pad", "cemu_uuid", "ryujinx_controller_id"] { consistent = consistent && SemuPlayers.fill(SemuJson.textAt(templates, key), padZero, device).equals(SemuJson.textAt(device, key)); }
+        for key in ["dolphin_pad", "cemu_uuid", "ryujinx_controller_id"] { consistent = consistent && SemuPlayers.fill(SemuJson.textAt(templates, key), padZero, device) == SemuJson.textAt(device, key); }
         contract.expect(consistent, "the identity templates give Steam's pad 0 exactly the steam-deck device identities");
-        contract.expect(SemuJson.textAt(rows.at(1), "dolphin_pad").equals("SDL/0/Xbox Series X Controller") && SemuJson.textAt(rows.at(2), "dolphin_pad").equals("SDL/1/Xbox Series X Controller") && SemuJson.textAt(rows.at(3), "dolphin_pad").equals("SDL/0/DualSense Wireless Controller"), "players 2-4 hold pads 2-4 under Dolphin's per-name numbering");
-        contract.expect(SemuJson.textAt(rows.at(1), "ryujinx_controller_id").equals("1-00000003-28de-0000-ff11-000001000000") && SemuJson.textAt(rows.at(1), "cemu_uuid").equals("0_0300" + SemuPadGuid.word(SemuPadGuid.crc16("Microsoft X-Box 360 pad 1")) + "de280000ff11000001000000"), "player 2's Ryujinx id counts the same GUID, its Cemu uuid carries its own name CRC");
-        contract.expect(SemuJson.textAt(rows.at(1), "dolphin_aim").equals("stick") && SemuJson.textAt(rows.at(1), "dolphin_pointer").equals("SDL/0/Xbox Series X Controller") && SemuJson.textAt(rows.at(0), "dolphin_aim").equals("pointer"), "player 1 aims with the pointer, the others with their own pad");
+        contract.expect(SemuJson.textAt(rows.at(1), "dolphin_pad") == "SDL/0/Xbox Series X Controller" && SemuJson.textAt(rows.at(2), "dolphin_pad") == "SDL/1/Xbox Series X Controller" && SemuJson.textAt(rows.at(3), "dolphin_pad") == "SDL/0/DualSense Wireless Controller", "players 2-4 hold pads 2-4 under Dolphin's per-name numbering");
+        contract.expect(SemuJson.textAt(rows.at(1), "ryujinx_controller_id") == "1-00000003-28de-0000-ff11-000001000000" && SemuJson.textAt(rows.at(1), "cemu_uuid") == "0_0300" + SemuPadGuid.word(SemuPadGuid.crc16("Microsoft X-Box 360 pad 1")) + "de280000ff11000001000000", "player 2's Ryujinx id counts the same GUID, its Cemu uuid carries its own name CRC");
+        contract.expect(SemuJson.textAt(rows.at(1), "dolphin_aim") == "stick" && SemuJson.textAt(rows.at(1), "dolphin_pointer") == "SDL/0/Xbox Series X Controller" && SemuJson.textAt(rows.at(0), "dolphin_aim") == "pointer", "player 1 aims with the pointer, the others with their own pad");
         SemuPlan saved = PlayersBed.plan(fixture, "steam-deck", "wii", "\"input\":{\"systems\":{\"wii\":{\"players\":{\"1\":{\"pad\":2},\"2\":{\"pad\":2,\"layout\":\"classic\"},\"3\":{\"pad\":-1}}}}}", 4);
         JSONValue dealt = SemuPlayers.rows(saved, fixture.systemOf("wii"), fixture.emulatorOf("dolphin"));
         string pads = SemuJson.textAt(dealt.at(0), "pad") + "," + SemuJson.textAt(dealt.at(1), "pad") + "," + SemuJson.textAt(dealt.at(2), "pad") + "," + SemuJson.textAt(dealt.at(3), "pad");
-        contract.expect(pads.equals("2,0,-1,1"), "saved pads win in player order, a taken one falls back to the lowest free pad, none stays none: " + pads);
+        contract.expect(pads == "2,0,-1,1", "saved pads win in player order, a taken one falls back to the lowest free pad, none stays none: " + pads);
         Vector<int> firstNone = SemuPlayers.assign(JSONValue.parse("{\"input\":{\"systems\":{\"wii\":{\"players\":{\"1\":{\"pad\":-1}}}}}}"), "wii", 2, 2);
         contract.expect(firstNone.get(0) == 0 && firstNone.get(1) == 1, "a saved player 1 without a pad is dealt the first pad anyway (player 1 always plays), and player 2 the next");
-        contract.expect(SemuJson.textAt(dealt.at(1), "layout").equals("classic") && SemuJson.textAt(dealt.at(1), "extension").equals("Classic") && SemuJson.textAt(dealt.at(0), "layout").equals("nunchuk") && SemuJson.textAt(dealt.at(2), "connected").isEmpty() && SemuJson.textAt(dealt.at(2), "wiimote_source").equals("0"), "each player's layout row; a player without a pad has no Wii Remote");
+        contract.expect(SemuJson.textAt(dealt.at(1), "layout") == "classic" && SemuJson.textAt(dealt.at(1), "extension") == "Classic" && SemuJson.textAt(dealt.at(0), "layout") == "nunchuk" && SemuJson.textAt(dealt.at(2), "connected").isEmpty() && SemuJson.textAt(dealt.at(2), "wiimote_source") == "0", "each player's layout row; a player without a pad has no Wii Remote");
         SemuPlan gba = PlayersBed.plan(fixture, "steam-deck", "gba", "", 4);
         contract.expect(SemuPlayers.rows(gba, fixture.systemOf("gba"), fixture.emulatorOf("retroarch")).size() == 1 && SemuPlayers.rows(PlayersBed.plan(fixture, "steam-deck", "ps2", "", 4), fixture.systemOf("ps2"), fixture.emulatorOf("pcsx2")).size() == 2, "a single-player system is one slot; PS2 on PCSX2 two");
         SemuPlan macos = PlayersBed.plan(fixture, "steam-deck", "wii", "", -1);
@@ -145,7 +143,7 @@ class PlayersProfilesSpec {  // each emulator's per-player output
         contract.contains(PlayersBed.section(PlayersBed.file(fixture, wii, "dolphin", "dolphin-user/Config/GCPadNew.ini"), "[GCPad2]"), "Device = SDL/0/Xbox Series X Controller", "Dolphin: GameCube pad 2 is player 2's pad");
         Vector<string> stored = [];
         for path in PlayersBed.paths(fixture, wii, "dolphin") { if (path.contains("Semu Layouts/")) { stored.push(PathTools.basename(path)); } }
-        contract.expect(stored.sorted().join(",").equals("P1 Classic.ini,P1 GameCube.ini,P1 Nunchuk.ini,P1 Wiimote.ini,P2 Classic.ini,P2 GameCube.ini,P2 Nunchuk.ini,P2 Wiimote.ini"), "Dolphin: one stored profile per connected player and live layout, GameCube included (M16 item 6): " + stored.join(","));
+        contract.expect(stored.sorted().join(",") == "P1 Classic.ini,P1 GameCube.ini,P1 Nunchuk.ini,P1 Wiimote.ini,P2 Classic.ini,P2 GameCube.ini,P2 Nunchuk.ini,P2 Wiimote.ini", "Dolphin: one stored profile per connected player and live layout, GameCube included (M16 item 6): " + stored.join(","));
         string unbound = PlayersBed.file(fixture, wii, "dolphin", "dolphin-user/Config/Semu Layouts/P2 GameCube.ini");
         contract.expect(unbound.startsWith("[Profile]\nIR/Hide = 1\nIMUIR/Enabled = False\nExtension = None\n") && !unbound.contains("Buttons/") && !unbound.contains("D-Pad/") && !unbound.contains("IR/Up"),
             "Dolphin: the GameCube layout's Wii Remote binds nothing, its IR hidden, so no button wakes it once unlinked: " + unbound);
@@ -159,7 +157,7 @@ class PlayersProfilesSpec {  // each emulator's per-player output
         contract.contains(PlayersBed.section(PlayersBed.file(fixture, PlayersBed.plan(fixture, "steam-deck", "ps2", "", 1), "pcsx2", "config/PCSX2/inputprofiles/Steam Deck.ini"), "[Pad2]"), "Type = None", "PCSX2: no second pad, no Pad2");
         JSONValue ryujinx = JSONValue.parse(PlayersBed.file(fixture, PlayersBed.plan(fixture, "steam-deck", "switch", "", 2), "ryujinx", "config/Ryujinx/Config.json"));
         JSONValue inputs = SemuJson.get(ryujinx, "input_config");
-        contract.expect(inputs.isArray() && inputs.size() == 2 && SemuJson.textAt(inputs.at(1), "player_index").equals("Player2") && SemuJson.textAt(inputs.at(1), "controller_type").equals("ProController") && SemuJson.textAt(inputs.at(1), "id").equals("1-00000003-28de-0000-ff11-000001000000") && SemuJson.textAt(inputs.at(0), "id").equals("0-00000003-28de-0000-ff11-000001000000"), "Ryujinx: player 2 is a Pro Controller on its own pad");
+        contract.expect(inputs.isArray() && inputs.size() == 2 && SemuJson.textAt(inputs.at(1), "player_index") == "Player2" && SemuJson.textAt(inputs.at(1), "controller_type") == "ProController" && SemuJson.textAt(inputs.at(1), "id") == "1-00000003-28de-0000-ff11-000001000000" && SemuJson.textAt(inputs.at(0), "id") == "0-00000003-28de-0000-ff11-000001000000", "Ryujinx: player 2 is a Pro Controller on its own pad");
         SemuPlan wiiu = PlayersBed.plan(fixture, "steam-deck", "wiiu", "", 2);
         string pro = PlayersBed.file(fixture, wiiu, "cemu", "config/Cemu/controllerProfiles/controller1.xml");
         contract.expect(pro.contains("<type>Wii U Pro Controller</type>") && pro.contains("<uuid>0_0300" + SemuPadGuid.word(SemuPadGuid.crc16("Microsoft X-Box 360 pad 1")) + "de280000ff11000001000000</uuid>") && pro.contains("<entry><mapping>25</mapping><button>40</button></entry>"), "Cemu: controller1.xml is player 2's Pro Controller");
@@ -193,7 +191,7 @@ class PlayersIdentitySpec {  // a player's files name only that player's devices
             if (!file.path.contains("Semu Layouts/P")) { continue; }
             int player = Strings.toInt(PathTools.basename(file.path).substring(1, 1));
             checked++;
-            for (int other = 1; other <= identities.size(); other++) {
+            for (int other = 1; other <= identities.length; other++) {
                 bool named = file.content.contains("`" + identities.get(other - 1) + ":") || file.content.contains("Device = " + identities.get(other - 1) + "\n");
                 if (named != (other == player)) { own = false; }
             }

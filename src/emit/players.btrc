@@ -5,9 +5,7 @@
 // player 1 holds the target's default pad exactly as device_identities name it and the others none.
 // Player 1 always plays: with no pad assigned it keeps that default pad.
 
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
@@ -33,7 +31,7 @@ class SemuPlayers {
     class int layoutIndex(SemuSystem? system, string layout) {
         JSONValue declared = SemuPlayers.layouts(system);
         for (int index = 0; index < declared.size(); index++) {
-            if (!layout.isEmpty() && SemuJson.textAt(declared.at(index), "id").equals(layout)) { return index; }
+            if (!layout.isEmpty() && SemuJson.textAt(declared.at(index), "id") == layout) { return index; }
         }
         return -1;
     }
@@ -92,14 +90,14 @@ class SemuPlayers {
     class JSONValue? layoutRow(SemuEmulator? emulator, string layout) {  // the emulator's controller_layouts row for LAYOUT, else null
         JSONValue? rows = emulator == null ? null : SemuJson.get(emulator.profile, "controller_layouts");
         for (int index = 0; rows != null && rows.isArray() && index < rows.size(); index++) {
-            if (SemuJson.textAt(rows.at(index), "layout").equals(layout)) { return rows.at(index); }
+            if (SemuJson.textAt(rows.at(index), "layout") == layout) { return rows.at(index); }
         }
         return null;
     }
 
     class void padFields(JSONValue row, JSONValue pad) {  // what the roster knows of the pad a player holds
         for key in ["name", "same_name_index", "guid", "same_guid_index", "ryujinx_guid", "same_ryujinx_index"] {
-            row.set(key.equals("name") ? "pad_name" : (key.equals("guid") ? "sdl_guid" : key), JSONValue.makeString(SemuJson.textAt(pad, key)));
+            row.set(key == "name" ? "pad_name" : (key == "guid" ? "sdl_guid" : key), JSONValue.makeString(SemuJson.textAt(pad, key)));
         }
         row.set("pad_index", JSONValue.makeString(SemuJson.textAt(pad, "index")));
     }
@@ -173,7 +171,7 @@ class SemuPlayers {
             if (SemuJson.textAt(player, "connected").isEmpty()) { continue; }
             for (int layout = 0; layout < declared.size(); layout++) {
                 JSONValue? fields = SemuPlayers.layoutRow(emulator, SemuJson.textAt(declared.at(layout), "id"));
-                if (fields == null || !SemuJson.textAt(fields, "apply").equals("live")) { continue; }
+                if (fields == null || SemuJson.textAt(fields, "apply") != "live") { continue; }
                 JSONValue row = JSONValue.parse(player.stringify());
                 SemuPlayers.merge(row, fields);
                 row.set("layout_index", JSONValue.makeString(Strings.fromInt(layout)));

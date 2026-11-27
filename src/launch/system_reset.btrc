@@ -6,7 +6,6 @@
 // output and scale, a layout read at boot, the default pads) waits for Restart Game, and the done notice says so
 // (85 slot 1, reserved 1).
 
-import Library.Vector;
 import ../lib/settings.btrc;
 import ../renderer/action_abi.btrc;
 import ./input_state.btrc;

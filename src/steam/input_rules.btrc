@@ -1,6 +1,4 @@
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ./input_document.btrc;
 import ./input_presets.btrc;
@@ -11,10 +9,10 @@ class SteamInputVocabulary {  // every emitted name must exist on that controlle
     class Vector<string> before(string vdf, string marker) {  // the quoted name right before each marker
         Vector<string> names = [];
         Vector<string> pieces = Strings.split(vdf, marker);
-        for (int index = 0; index + 1 < pieces.size(); index++) {
+        for (int index = 0; index + 1 < pieces.length; index++) {
             string piece = pieces.get(index);
             int quote = Strings.rfind(piece, "\"");
-            if (quote >= 0 && !names.contains(piece.substring(quote + 1, piece.len() - quote - 1))) { names.push(piece.substring(quote + 1, piece.len() - quote - 1)); }
+            if (quote >= 0 && !names.contains(piece.substring(quote + 1, piece.length - quote - 1))) { names.push(piece.substring(quote + 1, piece.length - quote - 1)); }
         }
         return names;
     }
@@ -33,7 +31,7 @@ class SteamInputVocabulary {  // every emitted name must exist on that controlle
 class SteamInputRules {  // what a definition must satisfy before it becomes VDF text
     class bool safeChord(string chord) {  // letters, digits and plus or minus only
         if (chord.isEmpty()) { return false; }
-        for (int index = 0; index < chord.len(); index++) {
+        for (int index = 0; index < chord.length; index++) {
             char character = chord.charAt(index);
             bool allowed = (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') || character == '+' || character == '-';
             if (!allowed) { return false; }
@@ -47,11 +45,11 @@ class SteamInputRules {  // what a definition must satisfy before it becomes VDF
 
     class bool modifierLabel(string label) {
         string lower = label.trim().toLower();
-        return lower.equals("control") || !SteamInputChordNames.modifier(lower).isEmpty();
+        return lower == "control" || !SteamInputChordNames.modifier(lower).isEmpty();
     }
 
     class void radial(Vector<string> problems, SteamInputDocument document, Vector<string> slots, string center, string where) {
-        if (slots.size() < 1 || slots.size() > 20) { problems.push(where + " needs 1 to 20 ring slots (touch_menu_button_1..20)"); }
+        if (slots.length < 1 || slots.length > 20) { problems.push(where + " needs 1 to 20 ring slots (touch_menu_button_1..20)"); }
         Vector<string> all = [];
         for slot in slots { all.push(slot); }
         if (!center.isEmpty()) { all.push(center); }
@@ -69,7 +67,7 @@ class SteamInputRules {  // what a definition must satisfy before it becomes VDF
         if (document.haptics() < 0 || document.haptics() > 3) { problems.push("radial.haptic_intensity must be Steam's 0..3"); }
         for radial in document.radials() {
             Vector<string> slots = document.slots(radial + "_slots");
-            if (radial.equals("settings") && slots.isEmpty() && document.center("settings_center").isEmpty()) { continue; }  // a definition may have no settings radial
+            if (radial == "settings" && slots.isEmpty() && document.center("settings_center").isEmpty()) { continue; }  // a definition may have no settings radial
             SteamInputRules.radial(problems, document, slots, document.center(radial + "_center"), "radial." + radial + "_slots");
         }
         for page in document.pageNames() {

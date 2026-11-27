@@ -1,8 +1,5 @@
-import Library.FileSystem;
-import Library.JSON;
-import Library.Map;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
@@ -22,8 +19,8 @@ class SemuChords {
             consumed = false;
             for modifier in SemuChords.known() {
                 string prefix = modifier + "+";
-                if (remaining.startsWith(prefix) && remaining.len() > prefix.len()) {
-                    remaining = remaining.substring(prefix.len(), remaining.len() - prefix.len());
+                if (remaining.startsWith(prefix) && remaining.length > prefix.length) {
+                    remaining = remaining.substring(prefix.length, remaining.length - prefix.length);
                     consumed = true;
                 }
             }
@@ -39,9 +36,9 @@ class SemuChords {
             consumed = false;
             for modifier in SemuChords.known() {
                 string prefix = modifier + "+";
-                if (remaining.startsWith(prefix) && remaining.len() > prefix.len()) {
+                if (remaining.startsWith(prefix) && remaining.length > prefix.length) {
                     result.push(modifier);
-                    remaining = remaining.substring(prefix.len(), remaining.len() - prefix.len());
+                    remaining = remaining.substring(prefix.length, remaining.length - prefix.length);
                     consumed = true;
                 }
             }
@@ -72,7 +69,7 @@ class SemuChords {
         }
         string key = SemuChords.mapped(encoding.get("keys"), SemuChords.key(chord), requireKeys);
         if (key.isEmpty()) { return ""; }
-        if (SemuJson.textAt(encoding, "key_case").equals("lower")) { key = key.toLower(); }
+        if (SemuJson.textAt(encoding, "key_case") == "lower") { key = key.toLower(); }
         parts.push(SemuChords.formatted(SemuJson.textAt(encoding, "key_format"), key));
         return SemuChords.formatted(SemuJson.textAt(encoding, "format"), parts.join(SemuJson.textAt(encoding, "separator")));
     }
@@ -93,9 +90,9 @@ class SemuChords {
     class string bare(JSONValue encoding, string chord) {  // the chord in the emulator's own grammar, before any quoting
         if (encoding == null || !encoding.isObject()) { return chord; }
         string mode = SemuJson.textAt(encoding, "mode");
-        if (mode.equals("verbatim")) { return chord; }
-        if (mode.equals("joined")) { return SemuChords.joined(encoding, chord); }
-        if (mode.equals("sum")) { return SemuChords.sum(encoding, chord); }
+        if (mode == "verbatim") { return chord; }
+        if (mode == "joined") { return SemuChords.joined(encoding, chord); }
+        if (mode == "sum") { return SemuChords.sum(encoding, chord); }
         return "";
     }
 
@@ -107,8 +104,8 @@ class SemuChords {
 
     class string spelling(string key) {  // one key as config/input chords name it: case-blind, Return is Enter, Escape is Esc
         string lower = key.toLower();
-        if (lower.equals("return")) { return "enter"; }
-        if (lower.equals("escape")) { return "esc"; }
+        if (lower == "return") { return "enter"; }
+        if (lower == "escape") { return "esc"; }
         return lower;
     }
 
@@ -117,7 +114,7 @@ class SemuChords {
         if (actions == null || !actions.isObject() || key.isEmpty()) { return false; }
         for action in actions.keys() {
             string chord = SemuJson.textAt(actions.get(action), "chord");
-            if (!chord.isEmpty() && SemuChords.spelling(SemuChords.key(chord)).equals(SemuChords.spelling(key))) { return true; }
+            if (!chord.isEmpty() && SemuChords.spelling(SemuChords.key(chord)) == SemuChords.spelling(key)) { return true; }
         }
         return false;
     }
@@ -127,7 +124,7 @@ class SemuChords {
         JSONValue? whole = encoding == null ? null : encoding.get("whole");
         if (whole != null && whole.isObject() && whole.has(key)) { return SemuJson.text(whole.get(key)); }
         string mapped = SemuChords.mapped(encoding == null ? null : encoding.get("keys"), key, false);
-        if (encoding != null && SemuJson.textAt(encoding, "key_case").equals("lower")) { mapped = mapped.toLower(); }
+        if (encoding != null && SemuJson.textAt(encoding, "key_case") == "lower") { mapped = mapped.toLower(); }
         return SemuChords.formatted(encoding == null ? "" : SemuJson.textAt(encoding, "key_format"), mapped);
     }
 
@@ -188,7 +185,7 @@ class SemuProfileContext {
         for identifier in self.model.systemIds() {
             SemuSystem? candidate = self.model.system(identifier);
             if (candidate == null) { continue; }
-            for binding in candidate.bindingsFor(self.plan.platform) { if (binding.emulator.equals(self.emulator.id)) { return candidate; } }
+            for binding in candidate.bindingsFor(self.plan.platform) { if (binding.emulator == self.emulator.id) { return candidate; } }
         }
         return null;
     }
@@ -204,11 +201,11 @@ class SemuProfileContext {
     }
 
     public JSONValue sourceRoot(string namespaceName) {
-        if (namespaceName.equals("emulator")) { return self.emulator.definition; }
-        if (namespaceName.equals("platform")) { return self.platform; }
-        if (namespaceName.equals("input")) { return self.plan.input == null ? JSONValue.makeObject() : self.plan.input.definition; }
-        if (namespaceName.equals("profile")) { return self.emulator.profile; }
-        if (namespaceName.equals("settings")) { return self.plan.settings; }
+        if (namespaceName == "emulator") { return self.emulator.definition; }
+        if (namespaceName == "platform") { return self.platform; }
+        if (namespaceName == "input") { return self.plan.input == null ? JSONValue.makeObject() : self.plan.input.definition; }
+        if (namespaceName == "profile") { return self.emulator.profile; }
+        if (namespaceName == "settings") { return self.plan.settings; }
         JSONValue runtime = JSONValue.makeObject();
         runtime.set("state_root", JSONValue.makeString(self.stateRoot()));
         runtime.set("content_root", JSONValue.makeString(self.plan.path("content_root")));
@@ -223,14 +220,14 @@ class SemuProfileContext {
         if (!source.isEmpty()) {
             int separator = source.indexOf(".");
             string namespaceName = separator < 0 ? source : source.substring(0, separator);
-            string path = separator < 0 ? "" : source.substring(separator + 1, source.len() - separator - 1);
+            string path = separator < 0 ? "" : source.substring(separator + 1, source.length - separator - 1);
             value = SemuJson.textAt(self.sourceRoot(namespaceName), path);
         }
         if (spec.has("map")) {
             JSONValue mapped = SemuJson.get(spec.get("map"), value);
             value = mapped.isString() ? mapped.asString() : "";
         }
-        if (SemuJson.textAt(spec, "transform").equals("lower")) { value = value.toLower(); }
+        if (SemuJson.textAt(spec, "transform") == "lower") { value = value.toLower(); }
         return self.plan.tokens.resolve(value);
     }
 
@@ -314,7 +311,7 @@ class SemuProfileContext {
             }
             JSONValue platformFormat = SemuJson.get(spec, "formats." + self.plan.platform);
             string format = platformFormat != null && platformFormat.isString() ? platformFormat.asString() : SemuJson.textAt(spec, "format");
-            if (SemuJson.textAt(spec, "kind").equals("collisions")) {
+            if (SemuJson.textAt(spec, "kind") == "collisions") {
                 result.put(name, self.collisions(groups, spec, format));
                 continue;
             }
@@ -342,8 +339,8 @@ class SemuProfileContext {
 
     public JSONValue rowSet(string name) {  // the rows a for_each walks: players, or each player with each live layout
         SemuSystem? system = self.model.system(self.plan.tokens.get("system"));
-        if (name.equals("players")) { return SemuPlayers.rows(self.plan, system, self.emulator); }
-        if (name.equals("player_layouts")) { return SemuPlayers.layoutRows(self.plan, system, self.emulator); }
+        if (name == "players") { return SemuPlayers.rows(self.plan, system, self.emulator); }
+        if (name == "player_layouts") { return SemuPlayers.layoutRows(self.plan, system, self.emulator); }
         self.diagnostics.add(self.emulator.profileFile, "for_each", "unknown rows " + name);
         return JSONValue.makeArray();
     }
@@ -368,7 +365,7 @@ class SemuProfileContext {
         if (value.isObject() && value.has("for_each")) {  // the nested lines once per row, with its fields bound
             JSONValue lines = value.get("lines");
             for rowBindings in self.each(value, bindings) {
-                for (int index = 0; lines != null && lines.isArray() && index < lines.size(); index++) { self.renderLine(output, lines.at(index), rowBindings, groups); }
+                for (int index = 0; lines != null && lines.isArray() && index < lines.length; index++) { self.renderLine(output, lines.at(index), rowBindings, groups); }
             }
             return;
         }
@@ -384,14 +381,14 @@ class SemuProfileContext {
         }
         string line = SemuJson.text(value);
         if (line.startsWith("@block:")) {
-            JSONValue block = SemuJson.get(self.emulator.profile, "blocks." + bindings.render(line.substring(7, line.len() - 7)));  // a row may pick its block, e.g. wiimote_${dolphin_aim}_body
+            JSONValue block = SemuJson.get(self.emulator.profile, "blocks." + bindings.render(line.substring(7, line.length - 7)));  // a row may pick its block, e.g. wiimote_${dolphin_aim}_body
             if (block.isArray()) {
                 for (int index = 0; index < block.size(); index++) { self.renderLine(output, block.at(index), bindings, groups); }
             }
             return;
         }
         if (line.startsWith("@lines:")) {
-            string group = groups.get(line.substring(7, line.len() - 7));
+            string group = groups.get(line.substring(7, line.length - 7));
             if (!group.isEmpty()) { output.push(group); }
             return;
         }
@@ -419,8 +416,8 @@ class SemuProfileContext {
         if (value.isString()) {
             string template = value.asString();
             string rendered = self.plan.tokens.resolve(bindings.render(template));
-            bool whole = template.startsWith("${") && template.indexOf("}") == template.len() - 1;  // the value is one placeholder
-            if (whole && (rendered.equals("true") || rendered.equals("false"))) { return JSONValue.makeBool(rendered.equals("true")); }
+            bool whole = template.startsWith("${") && template.indexOf("}") == template.length - 1;  // the value is one placeholder
+            if (whole && (rendered == "true" || rendered == "false")) { return JSONValue.makeBool(rendered == "true"); }
             return JSONValue.makeString(rendered);
         }
         return value;
@@ -441,21 +438,21 @@ class SemuProfiles {
     class string relativePath(SemuProfileContext context, string declared, SemuBindings bindings) {  // path under the emulator state root
         string rendered = bindings.render(declared);
         string prefix = context.emulator.name + "/";
-        string relative = rendered.startsWith(prefix) ? rendered.substring(prefix.len(), rendered.len() - prefix.len()) : rendered;
+        string relative = rendered.startsWith(prefix) ? rendered.substring(prefix.length, rendered.length - prefix.length) : rendered;
         JSONValue state = context.platform.get("state");
         string stateRoot = context.stateRoot();
         if (relative.startsWith("config/")) {
-            string suffix = relative.substring(7, relative.len() - 7);
+            string suffix = relative.substring(7, relative.length - 7);
             string exact = context.plan.tokens.resolve(SemuJson.textAt(state, "profile_config_dir"));
             string subdir = SemuJson.textAt(state, "config_subdir");
             if (!exact.isEmpty()) {
                 if (!SemuPaths.inside(stateRoot, exact)) { return ""; }
-                return PathTools.join(exact.substring(stateRoot.len() + 1, exact.len() - stateRoot.len() - 1), suffix);
+                return PathTools.join(exact.substring(stateRoot.length + 1, exact.length - stateRoot.length - 1), suffix);
             }
             return PathTools.join("config/" + (subdir.isEmpty() ? context.emulator.id : subdir), suffix);
         }
         if (relative.startsWith("data/")) {
-            string suffix = relative.substring(5, relative.len() - 5);
+            string suffix = relative.substring(5, relative.length - 5);
             string subdir = SemuJson.textAt(state, "data_subdir");
             return PathTools.join("data/" + (subdir.isEmpty() ? context.emulator.id : subdir), suffix);
         }

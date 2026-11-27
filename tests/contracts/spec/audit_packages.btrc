@@ -7,10 +7,8 @@
 // drawn on every row, every declared variant has its rows in the four Fit states (M16) at both sizes, and each row's
 // package must be its variant's.
 
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -21,13 +19,13 @@ class AuditPackagesSpecContract {
     class string declared(Fixture fixture, string systemId, string variantId) {  // the variant's own package, "" when the system declares no such variant
         JSONValue variants = fixture.systemOf(systemId).bezels.get("variants");
         for (int index = 0; variants != null && variants.isArray() && index < variants.size(); index++) {
-            if (SemuJson.textAt(variants.at(index), "id").equals(variantId)) { return SemuJson.textAt(variants.at(index), "bezel"); }
+            if (SemuJson.textAt(variants.at(index), "id") == variantId) { return SemuJson.textAt(variants.at(index), "bezel"); }
         }
         return "";
     }
 
     class int column(Vector<string> header, string name) {
-        for (int index = 0; index < header.size(); index++) { if (header.get(index).equals(name)) { return index; } }
+        for (int index = 0; index < header.length; index++) { if (header.get(index) == name) { return index; } }
         return -1;
     }
 
@@ -63,10 +61,10 @@ class AuditPackagesSpecContract {
             int variantColumn = AuditPackagesSpecContract.column(header, "variant");
             int packageColumn = AuditPackagesSpecContract.column(header, "package");
             int placementColumn = AuditPackagesSpecContract.column(header, "placement");
-            if (systemColumn < 0 || variantColumn < 0 || packageColumn < 0 || placementColumn < 0 || fields.size() != header.size()) { wrong.push("malformed row: " + line); continue; }
-            if (fields.get(variantColumn).equals("-")) { continue; }
+            if (systemColumn < 0 || variantColumn < 0 || packageColumn < 0 || placementColumn < 0 || fields.length != header.length) { wrong.push("malformed row: " + line); continue; }
+            if (fields.get(variantColumn) == "-") { continue; }
             string own = AuditPackagesSpecContract.declared(fixture, fields.get(systemColumn), fields.get(variantColumn));
-            if (!fields.get(packageColumn).equals(own)) { wrong.push(f"{fields.get(systemColumn)}:{fields.get(variantColumn)} drew {fields.get(packageColumn)}, declares {own}"); }
+            if (fields.get(packageColumn) != own) { wrong.push(f"{fields.get(systemColumn)}:{fields.get(variantColumn)} drew {fields.get(packageColumn)}, declares {own}"); }
             seen.push(fields.get(systemColumn) + ":" + fields.get(variantColumn) + ":" + fields.get(placementColumn));
         }
         Vector<string> absent = [];
@@ -76,13 +74,13 @@ class AuditPackagesSpecContract {
                 for state in ["game", "bezel", "game_fractional", "bezel_fractional"] {  // the four Fit states (M16 item 5), each at both sizes
                     string cell = systemId + ":" + SemuJson.textAt(variants.at(index), "id") + ":" + state;
                     int rows = 0;
-                    for name in seen { if (name.equals(cell)) { rows++; } }
+                    for name in seen { if (name == cell) { rows++; } }
                     if (rows < 2) { absent.push(f"{cell} ({rows} of 2 rows)"); }
                 }
             }
         }
-        contract.expect(!header.isEmpty() && wrong.isEmpty() && absent.isEmpty() && seen.size() >= 280,
-            f"tests/visual/reflection-audit.tsv names the package drawn on each of its {seen.size()} bezel rows, each the variant's own, with every declared variant in the four Fit states at both sizes: " + wrong.join(" | ") + (absent.isEmpty() ? "" : " | absent " + absent.join(", ")));
+        contract.expect(!header.isEmpty() && wrong.isEmpty() && absent.isEmpty() && seen.length >= 280,
+            f"tests/visual/reflection-audit.tsv names the package drawn on each of its {seen.length} bezel rows, each the variant's own, with every declared variant in the four Fit states at both sizes: " + wrong.join(" | ") + (absent.isEmpty() ? "" : " | absent " + absent.join(", ")));
     }
 
     class void run(Contract contract) {

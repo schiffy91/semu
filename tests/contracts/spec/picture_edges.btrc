@@ -10,9 +10,7 @@
 
 #include <string.h>
 
-import Library.FileSystem;
-import Library.Strings;
-import Library.Vector;
+import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/renderer/renderer_abi.btrc;
@@ -73,7 +71,7 @@ class PictureEdgesSpecContract {
         string deck = PictureEdgesSpecContract.framed(fixture, "psx", "tv", 320, 240, SEMU_PLACEMENT_BEZEL_FRACTIONAL, 1280, 800);
         string docked = PictureEdgesSpecContract.framed(fixture, "psx", "tv", 320, 240, SEMU_PLACEMENT_BEZEL_FRACTIONAL, 1920, 1080);
         string speakers = PictureEdgesSpecContract.framed(fixture, "dreamcast", "speakers", 640, 480, SEMU_PLACEMENT_BEZEL_FRACTIONAL, 1280, 800);
-        contract.expect(deck.equals("713x535 at 283,133") && docked.equals("962x722 at 479,179") && speakers.equals("682x511 at 299,144"),
+        contract.expect(deck == "713x535 at 283,133" && docked == "962x722 at 479,179" && speakers == "682x511 at 299,144",
             f"a TV's non-integer bezel picture has its unrounded edges rounded once, as the render host draws it (m16-check.cases F1 and F2 name the first): the PS1 TV {deck} on the Deck and {docked} docked, the Dreamcast's speakers set {speakers}");
         string compositor = FileSystem.readText(PathTools.join(fixture.project, "src/renderer/renderer_compositor.btrc"));
         string editor = FileSystem.readText(PathTools.join(fixture.plan.configRoot, "editor/bezel-renderer.js"));

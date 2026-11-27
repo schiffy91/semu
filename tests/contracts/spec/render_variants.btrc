@@ -7,11 +7,9 @@
 #include <string.h>
 #include <unistd.h>
 
-import Library.CLI;
-import Library.FileSystem;
-import Library.JSON;
-import Library.Strings;
-import Library.Vector;
+import Library.System.CLI;
+import Library.System.FileSystem;
+import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -50,7 +48,7 @@ class RenderVariantFile {  // a written variants file read back: header lines an
     }
 
     public string value(string key) {
-        for line in self.header { if (line.startsWith(key + "=")) { return line.substring(key.len() + 1, line.len() - key.len() - 1); } }
+        for line in self.header { if (line.startsWith(key + "=")) { return line.substring(key.length + 1, line.length - key.length - 1); } }
         return "";
     }
 
@@ -82,7 +80,7 @@ class RenderVariantTools {
         char storage[8192];  // every word back to back, each NUL-terminated
         char* arguments[16];
         int offset = 0;
-        for (int index = 0; index < words.size() && index < 16; index++) {
+        for (int index = 0; index < words.length && index < 16; index++) {
             snprintf(storage + offset, (size_t)(8192 - offset), "%s", words.get(index));
             arguments[index] = storage + offset;
             offset += (int)strlen(storage + offset) + 1;
@@ -91,7 +89,7 @@ class RenderVariantTools {
         int saved = dup(1);
         int sink = open("/dev/null", O_WRONLY);
         dup2(sink, 1);
-        int code = SemuCli(CLIArgs(words.size(), arguments)).run();
+        int code = SemuCli(CLIArgs(words.length, arguments)).run();
         fflush(stdout);
         dup2(saved, 1);
         close(saved);
@@ -116,9 +114,9 @@ class RenderVariantKeysSpec {  // the filter keeps exactly what a choice changes
             if (!pattern.startsWith("SEMU_RENDER_") || RenderEnvSpecSources.harnessKnob(pattern)) { continue; }
             string plain = pattern.replace("%d", "0");
             bool suffixed = plain.contains("%s");
-            bool expected = suffixed || plain.equals("SEMU_RENDER_SHADERS") || plain.equals("SEMU_RENDER_BEZELS");
+            bool expected = suffixed || plain == "SEMU_RENDER_SHADERS" || plain == "SEMU_RENDER_BEZELS";
             for suffix in ["", "_B"] {
-                if (!suffixed && suffix.equals("_B")) { continue; }
+                if (!suffixed && suffix == "_B") { continue; }
                 string name = plain.replace("%s", suffix);
                 contract.expect(RendererVariantKeys.scoped(name) == expected, "variant keys: the renderer reads " + name + (expected ? " per variant, so a choice must carry it" : " once, so no choice may carry it"));
                 checked++;
@@ -137,27 +135,27 @@ class RenderVariantCompleteness {  // every system, every combination: only scop
             for overlay in ["{}", "{\"visual\":{\"bezels\":false,\"crt_shaders\":false}}"] {
                 SemuPlan plan = RenderVariantTools.plan(fixture, overlay);
                 for emulatorId in RenderVariantTools.emulators(system) {
-                    string stateDir = PathTools.join(fixture.scratch, "variants/" + systemId + "-" + emulatorId + (overlay.equals("{}") ? "" : "-off"));
+                    string stateDir = PathTools.join(fixture.scratch, "variants/" + systemId + "-" + emulatorId + (overlay == "{}" ? "" : "-off"));
                     SemuRenderVariantSet set = SemuRenderVariants.write(plan, system, emulatorId, stateDir);
                     RenderVariantFile file = RenderVariantFile(FileSystem.readText(SemuRenderVariants.path(stateDir)));
                     Vector<string> launched = SemuRenderEnvironment.compile(plan, system, emulatorId, stateDir, diagnostics);
-                    string cell = systemId + "/" + emulatorId + (overlay.equals("{}") ? "" : " with both switches off");
-                    contract.expect(set.written && file.value("schema").equals("2") && file.value("system").equals(systemId), cell + ": the variants file names its schema and system");
+                    string cell = systemId + "/" + emulatorId + (overlay == "{}" ? "" : " with both switches off");
+                    contract.expect(set.written && file.value("schema") == "2" && file.value("system") == systemId, cell + ": the variants file names its schema and system");
                     int placement = set.placement.available() ? set.placement.index : -1;
                     int output = set.output.available() ? set.output.index : -1;
                     int scale = set.scale.available() ? set.scale.index : -1;
-                    contract.expect(file.value("current").equals(f"{set.bezel.index},{set.shader.index},{placement},{output},{scale}") && file.section(set.bezel.index, set.shader.index).equals(RenderVariantTools.scopedText(launched, true)), cell + ": the launch's own section is exactly compile's scoped keys");
+                    contract.expect(file.value("current") == f"{set.bezel.index},{set.shader.index},{placement},{output},{scale}" && file.section(set.bezel.index, set.shader.index) == RenderVariantTools.scopedText(launched, true), cell + ": the launch's own section is exactly compile's scoped keys");
                     Vector<string> bezels = SemuRenderVariants.column(set.bezel, SemuRenderEnvironment.bezelVariantId(plan, system));
                     Vector<string> shaders = SemuRenderVariants.column(set.shader, SemuRenderEnvironment.shaderVariantId(plan, system));
-                    contract.expect(file.names.size() == bezels.size() * shaders.size(), cell + f": one section per combination ({file.names.size()})");
+                    contract.expect(file.names.length == bezels.length * shaders.length, cell + f": one section per combination ({file.names.length})");
                     Vector<string> wrong = [];
                     SemuRenderPackages packages = SemuRenderPackages();
-                    for (int bezel = 0; bezel < bezels.size(); bezel++) {
-                        for (int shader = 0; shader < shaders.size(); shader++) {
+                    for (int bezel = 0; bezel < bezels.length; bezel++) {
+                        for (int shader = 0; shader < shaders.length; shader++) {
                             Vector<string> full = SemuRenderEnvironment.compileFor(plan, system, emulatorId, stateDir, bezels.get(bezel), shaders.get(shader), packages, diagnostics);
                             string body = file.section(bezel, shader);
-                            bool same = RenderVariantTools.scopedText(full, false).equals(RenderVariantTools.scopedText(launched, false));
-                            if (!same || !body.equals(RenderVariantTools.scopedText(full, true)) || body.contains("SEMU_RENDER_FRAME_INTEGER") || body.contains("SEMU_RENDER_FRAME_DELTA_MS")) { wrong.push(bezels.get(bezel) + "," + shaders.get(shader)); }
+                            bool same = RenderVariantTools.scopedText(full, false) == RenderVariantTools.scopedText(launched, false);
+                            if (!same || body != RenderVariantTools.scopedText(full, true) || body.contains("SEMU_RENDER_FRAME_INTEGER") || body.contains("SEMU_RENDER_FRAME_DELTA_MS")) { wrong.push(bezels.get(bezel) + "," + shaders.get(shader)); }
                             sections++;
                         }
                     }
@@ -168,10 +166,10 @@ class RenderVariantCompleteness {  // every system, every combination: only scop
                 SemuVariantChoice choice = SemuRenderVariants.choice(fixture.plan, system, kind);
                 bool labelsFit = choice.labels.size() == choice.ids.size();
                 for label in choice.labels {
-                    for (int index = 0; index < label.len(); index++) { if (!SemuRenderVariants.drawable(label.charAt(index))) { labelsFit = false; } }
-                    if (label.isEmpty() || label.len() > RendererVariantKeys.labelCapacity()) { labelsFit = false; }
+                    for (int index = 0; index < label.length; index++) { if (!SemuRenderVariants.drawable(label.charAt(index))) { labelsFit = false; } }
+                    if (label.isEmpty() || label.length > RendererVariantKeys.labelCapacity()) { labelsFit = false; }
                 }
-                contract.expect(labelsFit && choice.ids.size() <= RendererVariantKeys.choiceCapacity() && (choice.ids.isEmpty() || (choice.ids.get(choice.ids.size() - 1).equals("none") && choice.labels.get(choice.labels.size() - 1).equals("OFF"))), systemId + " " + kind + ": labels the renderer can draw, at most ten choices, none last as OFF");
+                contract.expect(labelsFit && choice.ids.size() <= RendererVariantKeys.choiceCapacity() && (choice.ids.isEmpty() || (choice.ids.get(choice.ids.size() - 1) == "none" && choice.labels.get(choice.labels.size() - 1) == "OFF")), systemId + " " + kind + ": labels the renderer can draw, at most ten choices, none last as OFF");
             }
         }
         contract.expect(sections > 300 && diagnostics.ok(), f"every combination of every system compiles cleanly ({sections} sections): " + diagnostics.render());
@@ -185,11 +183,11 @@ class RenderVariantFileSpec {  // the DS file through the CLI, the computed layo
         Vector<string> words = ["semu", "render-env", "--system", "nds", "--project", PathTools.join(fixture.project, "config"), "--asset-root", fixture.plan.assetRoot, "--semu-home", fixture.plan.semuHome, "--variants-file", directory];
         contract.expect(RenderVariantTools.cliQuietly(words), "semu render-env --variants-file runs for nds");
         RenderVariantFile file = RenderVariantFile(FileSystem.readText(PathTools.join(directory, RendererActionJournal.variantsFileName())));
-        contract.expect(file.names.size() == 21, f"nds: 7 bezels x 3 shaders make 21 sections ({file.names.size()})");
-        contract.expect(file.value("bezels").equals("shell|main_right|main_left|side_by_side|stacked|vertical|none") && file.value("shaders").equals("default|grid|none") && file.value("current").equals("0,0,1,-1,0"), "nds: the choices in the settings page's order, then none; the launch starts on the defaults, integer bezel (the whole shell), one output and native: " + file.value("current"));
-        contract.expect(file.value("scales").equals("1x|2x|3x") && file.value("scale_labels").equals("NATIVE|2X|3X"), "nds through the melonDS core on the 4K desktop: native, 2x and 3x, as the toast labels them: " + file.value("scales"));
-        contract.expect(file.value("placements").equals("game|bezel|game_fractional|bezel_fractional") && file.value("placement_labels").equals("INTEGER GAME|INTEGER BEZEL|NON-INTEGER GAME|NON-INTEGER BEZEL") && file.value("outputs").isEmpty() && file.value("output_labels").isEmpty(), "nds: Fit cycles its four states in the owner's order, named in the owner's words; no second output");
-        contract.expect(file.value("bezel_labels").equals("DUIMON SHELL|LARGE MAIN, SECOND RIGHT|LARGE MAIN, SECOND LEFT|SIDE BY SIDE|STACKED|DS VERTICAL SHELL|OFF") && file.value("shader_labels").equals("DS LCD|LCD GRID V2|OFF"), "nds: toast labels, upper case, none as OFF: " + file.value("bezel_labels"));
+        contract.expect(file.names.length == 21, f"nds: 7 bezels x 3 shaders make 21 sections ({file.names.length})");
+        contract.expect(file.value("bezels") == "shell|main_right|main_left|side_by_side|stacked|vertical|none" && file.value("shaders") == "default|grid|none" && file.value("current") == "0,0,1,-1,0", "nds: the choices in the settings page's order, then none; the launch starts on the defaults, integer bezel (the whole shell), one output and native: " + file.value("current"));
+        contract.expect(file.value("scales") == "1x|2x|3x" && file.value("scale_labels") == "NATIVE|2X|3X", "nds through the melonDS core on the 4K desktop: native, 2x and 3x, as the toast labels them: " + file.value("scales"));
+        contract.expect(file.value("placements") == "game|bezel|game_fractional|bezel_fractional" && file.value("placement_labels") == "INTEGER GAME|INTEGER BEZEL|NON-INTEGER GAME|NON-INTEGER BEZEL" && file.value("outputs").isEmpty() && file.value("output_labels").isEmpty(), "nds: Fit cycles its four states in the owner's order, named in the owner's words; no second output");
+        contract.expect(file.value("bezel_labels") == "DUIMON SHELL|LARGE MAIN, SECOND RIGHT|LARGE MAIN, SECOND LEFT|SIDE BY SIDE|STACKED|DS VERTICAL SHELL|OFF" && file.value("shader_labels") == "DS LCD|LCD GRID V2|OFF", "nds: toast labels, upper case, none as OFF: " + file.value("bezel_labels"));
         contract.contains(file.section(1, 0), "SEMU_RENDER_LAYOUT=main_right\n", "nds [1,0] is the large-main-right layout");
         contract.contains(file.section(1, 0), "SEMU_RENDER_SHADER_PRESET=" + fixture.plan.assetRoot + "/", "sections carry absolute asset paths");
         bool computedArt = false;
@@ -200,10 +198,10 @@ class RenderVariantFileSpec {  // the DS file through the CLI, the computed layo
         string wiiState = PathTools.join(fixture.scratch, "variants/wii-dolphin-file");
         SemuRenderVariants.write(fixture.plan, wii, "dolphin", wiiState);
         RenderVariantFile wide = RenderVariantFile(FileSystem.readText(SemuRenderVariants.path(wiiState)));
-        contract.expect(wide.value("bezels").equals("tv|speakers|none"), "wii in 4:3 offers tv, speakers and none: the 16:9 TV is drawn only for the 16:9 output");
+        contract.expect(wide.value("bezels") == "tv|speakers|none", "wii in 4:3 offers tv, speakers and none: the 16:9 TV is drawn only for the 16:9 output");
         contract.contains(wide.section(0, 0), "SEMU_RENDER_BEZEL_ID_B=tv-soqueroeu-wii-16x9\n", "wii's default tv carries its widescreen partner for 16:9 games");
         contract.expect(!wide.section(1, 0).contains("_B=") && !wide.section(1, 1).contains("_B="), "the speakers bezel stays itself on 16:9 games");
-        contract.expect(wide.value("placements").equals("game|bezel|game_fractional|bezel_fractional") && wide.value("outputs").equals("standard|widescreen") && wide.value("output_labels").equals("4:3|16:9") && wide.value("current").equals("0,0,1,0,0") && wide.value("scales").equals("1x|2x"), "wii: Fit cycles the four states from integer bezel (the retired fit), and the 4:3 output runs: " + wide.value("current"));
+        contract.expect(wide.value("placements") == "game|bezel|game_fractional|bezel_fractional" && wide.value("outputs") == "standard|widescreen" && wide.value("output_labels") == "4:3|16:9" && wide.value("current") == "0,0,1,0,0" && wide.value("scales") == "1x|2x", "wii: Fit cycles the four states from integer bezel (the retired fit), and the 4:3 output runs: " + wide.value("current"));
     }
 }
 
@@ -211,10 +209,10 @@ class RenderVariantChoiceSpec {  // a system's own choice beats the global switc
     class string fieldValue(JSONValue document, string key) {
         JSONValue sections = document.get("sections");
         for (int index = 0; index < sections.size(); index++) {
-            JSONValue pages = SemuJson.textAt(sections.at(index), "kind").equals("menu") ? sections.at(index).get("sections") : JSONValue.makeNull();
+            JSONValue pages = SemuJson.textAt(sections.at(index), "kind") == "menu" ? sections.at(index).get("sections") : JSONValue.makeNull();
             for (int page = 0; pages != null && pages.isArray() && page < pages.size(); page++) {
                 JSONValue fields = pages.at(page).get("fields");
-                for (int field = 0; field < fields.size(); field++) { if (SemuJson.textAt(fields.at(field), "key").equals(key)) { return SemuJson.textAt(fields.at(field), "value"); } }
+                for (int field = 0; field < fields.size(); field++) { if (SemuJson.textAt(fields.at(field), "key") == key) { return SemuJson.textAt(fields.at(field), "value"); } }
             }
         }
         return "";
@@ -233,24 +231,24 @@ class RenderVariantChoiceSpec {  // a system's own choice beats the global switc
         JSONValue off = SemuSettingsUi.document(fixture.model, RenderVariantTools.plan(fixture, "{\"visual\":{\"bezels\":false}}"));
         JSONValue own = SemuSettingsUi.document(fixture.model, RenderVariantTools.plan(fixture, "{\"visual\":{\"bezels\":false,\"systems\":{\"gb\":{\"bezel_variant\":\"dmg\"}}}}"));
         JSONValue plain = SemuSettingsUi.document(fixture.model, fixture.plan);
-        contract.expect(RenderVariantChoiceSpec.fieldValue(off, "visual.systems.gb.bezel_variant").equals("none") && RenderVariantChoiceSpec.fieldValue(own, "visual.systems.gb.bezel_variant").equals("dmg") && RenderVariantChoiceSpec.fieldValue(plain, "visual.systems.gb.bezel_variant").equals("dmg"), "the gb page shows what the launch draws: none under a global off, its own DMG, else the default");
+        contract.expect(RenderVariantChoiceSpec.fieldValue(off, "visual.systems.gb.bezel_variant") == "none" && RenderVariantChoiceSpec.fieldValue(own, "visual.systems.gb.bezel_variant") == "dmg" && RenderVariantChoiceSpec.fieldValue(plain, "visual.systems.gb.bezel_variant") == "dmg", "the gb page shows what the launch draws: none under a global off, its own DMG, else the default");
         string labels = plain.get("sections").at(0).get("fields").stringify();
         contract.contains(labels, "\"BEZELS (UNLESS A SYSTEM CHOOSES)\"", "the global bezel switch says it is only the default");
         contract.contains(labels, "\"CRT SHADERS (UNLESS A SYSTEM CHOOSES)\"", "the global shader switch says it is only the default");
         SemuPlan retired = RenderVariantTools.plan(fixture, "{\"visual\":{\"systems\":{\"gb\":{\"bezel_variant\":\"retired\",\"shader_variant\":\"retired\"}}}}");
-        contract.expect(SemuRenderEnvironment.bezelVariantId(retired, gameBoy).equals("dmg") && SemuRenderEnvironment.shaderVariantId(retired, gameBoy).equals("dmg"), "a stale per-system id (a renamed variant, a typo through semu settings) resolves to the manifest default, bezel and shader");
+        contract.expect(SemuRenderEnvironment.bezelVariantId(retired, gameBoy) == "dmg" && SemuRenderEnvironment.shaderVariantId(retired, gameBoy) == "dmg", "a stale per-system id (a renamed variant, a typo through semu settings) resolves to the manifest default, bezel and shader");
         Vector<string> fallback = SemuRenderEnvironment.compile(retired, gameBoy, "retroarch", "/state/retroarch", diagnostics);
         Vector<string> plainCompile = SemuRenderEnvironment.compile(fixture.plan, gameBoy, "retroarch", "/state/retroarch", diagnostics);
         string defaultBezel = "";
         for line in plainCompile { if (line.startsWith("SEMU_RENDER_BEZEL_ID=")) { defaultBezel = line; } }
         contract.expect(!defaultBezel.isEmpty() && fallback.contains(defaultBezel) && fallback.contains("SEMU_RENDER_BEZELS=1") && fallback.contains("SEMU_RENDER_SHADERS=1"), "the launch then draws the default bezel (" + defaultBezel + ") and shader instead of nothing");
         SemuVariantChoice stale = SemuRenderVariants.choice(RenderVariantTools.plan(fixture, "{\"visual\":{\"systems\":{\"gb\":{\"bezel_variant\":\"retired\"}}}}"), gameBoy, "bezel");
-        contract.expect(stale.current().equals("dmg") && stale.lastReal == 0, "a stale per-system id starts on the default");
+        contract.expect(stale.current() == "dmg" && stale.lastReal == 0, "a stale per-system id starts on the default");
         SemuPlan deleted = RenderVariantTools.plan(fixture, "{\"visual\":{\"systems\":{\"gb\":{\"bezel_variant\":\"studio\"}}}}");  // the GB bezel the owner had deleted (M16 item 3), still saved in their semu.json
         Vector<string> deletedCompile = SemuRenderEnvironment.compile(deleted, gameBoy, "retroarch", "/state/retroarch", diagnostics);
         SemuVariantChoice deletedChoice = SemuRenderVariants.choice(deleted, gameBoy, "bezel");
-        contract.expect(SemuRenderEnvironment.bezelVariantId(deleted, gameBoy).equals("dmg") && deletedCompile.join("\n").equals(plainCompile.join("\n"))
-            && deletedChoice.current().equals("dmg") && deletedChoice.ids.size() == 2 && RenderVariantChoiceSpec.fieldValue(SemuSettingsUi.document(fixture.model, deleted), "visual.systems.gb.bezel_variant").equals("dmg") && diagnostics.ok(),
+        contract.expect(SemuRenderEnvironment.bezelVariantId(deleted, gameBoy) == "dmg" && deletedCompile.join("\n") == plainCompile.join("\n")
+            && deletedChoice.current() == "dmg" && deletedChoice.ids.size() == 2 && RenderVariantChoiceSpec.fieldValue(SemuSettingsUi.document(fixture.model, deleted), "visual.systems.gb.bezel_variant") == "dmg" && diagnostics.ok(),
             "a saved \"studio\" launches exactly as no choice: the DMG shell drawn, Next Bezel starting on DMG of dmg and none, the gb page showing DMG, nothing reported: " + deletedChoice.ids.join("|"));
         SemuVariantChoice none = SemuRenderVariants.choice(RenderVariantTools.plan(fixture, "{\"visual\":{\"bezels\":false}}"), gameBoy, "bezel");
         contract.expect(none.off() && none.index == 1 && none.lastReal == 0, "under a global off the launch starts on none, the On switch returning to the default");
