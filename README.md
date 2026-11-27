@@ -85,6 +85,10 @@ The CLI, the contracts and the bezel tools build and run on Linux and on macOS (
 is idle there; pads come through Apple's GameController). Nothing needs `btrcpy` on PATH:
 without one the Makefile runs the flake's pinned compiler.
 
+One BTRC package comes from outside: `Steam`, which reads and writes Steam's shortcut file, from
+[`schiffy91/steam-cli`](https://github.com/schiffy91/steam-cli). It is the `steam-cli` flake input,
+`btrc.toml` names it at `build/steam-cli`, and `make` links it there (a Nix build places it itself).
+
 ```sh
 make build           # transpile src/semu.btrc with btrcpy and compile it
 make test            # links the pinned Mega Bezel tree (make bezel-tree), then every contract
