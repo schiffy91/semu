@@ -1,5 +1,5 @@
 # Flake checks: every package evaluates, the contract tests pass, and real RetroArch runs headless.
-{ self, forAllSystems, mkPkgs, renderer, retroarch, esde, emulatorFlakes, coreFlakes, ... }:
+{ self, forAllSystems, mkPkgs, steamPackage, renderer, retroarch, esde, emulatorFlakes, coreFlakes, ... }:
 
 forAllSystems (system:
   let
@@ -11,14 +11,16 @@ forAllSystems (system:
       name = "semu-contracts";
       src = lib.fileset.toSource {
         root = repositoryRoot;
-        fileset = lib.fileset.unions [ ../../../btrc.toml ../../../input_codes_abi.h ../../../PLAN.md ../../../src ../../../tests ../../../config ../../../packaging ];  # the specs read the plan's Status block, the ES-DE patch and package, the Deck scripts' plan and display rule, and the integration and visual harnesses' own text
+        fileset = lib.fileset.unions [ ../../../btrc.toml ../../../btrc.lock ../../../input_codes_abi.h ../../../PLAN.md ../../../src ../../../tests ../../../config ../../../packaging ];  # the specs read the plan's Status block, the ES-DE patch and package, the Deck scripts' plan and display rule, and the integration and visual harnesses' own text
       };
       nativeBuildInputs = [ packages.btrcpy ];
       SEMU_BEZEL_TREE = "${packages.bezel-tree}/share/semu/bezel/shaders";  # the placement and layer contracts run from pinned inputs
       dontConfigure = true;
       buildPhase = ''
         export HOME="$TMPDIR"  # btrcpy writes its cache under $HOME
-        btrcpy tests/contracts/main.btrc -o contracts.c --strict-imports --no-cache --no-stdlib
+        mkdir -p build
+        ln -s ${steamPackage} build/steam-cli  # where btrc.toml names the Steam package
+        btrcpy tests/contracts/main.btrc -o contracts.c --strict-imports --no-cache
         $CC contracts.c -std=c11 -O1 -Isrc/launch -o contracts -lm
       '';
       installPhase = ''

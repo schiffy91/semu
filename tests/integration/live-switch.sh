@@ -85,7 +85,7 @@ if [ "$1" = "--build" ] || [ ! -f "$out/paths.env" ]; then  # the bundle and the
   pad=""
   if [ "${PADS:-0}" -gt 0 ]; then  # Steam's virtual pads, one per player
     btrcpy="$(nix build --no-link --print-out-paths "$source#packages.x86_64-linux.btrcpy" 2>>"$out/nix.log" | tail -1)"; gcc="$(package gcc)"
-    "$btrcpy/bin/btrcpy" --strict-imports --no-cache --no-stdlib /src/tests/visual/virtual_pad.btrc -o "$out/virtual_pad.c" >/dev/null
+    "$btrcpy/bin/btrcpy" --strict-imports --no-cache /src/tests/visual/virtual_pad.btrc -o "$out/virtual_pad.c" >/dev/null
     "$gcc/bin/gcc" -std=c11 -O1 -w -I/src/src/launch "$out/virtual_pad.c" -o "$out/virtual_pad" && pad="$out/virtual_pad"
   fi
   printf 'bundle=%s\nmesa=%s\nxvfb=%s\nxdotool=%s\nxwd=%s\nmagick=%s\nopenbox=%s\njq=%s\ninotify=%s\npad=%s\n' "$bundle" "$mesa" "$xvfb" "$xdotool" "$xwd" "$magick" "$openbox" "$jq" "$inotify" "$pad" > "$out/paths.env"

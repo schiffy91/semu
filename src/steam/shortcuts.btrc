@@ -1,7 +1,7 @@
 import Library.System.Terminal.Console;
 import Library.System.FileSystem;
 import Library.System.Platform;
-import Library.Steam.SteamShortcuts;
+import Steam.SteamShortcuts;
 import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
@@ -98,7 +98,7 @@ class SemuShortcut {  // Semu's own entry in each Steam profile; the file itself
                 }
                 if (entry == null) {
                     missing++;
-                    Console.log(f"{file}: no Semu shortcut ({shortcuts.entries.size()} entries)");
+                    Console.log(f"{file}: no Semu shortcut ({shortcuts.entries.length} entries)");
                 } else {
                     Console.log(f"{file}: {entry.name} -> {entry.executable} ({entry.launchUrl()})");
                 }

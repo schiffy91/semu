@@ -9,6 +9,10 @@
       url = "github:schiffy91/btrc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    steam-cli = {  # the Steam BTRC package: btrc.toml names it at build/steam-cli
+      url = "github:schiffy91/steam-cli";
+      inputs = { nixpkgs.follows = "nixpkgs"; btrc.follows = "btrc"; };
+    };
     renderer = {
       url = "path:./src/renderer";
       inputs = { nixpkgs.follows = "nixpkgs"; btrc.follows = "btrc"; };
@@ -44,7 +48,7 @@
     core-snes9x = { url = "path:./config/emulators/retroarch/cores/snes9x"; inputs.nixpkgs.follows = "nixpkgs"; };
   };
 
-  outputs = inputs@{ self, nixpkgs, btrc, renderer, retroarch, esde, ... }:
+  outputs = inputs@{ self, nixpkgs, btrc, steam-cli, renderer, retroarch, esde, ... }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-darwin" ];  # linux: desktop and Deck; darwin: the macos target and dev host
@@ -57,10 +61,12 @@
         (lib.filterAttrs (name: _: lib.hasPrefix prefix name) inputs);
       shared = {
         inherit self nixpkgs btrc renderer retroarch esde forAllSystems mkPkgs;
+        steamPackage = steam-cli.outPath;
         emulatorFlakes = byPrefix "emulator-";
         coreFlakes = byPrefix "core-";
       };
     in {
+      lib.steamPackage = shared.steamPackage;  # `make` links it at build/steam-cli
       packages = import ./packaging/nix/flake/packages.nix shared;
       apps = import ./packaging/nix/flake/apps.nix shared;
       checks = import ./packaging/nix/flake/checks.nix shared;

@@ -4,7 +4,7 @@ CC ?= cc
 CFLAGS ?= -std=c11 -O1 -Wno-unknown-warning-option -Wno-incompatible-pointer-types-discards-qualifiers -Wno-discarded-qualifiers  # BTRC passes volatile error slots
 INCLUDES := -I"$(CURDIR)/src/launch"
 LIBS ?= -lm
-TRANSPILE := $(BTRC) --strict-imports --no-cache --no-stdlib
+TRANSPILE := $(BTRC) --strict-imports --no-cache
 
 BUILD := build
 SOURCES := $(shell find src tests/contracts \( -name '*.btrc' -o -name '*.h' \) | sort)
@@ -22,14 +22,22 @@ all: build ## Build the semu CLI
 
 build: $(SEMU_BIN)
 
-$(BUILD)/semu.c: $(SOURCES)
+# Steam's shortcut file is the Steam package of schiffy91/steam-cli. btrc.toml names it at build/steam-cli:
+# a Nix build places it there, and here it is linked there from the steam-cli this repository's lock names.
+STEAM_PACKAGE := $(BUILD)/steam-cli
+
+$(STEAM_PACKAGE): flake.lock
+	@mkdir -p "$(BUILD)"
+	ln -sfn "$$(nix eval --raw --no-warn-dirty '.#lib.steamPackage')" $@
+
+$(BUILD)/semu.c: $(SOURCES) | $(STEAM_PACKAGE)
 	@mkdir -p "$(BUILD)"
 	$(TRANSPILE) "$(CURDIR)/src/semu.btrc" -o "$(CURDIR)/$@"
 
 $(SEMU_BIN): $(BUILD)/semu.c
 	$(CC) $(CFLAGS) $(INCLUDES) "$(CURDIR)/$<" -o "$(CURDIR)/$@" $(LIBS)
 
-$(BUILD)/contracts.c: $(SOURCES)
+$(BUILD)/contracts.c: $(SOURCES) | $(STEAM_PACKAGE)
 	@mkdir -p "$(BUILD)"
 	$(TRANSPILE) "$(CURDIR)/tests/contracts/main.btrc" -o "$(CURDIR)/$@"
 

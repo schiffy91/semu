@@ -1,11 +1,16 @@
 # Compile the BTRC program on its own; runtime data is a separate package.
-{ lib, stdenv, btrcpy, libxcb }:
+{ lib, stdenv, btrcpy, libxcb, steamPackage }:
 
 let
   repositoryRoot = ../..;
   programSource = lib.fileset.toSource {
     root = repositoryRoot;
-    fileset = lib.fileset.fileFilter (file: file.hasExt "btrc" || file.hasExt "h") (repositoryRoot + "/src");
+    fileset = lib.fileset.unions [
+      (repositoryRoot + "/btrc.toml")  # names the Steam package, and binds input_codes_abi.h
+      (repositoryRoot + "/btrc.lock")
+      (repositoryRoot + "/input_codes_abi.h")
+      (lib.fileset.fileFilter (file: file.hasExt "btrc" || file.hasExt "h") (repositoryRoot + "/src"))
+    ];
   };
   # Linux: the supervisor's optional X key adapter dlopens libxcb from its store path, which also
   # keeps it in the closure (the same libxcb Mesa already ships). macOS keeps the bare sonames,
@@ -22,7 +27,9 @@ stdenv.mkDerivation {
 
   buildPhase = ''
     export HOME="$TMPDIR"  # btrcpy writes its cache under $HOME
-    btrcpy src/semu.btrc -o semu.c --strict-imports --no-cache --no-stdlib
+    mkdir -p build
+    ln -s ${steamPackage} build/steam-cli  # where btrc.toml names the Steam package
+    btrcpy src/semu.btrc -o semu.c --strict-imports --no-cache
     $CC semu.c -std=c11 -O2 -Isrc/launch ${xcbDefines} -o semu-btrc -lm
   '';
 

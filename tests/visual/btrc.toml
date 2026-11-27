@@ -1,0 +1,7 @@
+manifest-version = 1
+
+# The harness programs here are transpiled on their own, in the test containers and on the Deck, from a
+# checkout where the Steam package the root manifest names is not linked. Their own manifest keeps them
+# from needing it.
+[package]
+name = "semu_visual_harness"

@@ -59,7 +59,7 @@ if [ "$1" = "--build" ]; then
   } > "$out/paths.env"
   mkdir -p "$out/tools"
   work="$(mktemp -d)"
-  "$btrcpy/bin/btrcpy" --strict-imports --no-cache --no-stdlib /src/tests/visual/virtual_pad.btrc -o "$work/virtual_pad.c" >/dev/null
+  "$btrcpy/bin/btrcpy" --strict-imports --no-cache /src/tests/visual/virtual_pad.btrc -o "$work/virtual_pad.c" >/dev/null
   "$gcc/bin/gcc" -std=c11 -O1 -w -I/src/src/launch "$work/virtual_pad.c" -o "$out/tools/virtual_pad"
   if [ -n "${SEMU_BASELINE_REV:-}" ]; then  # the old RetroArch profile in a copy of today's config, for comparison only
     cp -R /src/config "$out/baseline-config"

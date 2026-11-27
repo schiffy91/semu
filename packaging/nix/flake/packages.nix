@@ -2,7 +2,7 @@
 # Development outputs (the compiler, the CLI, the bezel tree) exist on every system; the product
 # (bundle, emulators) where it runs: Linux, and macOS for the macos target. The bubblewrap
 # release is Linux only.
-{ btrc, renderer, retroarch, esde, emulatorFlakes, coreFlakes, forAllSystems, mkPkgs, ... }:
+{ btrc, steamPackage, renderer, retroarch, esde, emulatorFlakes, coreFlakes, forAllSystems, mkPkgs, ... }:
 
 forAllSystems (system:
   let
@@ -10,7 +10,7 @@ forAllSystems (system:
     lib = pkgs.lib;
     repositoryRoot = ../../..;
     btrcpy = btrc.packages.${system}.btrcpy;
-    semuProgram = pkgs.callPackage ../semu_program.nix { inherit btrcpy; };
+    semuProgram = pkgs.callPackage ../semu_program.nix { inherit btrcpy steamPackage; };
     semuSource = pkgs.callPackage ../semu_source.nix { };
     semuCli = pkgs.callPackage ../semu_cli.nix { inherit semuProgram semuSource; };
     bezelTree = pkgs.callPackage ../bezel_tree.nix { inherit repositoryRoot; };
