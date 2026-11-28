@@ -23,10 +23,10 @@ class SemuModMover {
         return f"error {failure}";
     }
 
-    class long device(string path, bool follow) {  // -1 when there is nothing there
-        var found = FileSystem.inspect(path, follow);
-        if (found == null) { return -1; }
-        return (long)found.device();
+    class long device(string path, bool follow) {  // -1 when the requested device cannot be read
+        string target = follow ? FileSystem.realPath(path) : path;
+        var found = FileSystem.inspectExact(target);
+        return found.ok() ? (long)found.value().device() : -1;
     }
 
     class string nearestExisting(string path) {  // the closest ancestor (or PATH itself) that exists, followed through links like ~/Drive

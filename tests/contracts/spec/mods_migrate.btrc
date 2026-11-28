@@ -63,9 +63,8 @@ class ModsSpecMigrateBed {  // the owner's old trees in a scratch emulation root
     class string side(string pair, int which) { return Strings.split(pair, ">").get(which); }
 
     class long inode(string path) {  // of the entry itself, never of what a link names; -1 when there is nothing there
-        var found = FileSystem.inspect(path);
-        if (found == null) { return -1; }
-        return (long)found.inode();
+        var found = FileSystem.inspectExact(path);
+        return found.ok() ? (long)found.value().inode() : -1;
     }
 
     public string inodes(int which) {  // the six entries' inodes in the old trees (0) or the library (1), comma-separated
@@ -171,6 +170,10 @@ class ModsSpecMigrate {
         FileSystem.mkdirp(PathTools.join(linked.bed.fixture.scratch, "real"));
         FileSystem.symlink(PathTools.join(linked.bed.fixture.scratch, "real"), PathTools.join(linked.bed.fixture.scratch, "Drive"));
         linked.owner();
+        string loop = PathTools.join(linked.bed.fixture.scratch, "loop");
+        FileSystem.symlink(loop, loop);
+        contract.expect(SemuModMover.device(loop, false) == SemuModMover.device(linked.bed.fixture.scratch, true), "a link has the device of its directory");
+        contract.expect(SemuModMover.device(loop, true) == -1 && ModsSpecMigrateBed.inode(PathTools.join(loop, "entry")) == -1, "following a link loop reports an unknown identity");
         string elsewhere = PathTools.join(linked.bed.fixture.scratch, "elsewhere");
         ModsSpecTree.write(PathTools.join(elsewhere, "0004000000099900/code.ips"), "PATCH-elsewhere");
         rename(linked.old("Lime3DS/data/load/mods"), linked.old("Lime3DS/data/load/mods-aside"));
