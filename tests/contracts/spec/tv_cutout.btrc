@@ -15,7 +15,6 @@
 // run over the PS1's whole curved edge at 1280x800 and 1920x1080; the shader must carry exactly them.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

@@ -5,7 +5,6 @@
 // player 1 holds the target's default pad exactly as device_identities name it and the others none.
 // Player 1 always plays: with no pad assigned it keeps that default pad.
 
-import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../model.btrc;
 import ../resolve.btrc;

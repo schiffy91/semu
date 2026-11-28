@@ -7,7 +7,6 @@
 // a dropped bottom or right side, or a picture always the opening, moved the editor's 3DS touch lip with tests green).
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 

@@ -1,7 +1,6 @@
 // RetroArch production spec: exact config keys, hotkeys, patches and hooks the rewrite must keep.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

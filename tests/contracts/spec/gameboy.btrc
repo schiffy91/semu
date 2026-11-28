@@ -1,7 +1,6 @@
 // Game Boy spec: display, shader and bezel inventory, pinned assets, input, and the 12-case visual matrix.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

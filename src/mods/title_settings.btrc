@@ -4,7 +4,6 @@
 // files are Semu's: rewritten while the title keeps its entry, removed once it has none.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../resolve.btrc;
 import ./kind.btrc;

@@ -9,7 +9,6 @@
 // (Dreamcast - Clean), the PS2 (PS2 - Clean) and the GameCube and Wii (no preset of his: the PS2's), Sharp CRT one press
 // away as sharp.
 
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

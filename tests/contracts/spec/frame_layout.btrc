@@ -5,7 +5,6 @@
 // VI's analog aspect (about 1.26 on GameCube, 1008 wide on the Deck), and the 1067-wide cut showed
 // Dolphin's own black bars inside the bezel hole.
 
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/model.btrc;

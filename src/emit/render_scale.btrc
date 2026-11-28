@@ -6,7 +6,6 @@
 // at it, and the renderer keeps placing by the native size. A frame host that draws whole steps of the
 // frame itself (RetroArch) offers only the scales whose frame fits the target's screen.
 
-import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;

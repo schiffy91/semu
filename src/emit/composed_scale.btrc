@@ -5,7 +5,6 @@
 // layout of all screens. An emulator rendering at this internal resolution matches what is shown: finer is
 // thrown away, coarser is blurred up.
 
-import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../model.btrc;
 import ../resolve.btrc;

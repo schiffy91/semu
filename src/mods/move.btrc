@@ -8,7 +8,6 @@ import Library.System.Process;
 import ../lib/paths.btrc;
 
 #include <errno.h>
-#include "semu_file_identity.h"
 #include "semu_rename.h"
 
 class SemuModMover {
@@ -24,7 +23,11 @@ class SemuModMover {
         return f"error {failure}";
     }
 
-    class long device(string path, bool follow) { return semu_file_device(path, follow ? 1 : 0); }  // -1 when there is nothing there
+    class long device(string path, bool follow) {  // -1 when there is nothing there
+        var found = FileSystem.inspect(path, follow);
+        if (found == null) { return -1; }
+        return (long)found.device();
+    }
 
     class string nearestExisting(string path) {  // the closest ancestor (or PATH itself) that exists, followed through links like ~/Drive
         string current = SemuPaths.normalize(path);

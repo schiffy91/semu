@@ -12,7 +12,6 @@
 #include "semu_evdev.h"
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

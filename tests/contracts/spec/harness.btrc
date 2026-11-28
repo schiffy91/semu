@@ -1,7 +1,6 @@
 // Harness spec: the Deck scripts keep the argv of an emulator that dies early, and the multi-disc code keeps the naming contract.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/renderer/action_abi.btrc;
 import ../../../src/renderer/variant_keys.btrc;

@@ -1,7 +1,6 @@
 // Steam Input spec: the Deck binding table, its icons, the RetroArch pad autoconfig and one chord vocabulary.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

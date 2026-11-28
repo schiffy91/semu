@@ -7,7 +7,6 @@
 // multiple, where it locks the game to the screen. The Deck harnesses play the sound into a null sink by default.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 

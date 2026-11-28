@@ -2,8 +2,6 @@
 #include "semu_evdev.h"
 #include "semu_x11.h"
 
-import Library.Core.Text.Strings;
-
 #define SEMU_SUPERVISOR_DEVICES 64
 #define SEMU_SUPERVISOR_KEYS 768
 #define SEMU_SUPERVISOR_RESCAN_TICKS 200

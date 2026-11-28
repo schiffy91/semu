@@ -5,7 +5,6 @@
 // through a linked folder in state; the settings group follows what is installed.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/model.btrc;

@@ -3,7 +3,6 @@
 // state and clear of its seeds, its profile files and each other, settings groups that exist, and a library
 // that the save folders, the state root and the ROM and BIOS folders never hold.
 
-import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;

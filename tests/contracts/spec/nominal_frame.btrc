@@ -9,7 +9,6 @@
 #include <string.h>
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/renderer/renderer_abi.btrc;

@@ -7,7 +7,6 @@
 // (the 3DS touch screen beside a 3x main at 1080p is 2x, was 1x behind the end margins), and every layout's
 // rectangles at 1280x800 and 1920x1080 are pinned, centred as a pair or with the main centred alone.
 
-import Library.Core.Text.Strings;
 import Library.System.FileSystem;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
@@ -45,7 +44,7 @@ class DualLayoutSpecContract {
     }
 
     class int frameWidth(Fixture fixture, string package, int areaHeight) {  // the package's frame.width, a fraction of the height, as the renderer rounds it
-        JSONValue bezel = JSONValue.parse(Path.readAll(PathTools.join(fixture.project, "config/bezels/" + package + "/bezel.json")));
+        JSONValue bezel = Path.readJSON(PathTools.join(fixture.project, "config/bezels/" + package + "/bezel.json"));
         double fraction = atof(SemuJson.textAt(bezel, "frame.width"));
         return (int)(fraction * (double)areaHeight + 0.5);
     }

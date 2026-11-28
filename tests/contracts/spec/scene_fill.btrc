@@ -11,7 +11,6 @@
 // the Deck), and the editor's copy of all of it matches the renderer's.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

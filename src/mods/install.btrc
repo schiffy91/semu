@@ -5,7 +5,6 @@
 // manifest lists are ever removed.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../model.btrc;
 import ../resolve.btrc;

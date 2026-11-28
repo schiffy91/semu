@@ -1,7 +1,6 @@
 // Playlist spec: each emulator gets an .m3u in a form it opens, and its playlist arguments survive any folder name.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ./standalone.btrc;
 import ./flycast_config.btrc;

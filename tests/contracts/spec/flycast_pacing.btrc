@@ -8,7 +8,6 @@
 // display runs, so a case sees what the owner sees, and the Deck cases measure Sonic Adventure there.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ./emulator_osd.btrc;

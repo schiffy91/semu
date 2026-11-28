@@ -3,7 +3,6 @@
 // made or a link someone else made is never touched.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 
 class SemuModRecord {

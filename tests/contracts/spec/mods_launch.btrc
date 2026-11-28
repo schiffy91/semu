@@ -6,7 +6,6 @@
 // of a game with a pack; Ryujinx boots the highest update in switch/updates. Library and ROMs are scratch.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

@@ -5,7 +5,6 @@
 #include <string.h>
 #include "semu_evdev.h"
 
-import Library.Core.Text.Strings;
 import ./input_state.btrc;
 
 class SemuFaceLayout {  // xpad-ordered pads report their top face button as BTN_WEST

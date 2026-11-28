@@ -7,7 +7,6 @@
 // draws that file. Records: 86 slot 1 opens the page (reserved 3 rows rewritten), 0 returns to the
 // menu, -1 when the game takes one player; 84 slot the pad (-1 none), reserved the player.
 
-import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 import ../lib/settings.btrc;
 import ../renderer/action_abi.btrc;

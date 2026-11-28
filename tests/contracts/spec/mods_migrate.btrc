@@ -6,7 +6,6 @@
 // Every tree is scratch (decision M6): the bed's emulation root and library are inside the fixture's scratch.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 import ../../../src/model.btrc;
@@ -23,7 +22,6 @@ import ./mods_paths.btrc;
 #include <stdio.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include "semu_file_identity.h"
 
 class ModsSpecMigrateBed {  // the owner's old trees in a scratch emulation root, the library beside them
     public StandaloneSpecBed bed;
@@ -64,7 +62,11 @@ class ModsSpecMigrateBed {  // the owner's old trees in a scratch emulation root
 
     class string side(string pair, int which) { return Strings.split(pair, ">").get(which); }
 
-    class long inode(string path) { return semu_file_inode(path); }
+    class long inode(string path) {  // of the entry itself, never of what a link names; -1 when there is nothing there
+        var found = FileSystem.inspect(path);
+        if (found == null) { return -1; }
+        return (long)found.inode();
+    }
 
     public string inodes(int which) {  // the six entries' inodes in the old trees (0) or the library (1), comma-separated
         Vector<string> result = [];

@@ -5,7 +5,6 @@
 import Library.System.Terminal.Console;
 import Library.System.FileSystem;
 import Library.System.Platform;
-import Library.Core.Text.Strings;
 import ../lib/paths.btrc;
 
 class BezelPaths {
@@ -46,7 +45,7 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
         self.ready = false;
         self.failure = "";
         if (root.isEmpty() || !FileSystem.isDir(root)) { self.failure = "no bezel tree (build it with `make bezel-tree` or set SEMU_BEZEL_TREE)"; return; }
-        JSONValue manifest = JSONValue.parse(Path.readAll(PathTools.join(configRoot, "assets/bezels.json")));
+        JSONValue manifest = Path.readJSON(PathTools.join(configRoot, "assets/bezels.json"));
         JSONValue? sources = manifest == null ? null : manifest.get("upstreams");
         if (sources == null || !sources.isObject()) { self.failure = "config/assets/bezels.json has no upstreams"; return; }
         for name in sources.keys() {
@@ -72,7 +71,7 @@ class MegaBezelTree {  // the pinned slang tree and packs, as the bezel-tree pac
     }
 
     class string packFile(string configRoot, string treeRoot, string upstream, string relative) {  // one upstream file, for callers without a loaded tree
-        JSONValue manifest = JSONValue.parse(Path.readAll(PathTools.join(configRoot, "assets/bezels.json")));
+        JSONValue manifest = Path.readJSON(PathTools.join(configRoot, "assets/bezels.json"));
         JSONValue? sources = manifest == null ? null : manifest.get("upstreams");
         string pack = sources == null ? "" : SemuJsonText.at(sources.get(upstream), "pack");
         if (treeRoot.isEmpty() || pack.isEmpty()) { return ""; }

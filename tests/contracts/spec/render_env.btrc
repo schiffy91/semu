@@ -1,7 +1,6 @@
 // Render environment spec: every SEMU_RENDER_* the renderer reads is emitted for some system, and every emitted name is read.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

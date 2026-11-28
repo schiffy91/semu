@@ -3,7 +3,6 @@
 // the + Steam types (KEYPAD_PLUS) is the key each emulator binds.
 
 import Library.System.FileSystem;
-import Library.Core.Text.Strings;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;

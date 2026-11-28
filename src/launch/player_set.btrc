@@ -6,7 +6,6 @@
 // and the facts of the emulator's live switch (emulator.json controllers). SemuControllerLayouts and
 // SemuPlayersPage change it; the menu and the renderer show it.
 
-import Library.Core.Text.Strings;
 import ../lib/json.btrc;
 import ../lib/paths.btrc;
 import ../model.btrc;
