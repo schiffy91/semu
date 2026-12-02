@@ -21,106 +21,46 @@ static inline void* __btrc_safe_calloc(size_t count, size_t size) {
     return result;
 }
 
-typedef struct __btrc_string_entry {
-    char* value;
-    size_t references;
-    /* Byte length, cached by the first length query of a long string (0 =
-     * not yet measured). Strings are immutable once published, so the cache
-     * never goes stale; it turns every substring, length and index query on
-     * a large text from a strlen of the whole text into a table lookup. */
-    size_t length;
-    struct __btrc_string_entry* next;
-} __btrc_string_entry;
+/* One thread-local record for exceptions and managed values. */
+typedef struct {
+    /* Error-return exception state (docs/design/error-return-exceptions.md,
+     * section 2.2). error_pending is the record's first field: a function that
+     * can observe an error loads the record's address once and tests the flag
+     * through it. foreign_wait counts the frames of this thread that are
+     * inside a call whose callee may be foreign and that test the flag when it
+     * returns. native_entry_depth is non-zero while a thread entry owns this
+     * thread's managed state. */
+    int error_pending;
+    int foreign_wait;
+    int native_entry_depth;
+    char error_msg[1024];
+    int arc_topology_depth;
+    int arc_draining;
+    int arc_stripe;
+    void* arc_deferred_head;
+    void* arc_deferred_tail;
+    void (*abandon_drain_callback)(void);
+    void** abandon_queue;
+    int abandon_count;
+    int abandon_cap;
+} __btrc_tls_record;
+static _Thread_local __btrc_tls_record __btrc_tls;
 
-static __btrc_string_entry* __btrc_string_inline_buckets[64] = {0};
-static __btrc_string_entry** __btrc_string_buckets =
-    __btrc_string_inline_buckets;
-static size_t __btrc_string_bucket_count = 64;
-
-static atomic_flag __btrc_string_lock = ATOMIC_FLAG_INIT;
-
-static inline void __btrc_string_registry_lock(void) {
-    unsigned int delay = 1;
-    while (atomic_flag_test_and_set_explicit(
-            &__btrc_string_lock, memory_order_acquire)) {
-        for (unsigned int spin = 0; spin < delay; spin++) {
-            atomic_signal_fence(memory_order_seq_cst);
-        }
-        if (delay < 1024) delay *= 2;
+static inline void __btrc_copy_error_message(
+        char* destination, size_t capacity, const char* source) {
+    if (!destination || capacity == 0) return;
+    if (!source) {
+        destination[0] = '\0';
+        return;
     }
-}
-
-static inline void __btrc_string_registry_unlock(void) {
-    atomic_flag_clear_explicit(&__btrc_string_lock, memory_order_release);
-}
-
-static inline size_t __btrc_string_hash(const char* value, size_t buckets) {
-    uintptr_t bits = (uintptr_t)(const void*)value;
-    bits ^= bits >> 17;
-    bits *= (uintptr_t)0xed5ad4bbU;
-    bits ^= bits >> 11;
-    return (size_t)(bits % (uintptr_t)buckets);
-}
-
-static inline __btrc_string_entry** __btrc_string_slot(const char* value) {
-    size_t index = __btrc_string_hash(value, __btrc_string_bucket_count);
-    __btrc_string_entry** slot = &__btrc_string_buckets[index];
-    while (*slot && (*slot)->value != value) slot = &(*slot)->next;
-    return slot;
-}
-
-static size_t __btrc_string_entry_count = 0;
-
-static inline char* __btrc_string_retain(const char* value) {
-    if (!value) return NULL;
-    __btrc_string_registry_lock();
-    if (__btrc_string_bucket_count != 0) {
-        __btrc_string_entry* entry = *__btrc_string_slot(value);
-        if (entry) {
-            if (entry->references == SIZE_MAX) {
-                __btrc_string_registry_unlock();
-                fprintf(stderr, "btrc: string reference overflow\n");
-                exit(1);
-            }
-            entry->references++;
-        }
-    }
-    __btrc_string_registry_unlock();
-    return (char*)value;
-}
-
-static inline void __btrc_string_release(const char* value) {
-    if (!value) return;
-    __btrc_string_entry* removed = NULL;
-    __btrc_string_entry** retired_buckets = NULL;
-    __btrc_string_registry_lock();
-    __btrc_string_entry** slot = __btrc_string_slot(value);
-    __btrc_string_entry* entry = *slot;
-    if (entry && entry->references > 1) {
-        entry->references--;
-    } else if (entry) {
-        *slot = entry->next;
-        removed = entry;
-        __btrc_string_entry_count--;
-        if (__btrc_string_entry_count == 0
-                && __btrc_string_buckets != __btrc_string_inline_buckets) {
-            retired_buckets = __btrc_string_buckets;
-            __btrc_string_buckets = __btrc_string_inline_buckets;
-            __btrc_string_bucket_count = 64;
-            memset(__btrc_string_inline_buckets, 0,
-                sizeof(__btrc_string_inline_buckets));
-        }
-    }
-    __btrc_string_registry_unlock();
-    if (removed) {
-        free(removed->value);
-        free(removed);
-    }
-    free(retired_buckets);
+    size_t length = 0;
+    while (length < capacity - 1 && source[length] != '\0') length++;
+    memmove(destination, source, length);
+    destination[length] = '\0';
 }
 
 /* Type-erased ARC metadata shared by ownership paths. */
-typedef int __btrc_arc_count;
+typedef _Atomic int __btrc_arc_count;
 typedef struct __btrc_arc_type __btrc_arc_type;
 typedef struct __btrc_arc_incoming __btrc_arc_incoming;
 typedef enum {
@@ -132,12 +72,15 @@ typedef struct __btrc_arc_header {
     __btrc_arc_count rc;
     __btrc_arc_count edge_rc;
     /* One current incoming-edge owner, or self as a full-snapshot sentinel. */
-    void* live_witness;
+    _Atomic(void*) live_witness;
     const __btrc_arc_type* type;
     __btrc_arc_incoming* incoming;
     void* deferred_next;
     unsigned char suppress_hook;
-    __btrc_arc_state state;
+    _Atomic unsigned char in_suspects;
+    /* Bit 15: per-object edge spinlock; bits 0..14: active witness-walk pins. */
+    _Atomic unsigned short pin_lock;
+    _Atomic int state;
 } __btrc_arc_header;
 struct __btrc_arc_incoming {
     void* owner;
@@ -169,6 +112,27 @@ struct __btrc_arc_type {
     size_t interface_count;
 };
 
+/* Error-return exceptions (docs/design/error-return-exceptions.md). A throw
+ * sets the calling thread's pending flag and its message, both fields of the
+ * thread-local record __btrc_tls, and returns; the statement after a call that
+ * can leave the flag set tests it. This is the only function that sets the
+ * flag. A raise while an error is already pending is dropped: the first error
+ * wins. */
+#ifndef __BTRC_COLD_NOINLINE
+#if defined(__GNUC__) || defined(__clang__)
+#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))
+#else
+#define __BTRC_COLD_NOINLINE
+#endif
+#endif
+static __BTRC_COLD_NOINLINE void __btrc_error_raise(const char* message) {
+    if (__btrc_tls.error_pending) return;
+    __btrc_copy_error_message(
+        __btrc_tls.error_msg, sizeof __btrc_tls.error_msg,
+        message ? message : "Unknown exception");
+    __btrc_tls.error_pending = 1;
+}
+
 typedef struct SemuRendererLoaderState SemuRendererLoaderState;
 typedef struct SemuRendererLoader SemuRendererLoader;
 
@@ -197,7 +161,7 @@ int semu_render_post_ui_gl(void* frame);
 void semu_render_context_invalidate_gl(unsigned long long contextGeneration);
 
 static SemuRendererLoaderState SemuRendererLoaded;
-static const __btrc_arc_type __btrc_SemuRendererLoader_arc_type = {NULL, SemuRendererLoader_destroy, NULL, NULL, NULL, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRendererLoader_arc_type = {NULL, SemuRendererLoader_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
 
 void SemuRendererLoader_init(SemuRendererLoader* self) {
     self->__arc.rc = 1;
@@ -233,22 +197,31 @@ void SemuRendererLoader_load(void) {
     if (library == NULL) {
         FILE* __btrc_call_operand_1;
         char* __btrc_call_operand_2;
-        char* __btrc_kept_operand_3;
-        char* __btrc_released_operand_4;
-        char* __btrc_call_operand_5;
-        int __btrc_call_result_6;
-        (void)(((__btrc_call_operand_1 = stderr), (__btrc_call_operand_2 = "semu-renderer-loader: %s; frames pass through\n"), __btrc_string_retain(__btrc_call_operand_2), (__btrc_kept_operand_3 = __btrc_call_operand_2), (__btrc_call_operand_5 = dlerror()), (__btrc_call_result_6 = fprintf(__btrc_call_operand_1, __btrc_call_operand_2, __btrc_call_operand_5)), (__btrc_released_operand_4 = __btrc_kept_operand_3), (__btrc_kept_operand_3 = NULL), __btrc_string_release(__btrc_released_operand_4), __btrc_call_result_6));
+        char* __btrc_call_operand_3;
+        int __btrc_call_result_4;
+        (void)((__btrc_call_operand_1 = stderr));
+        (void)((__btrc_call_operand_2 = "semu-renderer-loader: %s; frames pass through\n"));
+        (void)((__btrc_call_operand_3 = dlerror()));
+        (void)((__btrc_call_result_4 = fprintf(__btrc_call_operand_1, __btrc_call_operand_2, __btrc_call_operand_3)));
+        (void)(__btrc_call_result_4);
         return;
     }
-    (void)((SemuRendererLoaded.game = dlsym(library, "semu_render_game_gl")));
-    (void)((SemuRendererLoaded.postUserInterface = dlsym(library, "semu_render_post_ui_gl")));
-    (void)((SemuRendererLoaded.invalidate = dlsym(library, "semu_render_context_invalidate_gl")));
+    void* __btrc_call_result_5;
+    (void)((__btrc_call_result_5 = dlsym(library, "semu_render_game_gl")));
+    (void)((SemuRendererLoaded.game = __btrc_call_result_5));
+    void* __btrc_call_result_6;
+    (void)((__btrc_call_result_6 = dlsym(library, "semu_render_post_ui_gl")));
+    (void)((SemuRendererLoaded.postUserInterface = __btrc_call_result_6));
+    void* __btrc_call_result_7;
+    (void)((__btrc_call_result_7 = dlsym(library, "semu_render_context_invalidate_gl")));
+    (void)((SemuRendererLoaded.invalidate = __btrc_call_result_7));
     if (((SemuRendererLoaded.game == NULL) || (SemuRendererLoaded.postUserInterface == NULL)) || (SemuRendererLoaded.invalidate == NULL)) {
         (void)(fprintf(stderr, "semu-renderer-loader: %s lacks the ABI 3 entry points; frames pass through\n", path));
         (void)((SemuRendererLoaded.game = NULL));
         (void)((SemuRendererLoaded.postUserInterface = NULL));
         (void)((SemuRendererLoaded.invalidate = NULL));
     }
+    return;
 }
 
 int SemuRendererLoader_frame(void* entry, void* frame) {
@@ -257,17 +230,23 @@ int SemuRendererLoader_frame(void* entry, void* frame) {
     }
     __btrc_fn_ZQfk2t21_b6_696e74p0n0o0a0q0k0t23_b8_766f6964p1n0o0a0q0k0 call;
     (void)(memcpy((&call), (&entry), sizeof(call)));
-    return call(frame);
+    int __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = call(frame)));
+    return __btrc_call_result_1;
 }
 
 int semu_render_game_gl(void* frame) {
     (void)(SemuRendererLoader_load());
-    return SemuRendererLoader_frame(SemuRendererLoaded.game, frame);
+    int __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRendererLoader_frame(SemuRendererLoaded.game, frame)));
+    return __btrc_call_result_1;
 }
 
 int semu_render_post_ui_gl(void* frame) {
     (void)(SemuRendererLoader_load());
-    return SemuRendererLoader_frame(SemuRendererLoaded.postUserInterface, frame);
+    int __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRendererLoader_frame(SemuRendererLoaded.postUserInterface, frame)));
+    return __btrc_call_result_1;
 }
 
 void semu_render_context_invalidate_gl(unsigned long long contextGeneration) {
@@ -278,5 +257,6 @@ void semu_render_context_invalidate_gl(unsigned long long contextGeneration) {
     __btrc_fn_ZQfk2t23_b8_766f6964p0n0o0a0q0k0t52_b36_756e7369676e6564206c6f6e67206c6f6e67p0n0o0a0q0k0 call;
     (void)(memcpy((&call), (&SemuRendererLoaded.invalidate), sizeof(call)));
     (void)(call(contextGeneration));
+    return;
 }
 

@@ -10,6 +10,17 @@ let
       (repositoryRoot + "/btrc.lock")
       (repositoryRoot + "/input_codes_abi.h")
       (lib.fileset.fileFilter (file: file.hasExt "btrc" || file.hasExt "h") (repositoryRoot + "/src"))
+      # btrc validates every module named in [[native.bindings]], including contract test modules.
+      (repositoryRoot + "/tests/contracts/main.btrc")
+      (repositoryRoot + "/tests/contracts/spec/input_delivery.btrc")
+      (repositoryRoot + "/tests/contracts/spec/input_devices.btrc")
+      (repositoryRoot + "/tests/contracts/spec/menu_modal.btrc")
+      (repositoryRoot + "/tests/contracts/spec/visual_cycle.btrc")
+      (repositoryRoot + "/tests/contracts/main.btrc")
+      (repositoryRoot + "/tests/contracts/spec/input_delivery.btrc")
+      (repositoryRoot + "/tests/contracts/spec/input_devices.btrc")
+      (repositoryRoot + "/tests/contracts/spec/menu_modal.btrc")
+      (repositoryRoot + "/tests/contracts/spec/visual_cycle.btrc")
     ];
   };
   # Linux: the supervisor's optional X key adapter dlopens libxcb from its store path, which also

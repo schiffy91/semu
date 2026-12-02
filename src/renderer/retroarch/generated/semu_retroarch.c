@@ -15,6 +15,7 @@
 #include <libretro.h>
 #include <semu_renderer.h>
 #define semuRetroArchGeometry() (&video_state_get_ptr()->av_info.geometry)
+#include <stdatomic.h>
 
 static inline void* __btrc_safe_calloc(size_t count, size_t size) {
     if (size != 0 && count > SIZE_MAX / size) { fprintf(stderr, "btrc: calloc size overflow\n"); exit(1); }
@@ -115,8 +116,46 @@ static inline int __btrc_mod_g_real(long double a, long double b) {
     float: __btrc_mod_g_real, double: __btrc_mod_g_real, \
     long double: __btrc_mod_g_real)((a), (b)))
 
+/* One thread-local record for exceptions and managed values. */
+typedef struct {
+    /* Error-return exception state (docs/design/error-return-exceptions.md,
+     * section 2.2). error_pending is the record's first field: a function that
+     * can observe an error loads the record's address once and tests the flag
+     * through it. foreign_wait counts the frames of this thread that are
+     * inside a call whose callee may be foreign and that test the flag when it
+     * returns. native_entry_depth is non-zero while a thread entry owns this
+     * thread's managed state. */
+    int error_pending;
+    int foreign_wait;
+    int native_entry_depth;
+    char error_msg[1024];
+    int arc_topology_depth;
+    int arc_draining;
+    int arc_stripe;
+    void* arc_deferred_head;
+    void* arc_deferred_tail;
+    void (*abandon_drain_callback)(void);
+    void** abandon_queue;
+    int abandon_count;
+    int abandon_cap;
+} __btrc_tls_record;
+static _Thread_local __btrc_tls_record __btrc_tls;
+
+static inline void __btrc_copy_error_message(
+        char* destination, size_t capacity, const char* source) {
+    if (!destination || capacity == 0) return;
+    if (!source) {
+        destination[0] = '\0';
+        return;
+    }
+    size_t length = 0;
+    while (length < capacity - 1 && source[length] != '\0') length++;
+    memmove(destination, source, length);
+    destination[length] = '\0';
+}
+
 /* Type-erased ARC metadata shared by ownership paths. */
-typedef int __btrc_arc_count;
+typedef _Atomic int __btrc_arc_count;
 typedef struct __btrc_arc_type __btrc_arc_type;
 typedef struct __btrc_arc_incoming __btrc_arc_incoming;
 typedef enum {
@@ -128,12 +167,15 @@ typedef struct __btrc_arc_header {
     __btrc_arc_count rc;
     __btrc_arc_count edge_rc;
     /* One current incoming-edge owner, or self as a full-snapshot sentinel. */
-    void* live_witness;
+    _Atomic(void*) live_witness;
     const __btrc_arc_type* type;
     __btrc_arc_incoming* incoming;
     void* deferred_next;
     unsigned char suppress_hook;
-    __btrc_arc_state state;
+    _Atomic unsigned char in_suspects;
+    /* Bit 15: per-object edge spinlock; bits 0..14: active witness-walk pins. */
+    _Atomic unsigned short pin_lock;
+    _Atomic int state;
 } __btrc_arc_header;
 struct __btrc_arc_incoming {
     void* owner;
@@ -164,6 +206,27 @@ struct __btrc_arc_type {
     const __btrc_interface_entry* interfaces;
     size_t interface_count;
 };
+
+/* Error-return exceptions (docs/design/error-return-exceptions.md). A throw
+ * sets the calling thread's pending flag and its message, both fields of the
+ * thread-local record __btrc_tls, and returns; the statement after a call that
+ * can leave the flag set tests it. This is the only function that sets the
+ * flag. A raise while an error is already pending is dropped: the first error
+ * wins. */
+#ifndef __BTRC_COLD_NOINLINE
+#if defined(__GNUC__) || defined(__clang__)
+#define __BTRC_COLD_NOINLINE __attribute__((cold, noinline))
+#else
+#define __BTRC_COLD_NOINLINE
+#endif
+#endif
+static __BTRC_COLD_NOINLINE void __btrc_error_raise(const char* message) {
+    if (__btrc_tls.error_pending) return;
+    __btrc_copy_error_message(
+        __btrc_tls.error_msg, sizeof __btrc_tls.error_msg,
+        message ? message : "Unknown exception");
+    __btrc_tls.error_pending = 1;
+}
 
 typedef struct SemuRetroArchSurface SemuRetroArchSurface;
 typedef struct SemuRetroArchSurfaceContract SemuRetroArchSurfaceContract;
@@ -319,8 +382,8 @@ void video_driver_semu_pointer_clear(bool requireRelease);
 void video_driver_semu_pointer_sample(int16_t screenX, int16_t screenY, bool pressed, bool allowed);
 bool video_driver_semu_pointer_snapshot(unsigned int id, int16_t* value);
 
-static const __btrc_arc_type __btrc_SemuRetroArchComposite_arc_type = {NULL, SemuRetroArchComposite_destroy, NULL, NULL, NULL, NULL, 0};
-static const __btrc_arc_type __btrc_SemuRetroArchCoreAxis_arc_type = {NULL, SemuRetroArchCoreAxis_destroy, NULL, NULL, NULL, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRetroArchComposite_arc_type = {NULL, SemuRetroArchComposite_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRetroArchCoreAxis_arc_type = {NULL, SemuRetroArchCoreAxis_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
 static int SEMU_RETROARCH_LAYOUT_SINGLE = 1;
 static int SEMU_RETROARCH_LAYOUT_VERTICAL = 2;
 static int SEMU_RETROARCH_WIDTHS_INDEPENDENT = 1;
@@ -328,16 +391,16 @@ static int SEMU_RETROARCH_WIDTHS_EQUAL = 2;
 static int SEMU_RETROARCH_GEOMETRY_POSITIVE = 1;
 static int SEMU_RETROARCH_GEOMETRY_UNIFORM_INTEGER_SCALE = 2;
 static int SEMU_RETROARCH_GEOMETRY_EXACT_NATIVE = 3;
-static const __btrc_arc_type __btrc_SemuRetroArchSurfaceModel_arc_type = {NULL, SemuRetroArchSurfaceModel_destroy, NULL, NULL, NULL, NULL, 0};
-static const __btrc_arc_type __btrc_SemuCursorPolicy_arc_type = {NULL, SemuCursorPolicy_destroy, NULL, NULL, NULL, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRetroArchSurfaceModel_arc_type = {NULL, SemuRetroArchSurfaceModel_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
+static const __btrc_arc_type __btrc_SemuCursorPolicy_arc_type = {NULL, SemuCursorPolicy_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
 static SemuRetroArchSurfaceContract SemuRetroArchSurfaces;
 static SemuRetroArchPointerRuntime SemuRetroArchPointer;
 static int SemuRetroArchDebug = (-1);
 static unsigned long long SemuRetroArchNextContextGeneration;
 static unsigned long long SemuRetroArchActiveContextGeneration;
-static const __btrc_arc_type __btrc_SemuRetroArchGeneration_arc_type = {NULL, SemuRetroArchGeneration_destroy, NULL, NULL, NULL, NULL, 0};
-static const __btrc_arc_type __btrc_SemuRetroArchFrameBridge_arc_type = {NULL, SemuRetroArchFrameBridge_destroy, NULL, NULL, NULL, NULL, 0};
-static const __btrc_arc_type __btrc_SemuRetroArchPointerBridge_arc_type = {NULL, SemuRetroArchPointerBridge_destroy, NULL, NULL, NULL, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRetroArchGeneration_arc_type = {NULL, SemuRetroArchGeneration_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRetroArchFrameBridge_arc_type = {NULL, SemuRetroArchFrameBridge_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
+static const __btrc_arc_type __btrc_SemuRetroArchPointerBridge_arc_type = {NULL, SemuRetroArchPointerBridge_destroy, NULL, NULL, __btrc_error_raise, NULL, 0};
 
 void SemuRetroArchComposite_init(SemuRetroArchComposite* self) {
     self->__arc.rc = 1;
@@ -422,18 +485,28 @@ bool SemuRetroArchCoreAxis_declared(SemuRetroArchSurfaceContract* contract, int 
 }
 
 float SemuRetroArchCoreAxis_column(SemuRetroArchSurfaceContract* contract, int surface, float normalized) {
-    if (!SemuRetroArchCoreAxis_declared(contract, surface)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchCoreAxis_declared(contract, surface)));
+    if (!__btrc_call_result_1) {
         return 0.0f;
     }
-    float __btrc_call_operand_1;
     float __btrc_call_operand_2;
     float __btrc_call_operand_3;
-    float __btrc_call_result_4;
-    return ((__btrc_call_operand_1 = ((float)SemuRetroArchComposite_width(contract))), (__btrc_call_operand_2 = ((float)contract->surfaces[surface].native_width)), (__btrc_call_operand_3 = normalized), (__btrc_call_result_4 = SemuRetroArchCoreAxis_x(__btrc_call_operand_1, __btrc_call_operand_2, __btrc_call_operand_3)), __btrc_call_result_4);
+    float __btrc_call_operand_4;
+    float __btrc_call_result_5;
+    unsigned int __btrc_call_result_6;
+    (void)((__btrc_call_result_6 = SemuRetroArchComposite_width(contract)));
+    (void)((__btrc_call_operand_2 = ((float)__btrc_call_result_6)));
+    (void)((__btrc_call_operand_3 = ((float)contract->surfaces[surface].native_width)));
+    (void)((__btrc_call_operand_4 = normalized));
+    (void)((__btrc_call_result_5 = SemuRetroArchCoreAxis_x(__btrc_call_operand_2, __btrc_call_operand_3, __btrc_call_operand_4)));
+    return __btrc_call_result_5;
 }
 
 float SemuRetroArchCoreAxis_row(SemuRetroArchSurfaceContract* contract, int surface, float normalized) {
-    if (!SemuRetroArchCoreAxis_declared(contract, surface)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchCoreAxis_declared(contract, surface)));
+    if (!__btrc_call_result_1) {
         return 0.0f;
     }
     unsigned int before = 0u;
@@ -443,12 +516,19 @@ float SemuRetroArchCoreAxis_row(SemuRetroArchSurfaceContract* contract, int surf
             (void)((before = (before + contract->surfaces[index].native_height)));
         }
     }
-    float __btrc_call_operand_1;
     float __btrc_call_operand_2;
     float __btrc_call_operand_3;
     float __btrc_call_operand_4;
-    float __btrc_call_result_5;
-    return ((__btrc_call_operand_1 = ((float)before)), (__btrc_call_operand_2 = ((float)contract->surfaces[surface].native_height)), (__btrc_call_operand_3 = ((float)SemuRetroArchComposite_height(contract))), (__btrc_call_operand_4 = normalized), (__btrc_call_result_5 = SemuRetroArchCoreAxis_y(__btrc_call_operand_1, __btrc_call_operand_2, __btrc_call_operand_3, __btrc_call_operand_4)), __btrc_call_result_5);
+    float __btrc_call_operand_5;
+    float __btrc_call_result_6;
+    (void)((__btrc_call_operand_2 = ((float)before)));
+    (void)((__btrc_call_operand_3 = ((float)contract->surfaces[surface].native_height)));
+    unsigned int __btrc_call_result_7;
+    (void)((__btrc_call_result_7 = SemuRetroArchComposite_height(contract)));
+    (void)((__btrc_call_operand_4 = ((float)__btrc_call_result_7)));
+    (void)((__btrc_call_operand_5 = normalized));
+    (void)((__btrc_call_result_6 = SemuRetroArchCoreAxis_y(__btrc_call_operand_2, __btrc_call_operand_3, __btrc_call_operand_4, __btrc_call_operand_5)));
+    return __btrc_call_result_6;
 }
 
 void SemuRetroArchSurfaceModel_init(SemuRetroArchSurfaceModel* self) {
@@ -544,7 +624,20 @@ bool SemuRetroArchSurfaceModel_load(SemuRetroArchSurfaceContract* contract) {
             unsigned int* __btrc_call_operand_10;
             unsigned int* __btrc_call_operand_11;
             bool __btrc_call_result_12;
-            if ((!((__btrc_call_operand_5 = contract->surfaces[index].id), (__btrc_call_operand_6 = sizeof(contract->surfaces[index].id)), (__btrc_call_operand_7 = getenv(idName)), (__btrc_call_result_8 = SemuRetroArchSurfaceModel_copyId(__btrc_call_operand_5, __btrc_call_operand_6, __btrc_call_operand_7)), __btrc_call_result_8)) || (!((__btrc_call_operand_9 = getenv(nativeName)), (__btrc_call_operand_10 = (&contract->surfaces[index].native_width)), (__btrc_call_operand_11 = (&contract->surfaces[index].native_height)), (__btrc_call_result_12 = SemuRetroArchSurfaceModel_parseNative(__btrc_call_operand_9, __btrc_call_operand_10, __btrc_call_operand_11)), __btrc_call_result_12))) {
+            bool __btrc_cond_value_13;
+            (void)((__btrc_call_operand_5 = contract->surfaces[index].id));
+            (void)((__btrc_call_operand_6 = sizeof(contract->surfaces[index].id)));
+            (void)((__btrc_call_operand_7 = getenv(idName)));
+            (void)((__btrc_call_result_8 = SemuRetroArchSurfaceModel_copyId(__btrc_call_operand_5, __btrc_call_operand_6, __btrc_call_operand_7)));
+            __btrc_cond_value_13 = (!(!(!__btrc_call_result_8)));
+            if (!__btrc_cond_value_13) {
+                (void)((__btrc_call_operand_9 = getenv(nativeName)));
+                (void)((__btrc_call_operand_10 = (&contract->surfaces[index].native_width)));
+                (void)((__btrc_call_operand_11 = (&contract->surfaces[index].native_height)));
+                (void)((__btrc_call_result_12 = SemuRetroArchSurfaceModel_parseNative(__btrc_call_operand_9, __btrc_call_operand_10, __btrc_call_operand_11)));
+                __btrc_cond_value_13 = (!(!(!__btrc_call_result_12)));
+            }
+            if (__btrc_cond_value_13) {
                 return false;
             }
         }
@@ -584,7 +677,16 @@ bool SemuRetroArchSurfaceModel_validatesDual(SemuRetroArchSurfaceContract* contr
     if (contract->geometry_policy != SEMU_RETROARCH_GEOMETRY_UNIFORM_INTEGER_SCALE) {
         return false;
     }
-    return (SemuRetroArchSurfaceModel_scaledPair(geometry->base_width, geometry->base_height, width, height) && SemuRetroArchSurfaceModel_scaledPair(frameWidth, frameHeight, width, height));
+    bool __btrc_cond_value_1;
+    bool __btrc_call_result_2;
+    (void)((__btrc_call_result_2 = SemuRetroArchSurfaceModel_scaledPair(geometry->base_width, geometry->base_height, width, height)));
+    __btrc_cond_value_1 = (!(!__btrc_call_result_2));
+    if (__btrc_cond_value_1) {
+        bool __btrc_call_result_3;
+        (void)((__btrc_call_result_3 = SemuRetroArchSurfaceModel_scaledPair(frameWidth, frameHeight, width, height)));
+        __btrc_cond_value_1 = (!(!__btrc_call_result_3));
+    }
+    return __btrc_cond_value_1;
 }
 
 void SemuRetroArchSurfaceModel_fill(struct SemuRenderSurfaceGl* surface, int x, int y, int width, int height, int nativeWidth, int nativeHeight, int origin) {
@@ -612,7 +714,9 @@ bool SemuRetroArchSurfaceModel_partition(SemuRetroArchSurfaceContract* contract,
         (void)(SemuRetroArchSurfaceModel_fill((&frame->surfaces[0]), viewportX, viewportY, viewportWidth, viewportHeight, nativeWidth, nativeHeight, SEMU_RENDER_ORIGIN_BOTTOM_LEFT));
         return true;
     }
-    if (!SemuRetroArchSurfaceModel_validatesDual(contract, geometry, frameWidth, frameHeight)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchSurfaceModel_validatesDual(contract, geometry, frameWidth, frameHeight)));
+    if (!__btrc_call_result_1) {
         return false;
     }
     unsigned int totalHeight = SemuRetroArchComposite_height(contract);
@@ -643,17 +747,25 @@ bool SemuRetroArchSurfaceModel_mappedSurface(SemuRetroArchSurfaceContract* contr
 }
 
 float SemuRetroArchSurfaceModel_coreX(SemuRetroArchSurfaceContract* contract, struct SemuRenderPointerResult* result) {
-    if (!SemuRetroArchSurfaceModel_mappedSurface(contract, result)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchSurfaceModel_mappedSurface(contract, result)));
+    if (!__btrc_call_result_1) {
         return 0.0f;
     }
-    return SemuRetroArchCoreAxis_column(contract, result->surface_index, result->normalized_x);
+    float __btrc_call_result_2;
+    (void)((__btrc_call_result_2 = SemuRetroArchCoreAxis_column(contract, result->surface_index, result->normalized_x)));
+    return __btrc_call_result_2;
 }
 
 float SemuRetroArchSurfaceModel_coreY(SemuRetroArchSurfaceContract* contract, struct SemuRenderPointerResult* result) {
-    if (!SemuRetroArchSurfaceModel_mappedSurface(contract, result)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchSurfaceModel_mappedSurface(contract, result)));
+    if (!__btrc_call_result_1) {
         return 0.0f;
     }
-    return SemuRetroArchCoreAxis_row(contract, result->surface_index, result->normalized_y);
+    float __btrc_call_result_2;
+    (void)((__btrc_call_result_2 = SemuRetroArchCoreAxis_row(contract, result->surface_index, result->normalized_y)));
+    return __btrc_call_result_2;
 }
 
 void SemuCursorPolicy_init(SemuCursorPolicy* self) {
@@ -688,6 +800,7 @@ void SemuCursorPolicy_fill(int touchIndex, bool allowed, int screenX, int screen
     (void)(((*cursorX) = (shown ? screenX : 0)));
     (void)(((*cursorY) = (shown ? screenY : 0)));
     (void)(((*cursorPressed) = ((shown && pressed) ? 1 : 0)));
+    return;
 }
 
 bool SemuCursorPolicy_fresh(int serial, int* consumed) {
@@ -767,7 +880,9 @@ unsigned long long SemuRetroArchGeneration_next(unsigned long long generation) {
 uint64_t SemuRetroArchGeneration_create(void) {
     (void)(SemuRetroArchSurfaceModel_load((&SemuRetroArchSurfaces)));
     (void)(semuRetroArchContextLock(video_state_get_ptr()));
-    (void)((SemuRetroArchNextContextGeneration = SemuRetroArchGeneration_next(SemuRetroArchNextContextGeneration)));
+    unsigned long long __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchGeneration_next(SemuRetroArchNextContextGeneration)));
+    (void)((SemuRetroArchNextContextGeneration = __btrc_call_result_1));
     (void)((SemuRetroArchActiveContextGeneration = SemuRetroArchNextContextGeneration));
     uint64_t generation = ((uint64_t)SemuRetroArchActiveContextGeneration);
     (void)(semuRetroArchContextUnlock(video_state_get_ptr()));
@@ -775,7 +890,9 @@ uint64_t SemuRetroArchGeneration_create(void) {
 }
 
 bool SemuRetroArchGeneration_active(uint64_t generation) {
-    if (!SemuRetroArchGeneration_lockActive(generation)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchGeneration_lockActive(generation)));
+    if (!__btrc_call_result_1) {
         return false;
     }
     (void)(SemuRetroArchGeneration_unlockActive());
@@ -793,6 +910,7 @@ bool SemuRetroArchGeneration_lockActive(uint64_t generation) {
 
 void SemuRetroArchGeneration_unlockActive(void) {
     (void)(semuRetroArchContextUnlock(video_state_get_ptr()));
+    return;
 }
 
 void SemuRetroArchGeneration_retire(uint64_t generation) {
@@ -801,6 +919,7 @@ void SemuRetroArchGeneration_retire(uint64_t generation) {
         (void)((SemuRetroArchActiveContextGeneration = 0ULL));
     }
     (void)(semuRetroArchContextUnlock(video_state_get_ptr()));
+    return;
 }
 
 void SemuRetroArchFrameBridge_init(SemuRetroArchFrameBridge* self) {
@@ -829,6 +948,7 @@ void SemuRetroArchFrameBridge_cursor(struct SemuRenderFrameGl* frame) {
     (void)(semuRetroArchDisplayLock(video_state_get_ptr()));
     (void)(SemuCursorPolicy_fill(SemuRetroArchSurfaces.touch_index, (SemuRetroArchPointer.hover_allowed != 0), ((int)SemuRetroArchPointer.hover_x), ((int)SemuRetroArchPointer.hover_y), (SemuRetroArchPointer.hover_pressed != 0), false, frame->framebuffer_width, frame->framebuffer_height, (&frame->cursor.visible), (&frame->cursor.x), (&frame->cursor.y), (&frame->cursor.pressed)));
     (void)(semuRetroArchDisplayUnlock(video_state_get_ptr()));
+    return;
 }
 
 bool SemuRetroArchFrameBridge_build(struct SemuRenderFrameGl* frame, uint64_t frameId, unsigned int framebuffer, unsigned int colorBuffer, int framebufferWidth, int framebufferHeight, int viewportX, int viewportY, int viewportWidth, int viewportHeight, unsigned int frameWidth, unsigned int frameHeight, bool libretroRunning, bool menuAlive, __btrc_fn_ZQfk2t23_b8_766f6964p1n0o0a0q0k0t23_b8_63686172p1n0o0a0q1k0 getProc, uint64_t contextGeneration) {
@@ -837,7 +957,21 @@ bool SemuRetroArchFrameBridge_build(struct SemuRenderFrameGl* frame, uint64_t fr
     }
     (void)(memset(frame, 0, sizeof(struct SemuRenderFrameGl)));
     (void)(((void)menuAlive));
-    if (((((((((((((((((!libretroRunning) || (((unsigned long long)frameId) == ((unsigned long long)0u))) || (framebufferWidth < 1)) || (framebufferHeight < 1)) || (viewportX < 0)) || (viewportY < 0)) || (viewportWidth < 1)) || (viewportHeight < 1)) || (viewportWidth > framebufferWidth)) || (viewportHeight > framebufferHeight)) || (viewportX > (framebufferWidth - viewportWidth))) || (viewportY > (framebufferHeight - viewportHeight))) || (frameWidth < 1u)) || (frameHeight < 1u)) || (getProc == ((__btrc_fn_ZQfk2t23_b8_766f6964p1n0o0a0q0k0t23_b8_63686172p1n0o0a0q1k0)0))) || (!SemuRetroArchGeneration_active(contextGeneration))) || (!SemuRetroArchSurfaceModel_load((&SemuRetroArchSurfaces)))) {
+    bool __btrc_cond_value_1;
+    bool __btrc_cond_value_2;
+    __btrc_cond_value_2 = (!(!(((((((((((((((!libretroRunning) || (((unsigned long long)frameId) == ((unsigned long long)0u))) || (framebufferWidth < 1)) || (framebufferHeight < 1)) || (viewportX < 0)) || (viewportY < 0)) || (viewportWidth < 1)) || (viewportHeight < 1)) || (viewportWidth > framebufferWidth)) || (viewportHeight > framebufferHeight)) || (viewportX > (framebufferWidth - viewportWidth))) || (viewportY > (framebufferHeight - viewportHeight))) || (frameWidth < 1u)) || (frameHeight < 1u)) || (getProc == ((__btrc_fn_ZQfk2t23_b8_766f6964p1n0o0a0q0k0t23_b8_63686172p1n0o0a0q1k0)0)))));
+    if (!__btrc_cond_value_2) {
+        bool __btrc_call_result_3;
+        (void)((__btrc_call_result_3 = SemuRetroArchGeneration_active(contextGeneration)));
+        __btrc_cond_value_2 = (!(!(!__btrc_call_result_3)));
+    }
+    __btrc_cond_value_1 = (!(!__btrc_cond_value_2));
+    if (!__btrc_cond_value_1) {
+        bool __btrc_call_result_4;
+        (void)((__btrc_call_result_4 = SemuRetroArchSurfaceModel_load((&SemuRetroArchSurfaces))));
+        __btrc_cond_value_1 = (!(!(!__btrc_call_result_4)));
+    }
+    if (__btrc_cond_value_1) {
         return false;
     }
     (void)((frame->abi = SEMU_RENDER_ABI_GL));
@@ -852,17 +986,27 @@ bool SemuRetroArchFrameBridge_build(struct SemuRenderFrameGl* frame, uint64_t fr
     (void)((frame->get_proc = getProc));
     (void)((frame->context_generation = contextGeneration));
     (void)(SemuRetroArchFrameBridge_cursor(frame));
-    SemuRetroArchSurfaceContract* __btrc_call_operand_1;
-    struct SemuRenderFrameGl* __btrc_call_operand_2;
-    struct retro_game_geometry* __btrc_call_operand_3;
-    int __btrc_call_operand_4;
-    int __btrc_call_operand_5;
-    int __btrc_call_operand_6;
-    int __btrc_call_operand_7;
-    unsigned int __btrc_call_operand_8;
-    unsigned int __btrc_call_operand_9;
-    bool __btrc_call_result_10;
-    return ((__btrc_call_operand_1 = (&SemuRetroArchSurfaces)), (__btrc_call_operand_2 = frame), (__btrc_call_operand_3 = semuRetroArchGeometry()), (__btrc_call_operand_4 = viewportX), (__btrc_call_operand_5 = viewportY), (__btrc_call_operand_6 = viewportWidth), (__btrc_call_operand_7 = viewportHeight), (__btrc_call_operand_8 = frameWidth), (__btrc_call_operand_9 = frameHeight), (__btrc_call_result_10 = SemuRetroArchSurfaceModel_partition(__btrc_call_operand_1, __btrc_call_operand_2, __btrc_call_operand_3, __btrc_call_operand_4, __btrc_call_operand_5, __btrc_call_operand_6, __btrc_call_operand_7, __btrc_call_operand_8, __btrc_call_operand_9)), __btrc_call_result_10);
+    SemuRetroArchSurfaceContract* __btrc_call_operand_5;
+    struct SemuRenderFrameGl* __btrc_call_operand_6;
+    struct retro_game_geometry* __btrc_call_operand_7;
+    int __btrc_call_operand_8;
+    int __btrc_call_operand_9;
+    int __btrc_call_operand_10;
+    int __btrc_call_operand_11;
+    unsigned int __btrc_call_operand_12;
+    unsigned int __btrc_call_operand_13;
+    bool __btrc_call_result_14;
+    (void)((__btrc_call_operand_5 = (&SemuRetroArchSurfaces)));
+    (void)((__btrc_call_operand_6 = frame));
+    (void)((__btrc_call_operand_7 = semuRetroArchGeometry()));
+    (void)((__btrc_call_operand_8 = viewportX));
+    (void)((__btrc_call_operand_9 = viewportY));
+    (void)((__btrc_call_operand_10 = viewportWidth));
+    (void)((__btrc_call_operand_11 = viewportHeight));
+    (void)((__btrc_call_operand_12 = frameWidth));
+    (void)((__btrc_call_operand_13 = frameHeight));
+    (void)((__btrc_call_result_14 = SemuRetroArchSurfaceModel_partition(__btrc_call_operand_5, __btrc_call_operand_6, __btrc_call_operand_7, __btrc_call_operand_8, __btrc_call_operand_9, __btrc_call_operand_10, __btrc_call_operand_11, __btrc_call_operand_12, __btrc_call_operand_13)));
+    return __btrc_call_result_14;
 }
 
 void SemuRetroArchPointerBridge_init(SemuRetroArchPointerBridge* self) {
@@ -898,7 +1042,9 @@ bool SemuRetroArchPointerBridge_sameMap(struct SemuRenderPointerMap* first, stru
     {
         int index = 0;
         for (; (index < first->surface_count); ((void)(index++))) {
-            if (!SemuRetroArchPointerBridge_sameSurface((&first->surfaces[index]), (&second->surfaces[index]))) {
+            bool __btrc_call_result_1;
+            (void)((__btrc_call_result_1 = SemuRetroArchPointerBridge_sameSurface((&first->surfaces[index]), (&second->surfaces[index]))));
+            if (!__btrc_call_result_1) {
                 return false;
             }
         }
@@ -909,7 +1055,9 @@ bool SemuRetroArchPointerBridge_sameMap(struct SemuRenderPointerMap* first, stru
 void SemuRetroArchPointerBridge_clear(bool requireRelease) {
     (void)(semuRetroArchDisplayLock(video_state_get_ptr()));
     if ((((SemuRetroArchPointer.map_pointer != ((__btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0)0)) || (SemuRetroArchPointer.captured != 0)) || (SemuRetroArchPointer.down != 0)) || ((SemuRetroArchPointer.release_required == 0) && requireRelease)) {
-        (void)((SemuRetroArchPointer.map_generation = SemuRetroArchGeneration_next(SemuRetroArchPointer.map_generation)));
+        unsigned long long __btrc_call_result_1;
+        (void)((__btrc_call_result_1 = SemuRetroArchGeneration_next(SemuRetroArchPointer.map_generation)));
+        (void)((SemuRetroArchPointer.map_generation = __btrc_call_result_1));
     }
     (void)(memset((&SemuRetroArchPointer.map), 0, sizeof(struct SemuRenderPointerMap)));
     (void)((SemuRetroArchPointer.map_pointer = ((__btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0)0)));
@@ -919,10 +1067,18 @@ void SemuRetroArchPointerBridge_clear(bool requireRelease) {
     (void)((SemuRetroArchPointer.release_required = ((((SemuRetroArchPointer.release_required != 0) || requireRelease) || (SemuRetroArchPointer.down != 0)) ? 1 : 0)));
     (void)((SemuRetroArchPointer.down = 0));
     (void)(semuRetroArchDisplayUnlock(video_state_get_ptr()));
+    return;
 }
 
 bool SemuRetroArchPointerBridge_valid(struct SemuRenderFrameGl* frame, bool applied) {
-    if ((((((((!applied) || (frame == NULL)) || (((void*)frame->map_pointer) == NULL)) || (!SemuRetroArchSurfaceModel_load((&SemuRetroArchSurfaces)))) || (SemuRetroArchSurfaces.touch_index < 0)) || (((unsigned int)frame->pointer_map.abi) != ((unsigned int)SEMU_RENDER_ABI_GL))) || (frame->pointer_map.frame_id != frame->frame_id)) || (frame->pointer_map.surface_count != SemuRetroArchSurfaces.count)) {
+    bool __btrc_cond_value_1;
+    __btrc_cond_value_1 = (!(!(((!applied) || (frame == NULL)) || (((void*)frame->map_pointer) == NULL))));
+    if (!__btrc_cond_value_1) {
+        bool __btrc_call_result_2;
+        (void)((__btrc_call_result_2 = SemuRetroArchSurfaceModel_load((&SemuRetroArchSurfaces))));
+        __btrc_cond_value_1 = (!(!(!__btrc_call_result_2)));
+    }
+    if ((((__btrc_cond_value_1 || (SemuRetroArchSurfaces.touch_index < 0)) || (((unsigned int)frame->pointer_map.abi) != ((unsigned int)SEMU_RENDER_ABI_GL))) || (frame->pointer_map.frame_id != frame->frame_id)) || (frame->pointer_map.surface_count != SemuRetroArchSurfaces.count)) {
         return false;
     }
     {
@@ -937,18 +1093,31 @@ bool SemuRetroArchPointerBridge_valid(struct SemuRenderFrameGl* frame, bool appl
 }
 
 void SemuRetroArchPointerBridge_publish(struct SemuRenderFrameGl* frame, bool applied) {
-    if (!SemuRetroArchPointerBridge_valid(frame, applied)) {
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchPointerBridge_valid(frame, applied)));
+    if (!__btrc_call_result_1) {
         (void)(SemuRetroArchPointerBridge_clear(false));
         return;
     }
-    if (!SemuRetroArchGeneration_lockActive(frame->context_generation)) {
+    bool __btrc_call_result_2;
+    (void)((__btrc_call_result_2 = SemuRetroArchGeneration_lockActive(frame->context_generation)));
+    if (!__btrc_call_result_2) {
         (void)(SemuRetroArchPointerBridge_clear(false));
         return;
     }
     (void)(semuRetroArchDisplayLock(video_state_get_ptr()));
-    bool changed = ((((SemuRetroArchPointer.map_pointer != frame->map_pointer) || (SemuRetroArchPointer.context_generation != frame->context_generation)) || (SemuRetroArchPointer.touch_index != SemuRetroArchSurfaces.touch_index)) || (!SemuRetroArchPointerBridge_sameMap((&SemuRetroArchPointer.map), (&frame->pointer_map))));
+    bool __btrc_cond_value_3;
+    __btrc_cond_value_3 = (!(!(((SemuRetroArchPointer.map_pointer != frame->map_pointer) || (SemuRetroArchPointer.context_generation != frame->context_generation)) || (SemuRetroArchPointer.touch_index != SemuRetroArchSurfaces.touch_index))));
+    if (!__btrc_cond_value_3) {
+        bool __btrc_call_result_4;
+        (void)((__btrc_call_result_4 = SemuRetroArchPointerBridge_sameMap((&SemuRetroArchPointer.map), (&frame->pointer_map))));
+        __btrc_cond_value_3 = (!(!(!__btrc_call_result_4)));
+    }
+    bool changed = __btrc_cond_value_3;
     if (changed) {
-        (void)((SemuRetroArchPointer.map_generation = SemuRetroArchGeneration_next(SemuRetroArchPointer.map_generation)));
+        unsigned long long __btrc_call_result_5;
+        (void)((__btrc_call_result_5 = SemuRetroArchGeneration_next(SemuRetroArchPointer.map_generation)));
+        (void)((SemuRetroArchPointer.map_generation = __btrc_call_result_5));
         if (SemuRetroArchPointer.down != 0) {
             (void)((SemuRetroArchPointer.release_required = 1));
         }
@@ -961,6 +1130,7 @@ void SemuRetroArchPointerBridge_publish(struct SemuRenderFrameGl* frame, bool ap
     (void)((SemuRetroArchPointer.touch_index = SemuRetroArchSurfaces.touch_index));
     (void)(semuRetroArchDisplayUnlock(video_state_get_ptr()));
     (void)(SemuRetroArchGeneration_unlockActive());
+    return;
 }
 
 bool SemuRetroArchPointerBridge_screenPixel(int16_t coordinate, int extent, float* pixel) {
@@ -1023,7 +1193,14 @@ void SemuRetroArchPointerBridge_sample(int16_t screenX, int16_t screenY, bool pr
     struct SemuRenderPointerResult result;
     (void)(memset((&result), 0, sizeof(struct SemuRenderPointerResult)));
     bool mapped = false;
-    bool mapAvailable = ((((allowed && (mapPointer != ((__btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0)0))) && (touchIndex >= 0)) && (touchIndex < map.surface_count)) && SemuRetroArchGeneration_active(contextGeneration));
+    bool __btrc_cond_value_1;
+    __btrc_cond_value_1 = (!(!(((allowed && (mapPointer != ((__btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0)0))) && (touchIndex >= 0)) && (touchIndex < map.surface_count))));
+    if (__btrc_cond_value_1) {
+        bool __btrc_call_result_2;
+        (void)((__btrc_call_result_2 = SemuRetroArchGeneration_active(contextGeneration)));
+        __btrc_cond_value_1 = (!(!__btrc_call_result_2));
+    }
+    bool mapAvailable = __btrc_cond_value_1;
     if ((mapAvailable && pressed) && (releaseRequired == 0)) {
         struct SemuRenderPointerQuery query;
         (void)(memset((&query), 0, sizeof(struct SemuRenderPointerQuery)));
@@ -1035,10 +1212,27 @@ void SemuRetroArchPointerBridge_sample(int16_t screenX, int16_t screenY, bool pr
         (void)((query.origin = SEMU_RENDER_ORIGIN_TOP_LEFT));
         (void)((query.surface_index = touchIndex));
         (void)((query.clamp = ((wasCaptured != 0) ? 1 : 0)));
-        int __btrc_call_operand_1;
-        int __btrc_call_operand_2;
-        bool __btrc_call_result_3;
-        (void)((mapped = (((((SemuRetroArchPointerBridge_screenPixel(screenX, query.viewport_width, (&query.x)) && SemuRetroArchPointerBridge_screenPixel(screenY, query.viewport_height, (&query.y))) && ((__btrc_call_operand_1 = mapPointer((&map), (&query), (&result))), (__btrc_call_operand_2 = SEMU_RENDER_POINTER_MAPPED), (__btrc_call_result_3 = (__btrc_call_operand_1 == __btrc_call_operand_2)), __btrc_call_result_3)) && (result.surface_index == touchIndex)) && (result.native_width == map.surfaces[touchIndex].native_width)) && (result.native_height == map.surfaces[touchIndex].native_height))));
+        int __btrc_call_operand_3;
+        int __btrc_call_operand_4;
+        bool __btrc_call_result_5;
+        bool __btrc_cond_value_6;
+        bool __btrc_cond_value_7;
+        bool __btrc_call_result_8;
+        (void)((__btrc_call_result_8 = SemuRetroArchPointerBridge_screenPixel(screenX, query.viewport_width, (&query.x))));
+        __btrc_cond_value_7 = (!(!__btrc_call_result_8));
+        if (__btrc_cond_value_7) {
+            bool __btrc_call_result_9;
+            (void)((__btrc_call_result_9 = SemuRetroArchPointerBridge_screenPixel(screenY, query.viewport_height, (&query.y))));
+            __btrc_cond_value_7 = (!(!__btrc_call_result_9));
+        }
+        __btrc_cond_value_6 = (!(!__btrc_cond_value_7));
+        if (__btrc_cond_value_6) {
+            (void)((__btrc_call_operand_3 = mapPointer((&map), (&query), (&result))));
+            (void)((__btrc_call_operand_4 = SEMU_RENDER_POINTER_MAPPED));
+            (void)((__btrc_call_result_5 = (__btrc_call_operand_3 == __btrc_call_operand_4)));
+            __btrc_cond_value_6 = (!(!__btrc_call_result_5));
+        }
+        (void)((mapped = (((__btrc_cond_value_6 && (result.surface_index == touchIndex)) && (result.native_width == map.surfaces[touchIndex].native_width)) && (result.native_height == map.surfaces[touchIndex].native_height))));
     }
     int nextCaptured = wasCaptured;
     int nextDown = wasDown;
@@ -1070,8 +1264,16 @@ void SemuRetroArchPointerBridge_sample(int16_t screenX, int16_t screenY, bool pr
     int16_t count = 0;
     int16_t offscreen = 1;
     if ((pressed && (nextCaptured != 0)) && mapped) {
-        (void)((x = SemuRetroArchPointerBridge_libretroCoordinate(SemuRetroArchSurfaceModel_coreX((&SemuRetroArchSurfaces), (&result)))));
-        (void)((y = SemuRetroArchPointerBridge_libretroCoordinate(SemuRetroArchSurfaceModel_coreY((&SemuRetroArchSurfaces), (&result)))));
+        float __btrc_call_result_10;
+        (void)((__btrc_call_result_10 = SemuRetroArchSurfaceModel_coreX((&SemuRetroArchSurfaces), (&result))));
+        int16_t __btrc_call_result_11;
+        (void)((__btrc_call_result_11 = SemuRetroArchPointerBridge_libretroCoordinate(__btrc_call_result_10)));
+        (void)((x = __btrc_call_result_11));
+        float __btrc_call_result_12;
+        (void)((__btrc_call_result_12 = SemuRetroArchSurfaceModel_coreY((&SemuRetroArchSurfaces), (&result))));
+        int16_t __btrc_call_result_13;
+        (void)((__btrc_call_result_13 = SemuRetroArchPointerBridge_libretroCoordinate(__btrc_call_result_12)));
+        (void)((y = __btrc_call_result_13));
         (void)((isPressed = 1));
         (void)((count = 1));
         (void)((offscreen = 0));
@@ -1079,12 +1281,21 @@ void SemuRetroArchPointerBridge_sample(int16_t screenX, int16_t screenY, bool pr
     if ((nextDown != 0) && (wasDown == 0)) {
         (void)(SemuRetroArchPointerBridge_logPress(screenX, screenY, (((int)isPressed) != ((int)0)), (&result), x, y));
     }
-    bool contextLocked = ((contextGeneration != 0ULL) && SemuRetroArchGeneration_lockActive(contextGeneration));
+    bool __btrc_cond_value_14;
+    __btrc_cond_value_14 = (!(!(contextGeneration != 0ULL)));
+    if (__btrc_cond_value_14) {
+        bool __btrc_call_result_15;
+        (void)((__btrc_call_result_15 = SemuRetroArchGeneration_lockActive(contextGeneration)));
+        __btrc_cond_value_14 = (!(!__btrc_call_result_15));
+    }
+    bool contextLocked = __btrc_cond_value_14;
     (void)(semuRetroArchDisplayLock(video_state_get_ptr()));
-    __btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0 __btrc_fn_left_4;
-    __btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0 __btrc_fn_right_5;
-    bool stable = (((contextLocked && (SemuRetroArchPointer.map_generation == mapGeneration)) && ((__btrc_fn_left_4 = SemuRetroArchPointer.map_pointer), (__btrc_fn_right_5 = mapPointer), (__btrc_fn_left_4 == __btrc_fn_right_5))) && (SemuRetroArchPointer.context_generation == contextGeneration));
-    (void)((SemuRetroArchPointer.snapshot_generation = SemuRetroArchGeneration_next(SemuRetroArchPointer.snapshot_generation)));
+    __btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0 __btrc_fn_left_16;
+    __btrc_fn_ZQfk4t21_b6_696e74p0n0o0a0q0k0t70_b54_7374727563742053656d7552656e646572506f696e7465724d6170p1n0o0a0q0k0t74_b58_7374727563742053656d7552656e646572506f696e7465725175657279p1n0o0a0q0k0t76_b60_7374727563742053656d7552656e646572506f696e746572526573756c74p1n0o0a0q0k0 __btrc_fn_right_17;
+    bool stable = (((contextLocked && (SemuRetroArchPointer.map_generation == mapGeneration)) && ((__btrc_fn_left_16 = SemuRetroArchPointer.map_pointer), (__btrc_fn_right_17 = mapPointer), (__btrc_fn_left_16 == __btrc_fn_right_17))) && (SemuRetroArchPointer.context_generation == contextGeneration));
+    unsigned long long __btrc_call_result_18;
+    (void)((__btrc_call_result_18 = SemuRetroArchGeneration_next(SemuRetroArchPointer.snapshot_generation)));
+    (void)((SemuRetroArchPointer.snapshot_generation = __btrc_call_result_18));
     (void)((SemuRetroArchPointer.snapshot_valid = ((((SemuRetroArchSurfaces.loaded != 0) && (SemuRetroArchSurfaces.valid != 0)) && (SemuRetroArchSurfaces.touch_index >= 0)) ? 1 : 0)));
     (void)((SemuRetroArchPointer.x = 0));
     (void)((SemuRetroArchPointer.y = 0));
@@ -1112,6 +1323,7 @@ void SemuRetroArchPointerBridge_sample(int16_t screenX, int16_t screenY, bool pr
     if (contextLocked) {
         (void)(SemuRetroArchGeneration_unlockActive());
     }
+    return;
 }
 
 bool SemuRetroArchPointerBridge_snapshot(unsigned int id, int16_t* value) {
@@ -1158,7 +1370,9 @@ bool SemuRetroArchPointerBridge_snapshot(unsigned int id, int16_t* value) {
 }
 
 uint64_t video_driver_semu_context_created(void) {
-    return SemuRetroArchGeneration_create();
+    uint64_t __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchGeneration_create()));
+    return __btrc_call_result_1;
 }
 
 void video_driver_semu_context_destroying(uint64_t contextGeneration) {
@@ -1168,25 +1382,33 @@ void video_driver_semu_context_destroying(uint64_t contextGeneration) {
     (void)(SemuRetroArchGeneration_retire(contextGeneration));
     (void)(semu_render_context_invalidate_gl(contextGeneration));
     (void)(SemuRetroArchPointerBridge_clear(true));
+    return;
 }
 
 bool video_driver_semu_build_frame_gl(struct SemuRenderFrameGl* frame, uint64_t frameId, unsigned int framebuffer, unsigned int colorBuffer, int framebufferWidth, int framebufferHeight, int viewportX, int viewportY, int viewportWidth, int viewportHeight, unsigned int frameWidth, unsigned int frameHeight, bool libretroRunning, bool menuAlive, __btrc_fn_ZQfk2t23_b8_766f6964p1n0o0a0q0k0t23_b8_63686172p1n0o0a0q1k0 getProc, uint64_t contextGeneration) {
-    return SemuRetroArchFrameBridge_build(frame, frameId, framebuffer, colorBuffer, framebufferWidth, framebufferHeight, viewportX, viewportY, viewportWidth, viewportHeight, frameWidth, frameHeight, libretroRunning, menuAlive, getProc, contextGeneration);
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchFrameBridge_build(frame, frameId, framebuffer, colorBuffer, framebufferWidth, framebufferHeight, viewportX, viewportY, viewportWidth, viewportHeight, frameWidth, frameHeight, libretroRunning, menuAlive, getProc, contextGeneration)));
+    return __btrc_call_result_1;
 }
 
 void video_driver_semu_publish_pointer(struct SemuRenderFrameGl* frame, bool applied) {
     (void)(SemuRetroArchPointerBridge_publish(frame, applied));
+    return;
 }
 
 void video_driver_semu_pointer_clear(bool requireRelease) {
     (void)(SemuRetroArchPointerBridge_clear(requireRelease));
+    return;
 }
 
 void video_driver_semu_pointer_sample(int16_t screenX, int16_t screenY, bool pressed, bool allowed) {
     (void)(SemuRetroArchPointerBridge_sample(screenX, screenY, pressed, allowed));
+    return;
 }
 
 bool video_driver_semu_pointer_snapshot(unsigned int id, int16_t* value) {
-    return SemuRetroArchPointerBridge_snapshot(id, value);
+    bool __btrc_call_result_1;
+    (void)((__btrc_call_result_1 = SemuRetroArchPointerBridge_snapshot(id, value)));
+    return __btrc_call_result_1;
 }
 
