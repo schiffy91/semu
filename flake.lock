@@ -416,11 +416,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1794537146,
-        "narHash": "sha256-Wpz/7x/YWnDIBu7yj6ixe8j6fIMsidd9Y+o1PqPF3iM=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "d5cc6833999746cffdfe0598f7bc801a57b887a9",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
@@ -499,7 +499,8 @@
         "esde": "esde",
         "nixpkgs": "nixpkgs_2",
         "renderer": "renderer",
-        "retroarch": "retroarch"
+        "retroarch": "retroarch",
+        "steam-cli": "steam-cli"
       }
     },
     "source": {
@@ -906,6 +907,29 @@
         "owner": "libretro",
         "repo": "mesen",
         "rev": "0102910c39ad1a62bc3f784466f3f67ca9eae335",
+        "type": "github"
+      }
+    },
+    "steam-cli": {
+      "inputs": {
+        "btrc": [
+          "btrc"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795588470,
+        "narHash": "sha256-5HenWCwTkyx5wXjlGjkV+ZlbzFpkbdAxQIYCItsWu4o=",
+        "owner": "schiffy91",
+        "repo": "steam-cli",
+        "rev": "a18444c3330390f328a08b67d486efb0db216ce9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "schiffy91",
+        "repo": "steam-cli",
         "type": "github"
       }
     }
