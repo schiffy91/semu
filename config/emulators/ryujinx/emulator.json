@@ -126,7 +126,8 @@
       "ryujinx": {
         "use_hypervisor": "true"
       },
-      "render_vulkan": true
+      "render_vulkan": true,
+      "cursor_theme": true
     },
     "macos": {
       "executable": "${asset_root}/bin/Ryujinx",

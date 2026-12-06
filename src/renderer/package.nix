@@ -74,6 +74,14 @@ stdenv.mkDerivation {
     MAP
     $CC -shared -Wl,-soname,libsemupreload.so -Wl,--version-script=preload.map \
       semu_preload.o -L. -Wl,-rpath,$out/lib -lsemurenderer -ldl -o libsemupreload.so
+    # LD_PRELOAD shim for Xcursor-themed emulators that unhide with XUndefineCursor / None (wxGTK/Cemu).
+    btrcpy preload/semu_cursor_preload.btrc -o semu_cursor_preload.c --strict-imports --no-cache --no-stdlib --no-dce
+    $CC -c semu_cursor_preload.c -o semu_cursor_preload.o -std=c11 -O2 -fPIC -Wall -Wno-unused-function -D_GNU_SOURCE -I.
+    cat > cursor_preload.map <<'MAP'
+    { global: XDefineCursor; XUndefineCursor; XIDefineCursor; XIUndefineCursor; local: *; };
+    MAP
+    $CC -shared -Wl,-soname,libsemucursor.so -Wl,--version-script=cursor_preload.map \
+      semu_cursor_preload.o -ldl -o libsemucursor.so
     # Vulkan layer for Vulkan emulators: composes into the swapchain image at present.
     btrcpy vulkan/semu_vulkan_layer.btrc -o semu_vulkan_layer.c --strict-imports --no-cache --no-stdlib --no-dce
     $CC -c semu_vulkan_layer.c -o semu_vulkan_layer.o -std=c11 -O2 -fPIC -Wall -Wno-unused-function -Wno-incompatible-pointer-types -D_GNU_SOURCE -I. -Ipreload
@@ -98,6 +106,7 @@ stdenv.mkDerivation {
   '' else ''
     cp libsemurenderer.so "$out/lib/libsemurenderer.so"
     cp libsemupreload.so "$out/lib/libsemupreload.so"
+    cp libsemucursor.so "$out/lib/libsemucursor.so"
     cp libsemuvulkan.so "$out/lib/libsemuvulkan.so"
     mkdir -p "$out/share/vulkan/explicit_layer.d"
     cat > "$out/share/vulkan/explicit_layer.d/semu_compositor.json" <<JSON

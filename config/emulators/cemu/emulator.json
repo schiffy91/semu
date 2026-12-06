@@ -95,7 +95,8 @@
           "GDK_BACKEND": "x11"
         }
       },
-      "render_vulkan": true
+      "render_vulkan": true,
+      "cursor_theme": true
     }
   },
   "doc": {

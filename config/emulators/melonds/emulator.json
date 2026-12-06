@@ -122,6 +122,7 @@
           "${bios}"
         ]
       },
+      "cursor_theme": true,
       "render_scale": {
         "frame": "declared",
         "apply": "restart",

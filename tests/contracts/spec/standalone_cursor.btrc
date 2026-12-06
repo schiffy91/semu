@@ -108,11 +108,82 @@ class StandaloneCursorSpec {
         contract.contains(script, "[ \"$white\" = \"$arm_total\" ] && [ \"$outline\" = \"$outline_total\" ]", "the whole crosshair is there only when every arm pixel is white and every outline pixel black");
     }
 
+    class void xcursor(Contract contract, Fixture fixture) {  // Switch (Ryujinx), Wii U (Cemu) and standalone melonDS get Semu's Xcursor crosshair theme
+        string writer = StandaloneCursorText.read(fixture, "src/renderer/cursor_theme.btrc");
+        contract.contains(writer, "import ./renderer_cursor.btrc;", "the Xcursor generator imports renderer_cursor.btrc directly (single source of truth)");
+        contract.contains(writer, "RendererCursor.row(row)", "the Xcursor pixels come straight from RendererCursor.row");
+        contract.contains(writer, "RendererCursor.hotspot(scale)", "the Xcursor hotspot comes straight from RendererCursor.hotspot");
+        string packageFile = StandaloneCursorText.read(fixture, "packaging/nix/semu_cursor.nix");
+        contract.contains(packageFile, "share/icons/semu/cursors/default", "semu-cursor installs the default crosshair cursor");
+        contract.contains(packageFile, "Inherits=semu", "share/icons/default inherits semu so X11 fallbacks keep the crosshair");
+        string deckPackages = StandaloneCursorText.read(fixture, "packaging/nix/flake/packages.nix");
+        contract.contains(deckPackages, "semuCursor = pkgs.callPackage ../semu_cursor.nix", "packages.nix builds semu-cursor");
+
+        Fixture deck = Fixture("steam-deck");
+        Fixture desktop = Fixture("linux-desktop");
+        for emulatorId in ["ryujinx", "cemu", "melonds"] {
+            JSONValue platform = deck.emulatorOf(emulatorId).platform("linux");
+            contract.expect(SemuJson.boolAt(platform, "cursor_theme", false), emulatorId + " enables cursor_theme on linux");
+        }
+        contract.contains(deck.profile("melonds", "config/melonDS/melonDS.toml"), "[Mouse]\nHide = true\nHideSeconds = 3\n",
+            "standalone melonDS hides the crosshair after 3 idle seconds");
+        contract.contains(deck.profile("ryujinx", "config/Ryujinx/Config.json"), "\"hide_cursor\": 1",
+            "Ryujinx hides the crosshair on idle");
+
+        // Verify XCURSOR_PATH, XCURSOR_THEME, and XCURSOR_SIZE on Steam Deck (800p -> 30) and desktop (2160p -> 75).
+        string deckAssets = deck.plan.assetRoot;
+        string deckRoms = PathTools.join(deck.scratch, "roms");
+        FileSystem.mkdirp(PathTools.join(deckAssets, "share/icons/semu/cursors"));
+        FileSystem.writeText(PathTools.join(deckAssets, "share/icons/semu/cursors/default"), "Xcur");
+        FileSystem.mkdirp(PathTools.join(deckAssets, "lib"));
+        FileSystem.writeText(PathTools.join(deckAssets, "lib/libsemucursor.so"), "");
+        FileSystem.mkdirp(PathTools.join(deckAssets, "bin"));
+        FileSystem.writeText(PathTools.join(deckAssets, "bin/Ryujinx"), "");
+        FileSystem.writeText(PathTools.join(deckAssets, "bin/Cemu"), "");
+        FileSystem.writeText(PathTools.join(deckAssets, "bin/melonDS"), "");
+        FileSystem.mkdirp(PathTools.join(deckRoms, "switch"));
+        FileSystem.mkdirp(PathTools.join(deckRoms, "wiiu"));
+        FileSystem.mkdirp(PathTools.join(deckRoms, "nds"));
+        FileSystem.writeText(PathTools.join(deckRoms, "switch/Game.nsp"), "");
+        FileSystem.writeText(PathTools.join(deckRoms, "wiiu/Game.wua"), "");
+        FileSystem.writeText(PathTools.join(deckRoms, "nds/Game.nds"), "");
+        deck.plan.tokens.put("roms", deckRoms);
+        string deckIcons = PathTools.join(deckAssets, "share/icons");
+        string deckCursorShim = PathTools.join(deckAssets, "lib/libsemucursor.so");
+        for row in [["ryujinx", "switch", "Game.nsp"], ["cemu", "wiiu", "Game.wua"], ["melonds", "nds", "Game.nds"]] {
+            SemuLaunchPlan launch = SemuLauncher.plan(deck.model, deck.plan, row.get(0), row.get(1), "", row.get(2), SemuDiagnostics());
+            contract.expect(launch.ok(), "steam-deck " + row.get(0) + " launch resolves: " + launch.error);
+            contract.expect(launch.environment.contains("XCURSOR_PATH=" + deckIcons), "steam-deck " + row.get(0) + " points XCURSOR_PATH at bundled icons");
+            contract.expect(launch.environment.contains("XCURSOR_THEME=semu"), "steam-deck " + row.get(0) + " selects semu cursor theme");
+            contract.expect(launch.environment.contains("XCURSOR_SIZE=30"), "steam-deck " + row.get(0) + " sets XCURSOR_SIZE=30 at 800 rows");
+            contract.expect(launch.environment.contains("LD_PRELOAD=" + deckCursorShim), "steam-deck " + row.get(0) + " preloads libsemucursor.so so XUndefineCursor keeps the crosshair");
+        }
+        string desktopAssets = desktop.plan.assetRoot;
+        string desktopRoms = PathTools.join(desktop.scratch, "roms");
+        FileSystem.mkdirp(PathTools.join(desktopAssets, "share/icons/semu/cursors"));
+        FileSystem.writeText(PathTools.join(desktopAssets, "share/icons/semu/cursors/default"), "Xcur");
+        FileSystem.mkdirp(PathTools.join(desktopAssets, "bin"));
+        FileSystem.writeText(PathTools.join(desktopAssets, "bin/melonDS"), "");
+        FileSystem.mkdirp(PathTools.join(desktopRoms, "nds"));
+        FileSystem.writeText(PathTools.join(desktopRoms, "nds/Game.nds"), "");
+        desktop.plan.tokens.put("roms", desktopRoms);
+        SemuLaunchPlan desktopMelon = SemuLauncher.plan(desktop.model, desktop.plan, "melonds", "nds", "", "Game.nds", SemuDiagnostics());
+        contract.expect(desktopMelon.ok() && desktopMelon.environment.contains("XCURSOR_SIZE=75"),
+            "linux-desktop (2160 rows) scales XCURSOR_SIZE to 75 (5x)");
+
+        string cases = StandaloneCursorText.read(fixture, "tests/deck/m16-check.cases");
+        string caseText = StandaloneCursorText.between(cases, "# C5. ", "\n#\n# Items 10");
+        contract.contains(caseText, "Semu's crosshair from the bundled Xcursor theme", "m16-check.cases C5 expects Semu's crosshair on standalone melonDS");
+        contract.contains(caseText, "crosshair-1 and -2 ok", "m16-check.cases C5 requires cursor-crosshair.sh to pass");
+        contract.lacks(caseText, "crosshair-1 and -2 read FAIL", "m16-check.cases C5 no longer accepts the emulator's arrow");
+    }
+
     class void run(Contract contract, Fixture fixture) {
         StandaloneCursorSpec.index(contract);
         StandaloneCursorSpec.compose(contract, fixture);
         StandaloneCursorSpec.exports(contract, fixture);
         StandaloneCursorSpec.patch(contract, fixture);
         StandaloneCursorSpec.crosshair(contract, fixture);
+        StandaloneCursorSpec.xcursor(contract, fixture);
     }
 }

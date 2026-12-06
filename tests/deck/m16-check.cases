@@ -189,17 +189,16 @@ wii dolphin - 60 south south move:0.5,0.5 move:0.2,0.8 -- Mario Kart Wii*.wbfs
 #    no receipt, so inject.sh moves to fractions of the whole screen (its note reads "surface screen at 0,0
 #    1280x800"). Semu's melonDS profile lays the screens side by side (ScreenLayout = 2, IntegerScaling: 2x, the top
 #    screen at x 128-639 and the touch screen at x 640-1151, both y 208-591 on the Deck), so 0.70,0.50 (896,400) is
-#    the middle of the touch screen. cursor-1 and cursor-2: melonDS's own arrow at 896,400 (it shows Qt's arrow over
-#    its picture and hides it only with Mouse.Hide, which Semu leaves off; gamescope hides an idle cursor after 3 s,
-#    and the shots are 1.5 s after the pointer moves), no Semu crosshair (M16's ruling, reversible: the emulator's
-#    arrow stays where Semu draws no pointer, a touch screen needs a visible aim), so crosshair-1 and -2 read FAIL,
-#    this case's pass; no arrow at all means melonDS or gamescope hides it: say which shot. The tap lands on the
-#    touch screen in melonDS's own picture (no Semu touch.log line): the game answers it (the opening moves on to the
-#    title, or the title to the file menu). S5 left the DS at 2x, so melonDS.toml has [3D] Renderer = 1 (its OpenGL
-#    renderer, the only one that reads ScaleFactor) and [3D.GL] ScaleFactor = 2, run.log "Created a OpenGL context":
-#    the 3D at twice the DS's lines, its edges stepping one screen pixel instead of two (the VM, 2026-10-06: a
-#    quarter of the 3D's pixels differ from their 2x2 block at 2x, none at 1x), the 2D layers native, the layout the
-#    same.
+#    the middle of the touch screen. cursor-1 and cursor-2: Semu's crosshair from the bundled Xcursor theme
+#    (XCURSOR_PATH/XCURSOR_THEME=semu/XCURSOR_SIZE=30), four thin white arms with a black outline round a clear
+#    centre, 30x30 at 1280x800, its centre on the pointer; crosshair-1 and -2 ok, and no emulator arrow beside it.
+#    idle-1 and idle-2: no crosshair 5 s later (Mouse.Hide = true, HideSeconds = 3 in melonDS.toml and gamescope's
+#    --hide-cursor-delay 3000). The tap lands on the touch screen in melonDS's own picture (no Semu touch.log line):
+#    the game answers it (the opening moves on to the title, or the title to the file menu). S5 left the DS at 2x, so
+#    melonDS.toml has [3D] Renderer = 1 (its OpenGL renderer, the only one that reads ScaleFactor) and [3D.GL]
+#    ScaleFactor = 2, run.log "Created a OpenGL context": the 3D at twice the DS's lines, its edges stepping one
+#    screen pixel instead of two (the VM, 2026-10-06: a quarter of the 3D's pixels differ from their 2x2 block at 2x,
+#    none at 1x), the 2D layers native, the layout the same.
 nds melonds - 40 move:0.70,0.50 tap:0.70,0.50 -- Legend of Zelda, The - Phantom Hourglass*.zip
 #
 # Items 10 and 3, the TV cutout and the GB studio bezel (the picture track). key:ctrl+shift+b is the radial's

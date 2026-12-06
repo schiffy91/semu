@@ -15,12 +15,14 @@ forAllSystems (system:
     semuCli = pkgs.callPackage ../semu_cli.nix { inherit semuProgram semuSource; };
     bezelTree = pkgs.callPackage ../bezel_tree.nix { inherit repositoryRoot; };
     bezelLayers = pkgs.callPackage ../bezel_layers.nix { inherit repositoryRoot; };
+    semuCursor = pkgs.callPackage ../semu_cursor.nix { inherit btrcpy repositoryRoot; };
     visualAssets = import ./visual-assets.nix { inherit pkgs lib repositoryRoot; };
     development = {
       inherit btrcpy;
       semu-program = semuProgram;
       semu-source = semuSource;
       semu-cli = semuCli;
+      semu-cursor = semuCursor;
       bezel-tree = bezelTree;
       bezel-layers = bezelLayers;
       visual-assets = visualAssets.combined;  # shader presets and plates: data, so the Mac render host can use them
@@ -40,7 +42,8 @@ forAllSystems (system:
         semu = pkgs.callPackage ../semu_bundle.nix {
           inherit semuCli esDe repositoryRoot platform;
           emulatorPackages = lib.attrValues emulatorPackages ++ emulators.corePackages;
-          extraPackages = [ retroarchAutoconfig pkgs.retroarch-joypad-autoconfig semuRenderer visualAssets.combined bezelLayers ];
+          extraPackages = [ retroarchAutoconfig pkgs.retroarch-joypad-autoconfig semuRenderer visualAssets.combined bezelLayers ]
+            ++ lib.optionals (platform == "linux") [ semuCursor ];
         };
       in {
         inherit semu;

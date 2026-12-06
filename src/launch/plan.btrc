@@ -377,12 +377,13 @@ class SemuLauncher {
         SemuLauncher.stateEnvironment(launch, plan, emulator, platform);
         bool preload = SemuJson.boolAt(platform, "render_preload", false);  // GL emulator hooked at its SDL swap by libsemupreload
         bool vulkan = SemuJson.boolAt(platform, "render_vulkan", false);  // Vulkan emulator composed at present by VK_LAYER_SEMU_compositor
+        Vector<string> preloads = [];
         if (SemuJson.boolAt(platform, "render_hook", false) || preload || vulkan) {  // the renderer composes from SEMU_RENDER_*: a render_hook emulator links the loader, which loads SEMU_RENDERER_LIBRARY; the preload and Vulkan shims link the renderer
             for entry in SemuRenderEnvironment.compile(plan, system, emulatorId, stateRoot, diagnostics) { launch.environment.push(entry); }
             launch.variants = SemuRenderVariants.write(plan, system, emulatorId, stateRoot);  // every combination beside the journal, for live switching
             for entry in SemuRenderVariants.environment(launch.variants) { launch.environment.push(entry); }  // the renderer trusts only this launch's file
             string shim = PathTools.join(plan.assetRoot, "lib/libsemupreload.so");
-            if (preload && FileSystem.isFile(shim)) { launch.environment.push("LD_PRELOAD=" + shim); }
+            if (preload && FileSystem.isFile(shim)) { preloads.push(shim); }
             if (preload && plan.platform == "macos" && SemuJson.boolAt(platform, "window_shim", false)) { launch.environment.push("SEMU_WINDOW_COMPOSE=1"); }  // macOS: the window shim composes at the GL flush
             string layers = PathTools.join(plan.assetRoot, "share/vulkan/explicit_layer.d");
             string standIn = PathTools.join(plan.assetRoot, "lib/semu-vulkan");  // macOS: emulators load MoltenVK directly, so Semu's stand-in is found by name
@@ -407,6 +408,21 @@ class SemuLauncher {
             string windowShim = PathTools.join(plan.assetRoot, "lib/libsemuwindow.dylib");
             if (FileSystem.isFile(windowShim)) { launch.environment.push("DYLD_INSERT_LIBRARIES=" + windowShim); }
         }
+        if (SemuJson.boolAt(platform, "cursor_theme", false)) {  // Linux Xcursor crosshair theme (renderer_cursor.btrc) for emulators without Semu's GL cursor
+            string icons = PathTools.join(plan.assetRoot, "share/icons");
+            if (FileSystem.isFile(PathTools.join(icons, "semu/cursors/default"))) {
+                int displayHeight = SemuJson.intAt(plan.settings, "visual.display.height", 800);
+                int scale = displayHeight / 400;
+                if (scale < 1) { scale = 1; }
+                if (scale > 8) { scale = 8; }
+                launch.environment.push("XCURSOR_PATH=" + icons);
+                launch.environment.push("XCURSOR_THEME=semu");
+                launch.environment.push("XCURSOR_SIZE=" + Strings.fromInt(15 * scale));
+                string cursorShim = PathTools.join(plan.assetRoot, "lib/libsemucursor.so");
+                if (FileSystem.isFile(cursorShim)) { preloads.push(cursorShim); }  // keeps XUndefineCursor / None on Semu's crosshair
+            }
+        }
+        if (!preloads.isEmpty()) { launch.environment.push("LD_PRELOAD=" + preloads.join(":")); }
         launch.menuDrawn = SemuJson.boolAt(platform, "render_hook", false) || preload || vulkan;  // no compositor here: the menu could never be seen
         launch.chordWindowMs = plan.input == null ? 250 : plan.input.chordWindowMs();
         if (plan.input != null) { launch.quitButtons = plan.input.quitChord(); }
