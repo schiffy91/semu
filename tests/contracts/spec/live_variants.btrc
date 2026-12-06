@@ -272,6 +272,7 @@ class LiveVariantSources {  // the GL-bound wiring the contracts cannot run: kep
         string reapply = RightTrackpadSpecText.between(renderer, "class void reapply(", "class void receipt(");
         string receipt = RightTrackpadSpecText.between(renderer, "class void receipt(", "\n    }\n");
         contract.expect(apply.contains("RendererLiveSwitch.apply(&SemuRenderer.post_ui, &SemuRenderer.config, &SemuRenderer.live, &SemuRenderer.resources.variant_images_stale);") && apply.contains("SemuRenderer.switch_started_ms = started;"), "live: the game phase applies a select through the tested switch and starts the receipt's clock");
+        contract.contains(apply, "if (switched != SEMU_RENDER_SWITCH_APPLIED && placed != SEMU_RENDER_SWITCH_APPLIED) { return; }", "live: a Fit placement switch also writes a phase=switch receipt so touch rectangles update");
         contract.contains(reapply, "RendererLiveSwitch.reapply(&SemuRenderer.config, &SemuRenderer.live);", "live: a fresh config is put back on the live choice");
         contract.contains(receipt, "RendererToast.finish(&SemuRenderer.post_ui, SemuRenderer.switch_started_ms, now);", "live: the switch receipt turns LOADING into the plain toast and gives a showing toast its time back");
         string images = LaunchSpecTools.source(fixture, "src/renderer/renderer_variant_images.btrc");

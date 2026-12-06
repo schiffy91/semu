@@ -230,7 +230,7 @@ while IFS= read -r line; do
     done
   fi
   grep -a -o 'semu-renderer: [0-9]* frames in .* max[^m]*' "$dir/run.log" | sed 's/^semu-renderer: /rate: /' | awk 'NR % 5 == 1' | head -12 >> "$dir/result"  # every tenth second: frame rate, longest gap, the composition's CPU and GPU cost
-  grep -E 'semu-compose: first frame|semu:|error|Error|fatal|Fatal' "$dir/run.log" | grep -v -i 'fontconfig' | head -12 | sed 's/^/log: /' >> "$dir/result"
+  grep -a -E 'semu-compose: first frame|semu:|error|Error|fatal|Fatal' "$dir/run.log" | grep -v -i 'fontconfig' | head -12 | sed 's/^/log: /' >> "$dir/result"
   { echo "== $name"; cat "$dir/result"; } >> "$out/summary"
   sleep 3
 done < "$cases"

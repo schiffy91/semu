@@ -81,6 +81,7 @@
 # evidence.log (this launch's receipts); and result. OUT/summary collects every result; OUT/done
 # marks the end.
 set -u
+[ -x /run/current-system/sw/bin/gamescope ] && PATH="/run/current-system/sw/bin:$PATH"  # NixOS: /run/wrappers/bin/gamescope fails inside bwrap
 here="$(cd "$(dirname "$0")" && pwd -P)"
 inject="$here/inject.sh"
 gap="${SEMU_INPUT_GAP:-6}"

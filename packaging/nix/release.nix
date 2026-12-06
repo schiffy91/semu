@@ -3,10 +3,10 @@
 # The closure carries Mesa: a host's own GPU drivers (SteamOS keeps them in /usr/lib) are built
 # against the host's libc, which the bundle's programs cannot load, so on any host but NixOS the
 # launcher points GL, EGL, GBM and Vulkan at the bundled Mesa (what nixGL does).
-{ lib, stdenvNoCC, closureInfo, zstd, gnutar, mesa, semu, repositoryRoot, version ? "0.2.0" }:
+{ lib, stdenvNoCC, closureInfo, zstd, gnutar, mesa, coreutils, semu, repositoryRoot, version ? "0.2.0" }:
 
 let
-  closure = closureInfo { rootPaths = [ semu mesa ]; };
+  closure = closureInfo { rootPaths = [ semu mesa coreutils ]; };
   launcher = ''
     #!/bin/sh
     # Runs a bundle program inside bubblewrap with this release mounted at /nix.
@@ -18,6 +18,7 @@ let
     here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd -P)"
     program="$1"; shift
     export SEMU_TARGET="''${SEMU_TARGET:-steam-deck}"
+    export PATH="${coreutils}/bin:$PATH"  # NixOS: host /run/current-system/sw/bin symlinks break once /nix is replaced
     binds=""
     for entry in /usr /etc /home /run /var /opt /tmp /mnt /media /root /srv /boot /lib /lib64 /bin /sbin; do
       [ -e "$entry" ] && binds="$binds --bind $entry $entry"
