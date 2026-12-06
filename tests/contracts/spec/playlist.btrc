@@ -91,7 +91,26 @@ class PlaylistSpecLaunch {  // exact argv per emulator over scratch multi-disc f
         PlaylistSpecLaunch.expectArgv(contract, "flycast single disc after a playlist", bed, taxi, ["-config", "window:fullscreen=yes"], bed.romPath("dreamcast", "Taxi.chd"));
         contract.expect(taxi.playlist.isEmpty() && bed.fixture.plan.tokens.get("playlist_dir").isEmpty() && bed.fixture.plan.tokens.get("playlist").isEmpty(),
             "a single disc records no playlist and leaves no playlist token set");
+        PlaylistSpecLaunch.loose(contract, bed);
         PlaylistSpecLaunch.refusals(contract, bed);
+    }
+
+    class void loose(Contract contract, StandaloneSpecBed bed) {  // a loose playlist in the system ROM folder leaves ContentPath out and explains why
+        string discOne = "Skies (Disc 1).chd";
+        string discTwo = "Skies (Disc 2).chd";
+        bed.write(bed.romPath("dreamcast", discOne), "disc");
+        bed.write(bed.romPath("dreamcast", discTwo), "disc");
+        bed.write(bed.romPath("dreamcast", "OtherGame.chd"), "disc");
+        string loosePlaylist = bed.romPath("dreamcast", "Skies.m3u");
+        bed.write(loosePlaylist, discOne + "\n" + discTwo + "\n");
+        SemuLaunchPlan looseLaunch = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", "Skies.m3u");
+        PlaylistSpecLaunch.expectArgv(contract, "flycast loose playlist omits ContentPath", bed, looseLaunch, ["-config", "window:fullscreen=yes"], bed.romPath("dreamcast", discOne));
+        contract.lacks(looseLaunch.argv.join(" | "), "ContentPath", "a loose playlist never points Flycast's picker at the whole system ROM folder");
+        contract.expect(looseLaunch.playlist == loosePlaylist && looseLaunch.notice.contains("sits loose in the system ROM directory") && looseLaunch.json().contains("sits loose in the system ROM directory"),
+            "a loose playlist records why ContentPath was left out in the plan notice: " + looseLaunch.notice);
+        string dedicatedFolder = PlaylistSpecLaunch.writeFolder(bed, "dreamcast", "Shenmue", "Shenmue (Disc 1).chd\nShenmue (Disc 2).chd\n", ["Shenmue (Disc 1).chd", "Shenmue (Disc 2).chd"]);
+        SemuLaunchPlan dedicatedLaunch = PlaylistSpecLaunch.launch(bed, "flycast", "dreamcast", "", "Shenmue.m3u");
+        PlaylistSpecLaunch.expectFolder(contract, "flycast playlist in its own folder keeps ContentPath", dedicatedLaunch, dedicatedFolder);
     }
 
     class void refuse(Contract contract, StandaloneSpecBed bed, string rom, string named, string label) {  // a launch error, and nothing to spawn
@@ -166,6 +185,11 @@ class PlaylistSpecLaunch {  // exact argv per emulator over scratch multi-disc f
         SemuLaunchPlan launch = PlaylistSpecLaunch.launch(bed, "pcsx2", "ps2", "", name + ".m3u");
         PlaylistSpecLaunch.expectArgv(contract, "pcsx2 DMC2 playlist with a BOM and CRLF", bed, launch, ["-nogui", "-fullscreen", "--"], PathTools.join(folder, discOne));
         contract.lacks(launch.argv.join(" | "), "ContentPath", "pcsx2 takes no playlist arguments");
+        bed.write(bed.romPath("ps2", "LoosePs2 (Disc 1).iso"), "disc");
+        bed.write(bed.romPath("ps2", "LoosePs2.m3u"), "LoosePs2 (Disc 1).iso\n");
+        SemuLaunchPlan loosePs2 = PlaylistSpecLaunch.launch(bed, "pcsx2", "ps2", "", "LoosePs2.m3u");
+        PlaylistSpecLaunch.expectArgv(contract, "pcsx2 loose playlist boots disc 1", bed, loosePs2, ["-nogui", "-fullscreen", "--"], bed.romPath("ps2", "LoosePs2 (Disc 1).iso"));
+        contract.expect(loosePs2.notice.isEmpty(), "pcsx2 has no playlist arguments so a loose playlist needs no notice: " + loosePs2.notice);
     }
 
     class void passthrough(Contract contract) {

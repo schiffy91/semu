@@ -48,9 +48,19 @@ class SemuPlaylist {  // an .m3u ES-DE picked, for emulators that open none
     }
 
     // playlist.args, with ${playlist_dir} and ${playlist} quoted when the platform declares a
-    // quote. One that cannot be quoted leaves all of them out: disc 1 boots, only the extra is lost.
-    class void arguments(JSONValue playlist, SemuPlaylistLaunch content) {
+    // quote. One that cannot be quoted, or a playlist sitting loose in the system ROM directory
+    // when an argument names ${playlist_dir}, leaves all of them out: disc 1 boots, only the extra is lost.
+    class void arguments(JSONValue playlist, SemuPlaylistLaunch content, bool loose) {
         Vector<string> templates = SemuJson.strings(SemuJson.get(playlist, "args"));
+        if (loose) {
+            for argument in templates {
+                if (argument.contains("${playlist_dir}")) {
+                    content.arguments = [];
+                    content.notice = "playlist arguments left out, the playlist sits loose in the system ROM directory: " + content.playlist;
+                    return;
+                }
+            }
+        }
         JSONValue quote = SemuJson.get(playlist, "quote");
         if (!quote.isObject()) {
             content.arguments = templates;
@@ -89,10 +99,14 @@ class SemuPlaylist {  // an .m3u ES-DE picked, for emulators that open none
             content.error = "playlist disc is not a file inside the system ROM directory: " + entry;
             return content;
         }
+        string folder = PathTools.dirname(rom);
+        string realFolder = FileSystem.realPath(folder);
+        string realRoot = FileSystem.realPath(romRoot);
+        bool loose = !realFolder.isEmpty() && realFolder == realRoot;
         content.rom = disc;
         content.playlist = rom;
-        content.directory = PathTools.dirname(rom);
-        SemuPlaylist.arguments(SemuJson.get(platform, "playlist"), content);
+        content.directory = folder;
+        SemuPlaylist.arguments(SemuJson.get(platform, "playlist"), content, loose);
         return content;
     }
 }
