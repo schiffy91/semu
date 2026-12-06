@@ -41,10 +41,10 @@ case "${1:-}" in
     scp -q $ssh_opts "$release/Semu-x86_64.delta.tar.zst" "$release/Semu-x86_64.delta.tar.zst.sha256" "$release/install.sh" "$deck:~/Downloads/semu/"
     run "sh ~/Downloads/semu/install.sh install-delta ~/Downloads/semu/Semu-x86_64.delta.tar.zst && sh ~/Downloads/semu/install.sh status"
     ;;
-  prepare) run "~/Applications/Semu/bin/semu-deck-cli prepare --target steam-deck" ;;
+  prepare) run 'cli="${SEMU_CLI:-$(command -v semu 2>/dev/null || echo "$HOME/Applications/Semu/bin/semu-deck-cli")}"; "$cli" prepare --target steam-deck' ;;
   launch)
     emulator="${2:?emulator}"; system="${3:?system}"; rom="${4:?rom}"
-    run "nohup ~/Applications/Semu/bin/semu-deck-cli launch '$emulator' --system '$system' --rom '$rom' >/tmp/semu-launch.log 2>&1 &"
+    run "cli=\"\${SEMU_CLI:-\$(command -v semu 2>/dev/null || echo \"\$HOME/Applications/Semu/bin/semu-deck-cli\")}\"; nohup \"\$cli\" launch '$emulator' --system '$system' --rom '$rom' >/tmp/semu-launch.log 2>&1 &"
     sleep 20
     screenshot "$system"
     run "tail -5 /tmp/semu-launch.log"

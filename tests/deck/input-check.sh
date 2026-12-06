@@ -169,8 +169,8 @@ refresh="${SEMU_CHECK_REFRESH:-$(DISPLAY=:0 xrandr --current 2>/dev/null | awk '
 case "$refresh" in '') refresh=60 ;; [1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "input-check: SEMU_CHECK_REFRESH is whole hertz, not $refresh" >&2; exit 64 ;; esac
 sound="${SEMU_CHECK_SOUND:-sink}"
 case "$sound" in sink|cut) ;; *) echo "input-check: SEMU_CHECK_SOUND is sink or cut, not $sound" >&2; exit 64 ;; esac
-roms=/run/media/deck/SD/Emulation/roms
-cli="$HOME/Applications/Semu/bin/semu-deck-cli"
+cli="${SEMU_CLI:-$(command -v semu 2>/dev/null || echo "$HOME/Applications/Semu/bin/semu-deck-cli")}"
+roms="${SEMU_ROMS:-$("$cli" path roms --target steam-deck 2>/dev/null || echo /run/media/deck/SD/Emulation/roms)}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 emulators='retroarch|azahar|dolphin|pcsx2|ppsspp|melonds|flycast|cemu|ryujinx|semu-btrc'
 printf "pcm.!default {\n  type null\n}\nctl.!default {\n  type hw\n  card 0\n}\n" > "$out/alsa-null.conf"

@@ -57,8 +57,8 @@ fi
 
 cases="$1"; out="$(mkdir -p "$2" && cd "$2" && pwd -P)"
 interval="${SEMU_BOOT_INTERVAL:-0.25}"
-roms=/run/media/deck/SD/Emulation/roms
-cli="$HOME/Applications/Semu/bin/semu-deck-cli"
+cli="${SEMU_CLI:-$(command -v semu 2>/dev/null || echo "$HOME/Applications/Semu/bin/semu-deck-cli")}"
+roms="${SEMU_ROMS:-$("$cli" path roms --target steam-deck 2>/dev/null || echo /run/media/deck/SD/Emulation/roms)}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 emulators='retroarch|azahar|dolphin|pcsx2|ppsspp|melonds|flycast|cemu|ryujinx|semu-btrc'
 printf "pcm.!default {\n  type null\n}\nctl.!default {\n  type hw\n  card 0\n}\n" > "$out/alsa-null.conf"

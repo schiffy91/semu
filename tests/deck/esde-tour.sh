@@ -8,7 +8,10 @@
 #   esde-tour.sh OUT [SYSTEM-STEPS]   # SYSTEM-STEPS: Right presses from the first system (default 0)
 set -u
 out="$1"; steps="${2:-0}"
-steam="$HOME/.local/share/Steam"; esde_log="$HOME/.cache/semu/es-de/ES-DE/logs/es_log.txt"
+cli="${SEMU_CLI:-$(command -v semu 2>/dev/null || echo "$HOME/Applications/Semu/bin/semu-deck-cli")}"
+esde_bin="${SEMU_ESDE:-$(command -v semu-es-de 2>/dev/null || echo "$HOME/Applications/Semu/bin/semu-deck")}"
+esde_home="${SEMU_ESDE_HOME:-$("$cli" path esde_home --target steam-deck 2>/dev/null || echo "$HOME/.cache/semu/es-de")}"
+steam="$HOME/.local/share/Steam"; esde_log="$esde_home/ES-DE/logs/es_log.txt"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$out"; : > "$out/result"
 note() { echo "$*" >> "$out/result"; }
@@ -17,7 +20,7 @@ descendants() { local child; for child in $(pgrep -P "$1"); do echo "$child"; de
 cat > "$out/inner.sh" <<INNER
 #!/bin/sh
 export LD_PRELOAD="$steam/steamrt32/gameoverlayrenderer.so:$steam/steamrt64/gameoverlayrenderer.so"
-exec "$HOME/Applications/Semu/bin/semu-deck"
+exec "$esde_bin"
 INNER
 chmod +x "$out/inner.sh"
 start=$(date +%s)
