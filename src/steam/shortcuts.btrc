@@ -7,6 +7,9 @@ import ../lib/paths.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
 
+#include <errno.h>
+#include <signal.h>
+
 class SemuShortcut {  // Semu's own entry in each Steam profile; the file itself is Library.Steam's
     class Vector<string> steamRoots(string steamRoot) {
         Vector<string> roots = [];
@@ -35,7 +38,9 @@ class SemuShortcut {  // Semu's own entry in each Steam profile; the file itself
         string pidFile = PathTools.join(SemuPaths.home(), ".steam/steam.pid");
         if (!FileSystem.isFile(pidFile)) { return false; }
         int pid = Strings.toInt(FileSystem.readText(pidFile).trim());
-        return pid > 1 && FileSystem.isDir(f"/proc/{pid}");
+        if (pid <= 1) { return false; }
+        errno = 0;
+        return kill((pid_t)pid, 0) == 0 || errno == EPERM;
     }
 
     class JSONValue definition(SemuPlan plan) { return SemuJson.get(plan.target.definition, "steam"); }
