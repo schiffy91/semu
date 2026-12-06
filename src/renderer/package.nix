@@ -31,7 +31,7 @@ stdenv.mkDerivation {
     $CC -c semu_renderer.c -o semu_renderer.o -std=c11 -O2 -fPIC -Wall -Wno-unused-function \
       -DLIBRA_RUNTIME_OPENGL=1 -DSTB_IMAGE_IMPLEMENTATION -DSTBI_ONLY_PNG -DSTBI_ONLY_JPEG -I${librashader}/include -I.
   '' + (if stdenv.hostPlatform.isDarwin then ''
-    printf '%s\n' _semu_render_context_invalidate_gl _semu_render_game_gl _semu_render_post_ui_gl > exports.txt
+    printf '%s\n' _semu_render_context_invalidate_gl _semu_render_game_gl _semu_render_post_ui_gl _semu_render_passthrough_gl > exports.txt
     $CC -dynamiclib -Wl,-exported_symbols_list,exports.txt -install_name "$out/lib/libsemurenderer.dylib" \
       semu_renderer.o -L${librashader}/lib -Wl,-rpath,${librashader}/lib -lrashader -lm -o libsemurenderer.dylib
     # DYLD_INSERT_LIBRARIES shim for standalone emulators: fullscreen on the frontend's Space, and an
@@ -61,7 +61,7 @@ stdenv.mkDerivation {
       -install_name @loader_path/libMoltenVK.dylib -o libsemuvulkan-beside.dylib
   '' else ''
     cat > exports.map <<'MAP'
-    { global: semu_render_context_invalidate_gl; semu_render_game_gl; semu_render_post_ui_gl; local: *; };
+    { global: semu_render_context_invalidate_gl; semu_render_game_gl; semu_render_post_ui_gl; semu_render_passthrough_gl; local: *; };
     MAP
     $CC -shared -Wl,-z,defs -Wl,-soname,libsemurenderer.so -Wl,--version-script=exports.map \
       semu_renderer.o -L${librashader}/lib -Wl,-rpath,${librashader}/lib -lrashader -lm -o libsemurenderer.so
@@ -120,7 +120,7 @@ stdenv.mkDerivation {
   installCheckPhase = ''
   '' + lib.optionalString (!stdenv.hostPlatform.isDarwin) ''
     nm -D --defined-only "$out/lib/libsemurenderer.so" | awk '{ print $3 }' | sort > actual
-    printf '%s\n' semu_render_context_invalidate_gl semu_render_game_gl semu_render_post_ui_gl | sort > expected
+    printf '%s\n' semu_render_context_invalidate_gl semu_render_game_gl semu_render_post_ui_gl semu_render_passthrough_gl | sort > expected
     cmp expected actual
   '' + ''
     btrcpy loader/loader_probe.btrc -o loader_probe.c --strict-imports --no-cache --no-stdlib --no-dce  # emulators link the loader: prove it forwards

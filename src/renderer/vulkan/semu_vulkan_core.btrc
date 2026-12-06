@@ -547,7 +547,14 @@ class SemuVulkanCore {
     class int present(void* queue, const struct VkPresentInfoKHR* info) {
         struct SemuVulkanDevice* record = SemuVulkanCore.device(queue);
         if (record == null) { return -3; }
-        if (!record->interop || !SemuVulkanCore.commands(record, queue)) { return record->present(queue, info); }
+        if (!record->interop) { return record->present(queue, info); }
+        if (info->swapchainCount == 1u) {
+            struct SemuVulkanSwapchain* single = SemuVulkanCore.swapchain(record, (void*)info->pSwapchains[0]);
+            if (single != null && SemuCompose.passthrough(single->width, single->height)) {
+                return record->present(queue, info);
+            }
+        }
+        if (!SemuVulkanCore.commands(record, queue)) { return record->present(queue, info); }
         bool composed = false;
         for (uint32_t index = 0u; index < info->swapchainCount; index++) {
             struct SemuVulkanSwapchain* swapchain = SemuVulkanCore.swapchain(record, (void*)info->pSwapchains[index]);

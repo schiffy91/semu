@@ -13,7 +13,8 @@ import ./renderer_abi.btrc;
 import ./renderer_config.btrc;
 
 struct RendererFrameTimingState {
-    bool initialized;
+    bool debug_initialized;
+    bool gpu_initialized;
     bool debug;
     bool gpu;  // SEMU_RENDER_GPU_TIME=1, and the context answered every query entry point
     int last_width;
@@ -54,10 +55,16 @@ class RendererFrameTiming {
         memcpy(slot, &symbol, sizeof(symbol));
     }
 
-    class void initialize(struct SemuRenderFrameGl* frame) {
-        if (RendererFrameClock.initialized) { return; }
-        RendererFrameClock.initialized = true;
+    class void initializeDebug() {
+        if (RendererFrameClock.debug_initialized) { return; }
+        RendererFrameClock.debug_initialized = true;
         RendererFrameClock.debug = getenv("SEMU_RENDER_DEBUG") != null;
+    }
+
+    class void initialize(struct SemuRenderFrameGl* frame) {
+        RendererFrameTiming.initializeDebug();
+        if (RendererFrameClock.gpu_initialized) { return; }
+        RendererFrameClock.gpu_initialized = true;
         char* gpu = getenv("SEMU_RENDER_GPU_TIME");
         if (!RendererFrameClock.debug || gpu == null || strcmp(gpu, "1") != 0 || frame->get_proc == null) { return; }
         RendererFrameTiming.bind(&RendererFrameClock.generate_queries, frame, "glGenQueries");
@@ -85,10 +92,7 @@ class RendererFrameTiming {
         RendererFrameClock.gpu_samples = RendererFrameClock.gpu_samples + 1;
     }
 
-    // Before the game phase draws: the size line, the gap since the last frame, and the GPU query opened.
-    class void begin(struct SemuRenderFrameGl* frame) {
-        RendererFrameTiming.initialize(frame);
-        if (!RendererFrameClock.debug) { return; }
+    class long long noteFrame(struct SemuRenderFrameGl* frame) {  // size line and inter-frame gap; returns monotonic ns
         long long now = RendererFrameTiming.nanoseconds();
         RendererFrameClock.frames = RendererFrameClock.frames + 1ULL;
         if (frame->framebuffer_width != RendererFrameClock.last_width || frame->framebuffer_height != RendererFrameClock.last_height) {
@@ -102,7 +106,39 @@ class RendererFrameTiming {
             RendererFrameClock.longest_gap_ns = now - RendererFrameClock.previous_frame_ns;
         }
         RendererFrameClock.previous_frame_ns = now;
-        RendererFrameClock.compose_started_ns = now;
+        return now;
+    }
+
+    class void finishWindow(long long now, long long spent) {
+        RendererFrameClock.compose_total_ns = RendererFrameClock.compose_total_ns + spent;
+        if (spent > RendererFrameClock.compose_longest_ns) { RendererFrameClock.compose_longest_ns = spent; }
+        RendererFrameClock.window_frames = RendererFrameClock.window_frames + 1;
+        long long window = now - RendererFrameClock.window_started_ns;
+        if (window < 2000000000LL) { return; }
+        RendererFrameTiming.report(window);
+        RendererFrameClock.window_started_ns = now;
+        RendererFrameClock.window_frames = 0;
+        RendererFrameClock.longest_gap_ns = 0LL;
+        RendererFrameClock.compose_total_ns = 0LL;
+        RendererFrameClock.compose_longest_ns = 0LL;
+        RendererFrameClock.gpu_total_ns = 0LL;
+        RendererFrameClock.gpu_longest_ns = 0LL;
+        RendererFrameClock.gpu_samples = 0;
+    }
+
+    // A frame handed straight to present without GL: keep size changes and frame rate in SEMU_RENDER_DEBUG.
+    class void bypass(struct SemuRenderFrameGl* frame) {
+        RendererFrameTiming.initializeDebug();
+        if (!RendererFrameClock.debug) { return; }
+        long long now = RendererFrameTiming.noteFrame(frame);
+        RendererFrameTiming.finishWindow(now, 0LL);
+    }
+
+    // Before the game phase draws: the size line, the gap since the last frame, and the GPU query opened.
+    class void begin(struct SemuRenderFrameGl* frame) {
+        RendererFrameTiming.initialize(frame);
+        if (!RendererFrameClock.debug) { return; }
+        RendererFrameClock.compose_started_ns = RendererFrameTiming.noteFrame(frame);
         if (!RendererFrameClock.gpu) { return; }
         int slot = RendererFrameClock.query_next;
         RendererFrameTiming.collect(slot);
@@ -120,21 +156,7 @@ class RendererFrameTiming {
             RendererFrameClock.query_next = (slot + 1) % 4;
         }
         long long now = RendererFrameTiming.nanoseconds();
-        long long spent = now - RendererFrameClock.compose_started_ns;
-        RendererFrameClock.compose_total_ns = RendererFrameClock.compose_total_ns + spent;
-        if (spent > RendererFrameClock.compose_longest_ns) { RendererFrameClock.compose_longest_ns = spent; }
-        RendererFrameClock.window_frames = RendererFrameClock.window_frames + 1;
-        long long window = now - RendererFrameClock.window_started_ns;
-        if (window < 2000000000LL) { return; }
-        RendererFrameTiming.report(window);
-        RendererFrameClock.window_started_ns = now;
-        RendererFrameClock.window_frames = 0;
-        RendererFrameClock.longest_gap_ns = 0LL;
-        RendererFrameClock.compose_total_ns = 0LL;
-        RendererFrameClock.compose_longest_ns = 0LL;
-        RendererFrameClock.gpu_total_ns = 0LL;
-        RendererFrameClock.gpu_longest_ns = 0LL;
-        RendererFrameClock.gpu_samples = 0;
+        RendererFrameTiming.finishWindow(now, now - RendererFrameClock.compose_started_ns);
     }
 
     class void report(long long window) {  // one line for the window that just closed

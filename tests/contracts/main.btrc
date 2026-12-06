@@ -90,6 +90,7 @@ import ./spec/m16_review.btrc;
 import ./spec/nominal_frame.btrc;
 import ./spec/retroarch_pacing.btrc;
 import ./spec/emulator_osd.btrc;
+import ./spec/vulkan_passthrough.btrc;
 
 class ModelContract {
     class void run(Contract contract) {
@@ -1122,6 +1123,7 @@ int main() {
     NominalFrameSpecContract.run(contract);
     RetroArchPacingSpecContract.run(contract);
     EmulatorOsdSpecContract.run(contract);
+    VulkanPassthroughSpec.run(contract, Fixture("steam-deck"));
     ModelContract.run(contract);
     SettingsLadderContract.run(contract);
     EsDeContract.run(contract);

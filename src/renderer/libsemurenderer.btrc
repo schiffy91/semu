@@ -16,6 +16,7 @@ import ./renderer_menu.btrc;
 import ./renderer_cursor.btrc;
 import ./renderer_post_ui.btrc;
 import ./renderer_frame_timing.btrc;
+import ./renderer_passthrough.btrc;
 int semu_render_map_pointer_abi3(struct SemuRenderPointerMap* map,
                                  struct SemuRenderPointerQuery* query,
                                  struct SemuRenderPointerResult* result) {
@@ -223,6 +224,28 @@ void semu_render_context_invalidate_gl(
             || SemuRenderer.owner_context_generation
                 != contextGeneration) { return; }
     SemuRendererLifecycle.reset(true, contextGeneration);
+}
+
+int semu_render_passthrough_gl(struct SemuRenderFrameGl* frame) {
+    SemuRendererCalls.initialize();
+    if (!RendererFrameContract.compatible(frame)) { return 0; }
+    bool fresh = SemuRenderer.config.loaded == 0;
+    RendererConfiguration.load(&SemuRenderer.config);
+    if (fresh) { SemuRendererLiveVariants.reapply(); }
+    RendererMenuModel.initialize(&SemuRenderer.post_ui);
+    // Poll the journal every frame on bypass so menu, toast, or live switch arrives on the next frame.
+    RendererActionConsumer.consume(&SemuRenderer.post_ui);
+    long long now = RendererClock.milliseconds();
+    bool cursor = RendererCursor.update(&SemuRenderer.cursor,
+        RendererFrameContract.cursor(frame), now);
+    if (RendererCursor.changed(&SemuRenderer.cursor, cursor) && getenv("SEMU_RENDER_DEBUG") != null) {
+        fprintf(stderr, "semu-renderer: cursor %s %d,%d ms=%lld\n", cursor ? "shown" : "hidden",
+            SemuRenderer.cursor.x, SemuRenderer.cursor.y, RendererClock.epochMilliseconds());
+    }
+    if (!RendererPassthrough.canBypass(frame, &SemuRenderer.config, &SemuRenderer.post_ui,
+            &SemuRenderer.live, cursor, now)) { return 0; }
+    RendererFrameTiming.bypass(frame);
+    return 1;
 }
 
 int semu_render_game_gl(struct SemuRenderFrameGl* frame) {

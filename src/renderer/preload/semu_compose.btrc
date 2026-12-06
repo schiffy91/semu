@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "semu_renderer.h"
+#include "semu_renderer_internal.h"
 import ./semu_frame_layout.btrc;
 import ../retroarch/cursor_policy.btrc;
 
@@ -136,6 +137,52 @@ class SemuCompose {
         frame->surfaces[index].rotation = 0;
         frame->surfaces[index].origin = SEMU_RENDER_ORIGIN_BOTTOM_LEFT;
         drawn[index] = rect;
+    }
+
+    class void cursorPeek(struct SemuRenderFrameGl* frame, int* serial) {  // cursor sample without advancing the committed serial until accepted
+        pthread_mutex_lock(&SemuComposeSampleLock);
+        struct SemuComposePointerSample pointer;
+        memcpy(&pointer, &SemuComposeSample, sizeof(struct SemuComposePointerSample));
+        pthread_mutex_unlock(&SemuComposeSampleLock);
+        SemuCursorPolicy.fill(SemuComposition.touch_index, pointer.known && pointer.inside,
+            (int)pointer.pointer_x, (int)pointer.pointer_y, pointer.pressed, SemuCursorPolicy.fresh(pointer.serial, serial),
+            frame->framebuffer_width, frame->framebuffer_height,
+            &frame->cursor.visible, &frame->cursor.x, &frame->cursor.y, &frame->cursor.pressed);
+    }
+
+    // No-GL check before a Vulkan present round trip: true when nothing needs composing and the
+    // frame can go straight to vkQueuePresentKHR without a blit or fence wait.
+    class bool passthrough(int width, int height) {
+        if (!SemuCompose.enabled() || width < 1 || height < 1) { return false; }
+        if (SemuComposition.stacked) { return false; }  // two screens always compose (keeps 3DS whole-step layout)
+        struct SemuRenderFrameGl frame;
+        memset(&frame, 0, sizeof(struct SemuRenderFrameGl));
+        frame.abi = SEMU_RENDER_ABI_GL;
+        frame.struct_size = sizeof(struct SemuRenderFrameGl);
+        frame.frame_id = SemuComposition.frame_id + 1ULL;
+        frame.framebuffer_width = width;
+        frame.framebuffer_height = height;
+        frame.layout_variant = SEMU_RENDER_LAYOUT_AUTO;
+        frame.context_generation = 1ULL;
+        int nextSerial = SemuComposition.cursor_serial;
+        SemuCompose.cursorPeek(&frame, &nextSerial);
+        struct SemuComposeRect drawn[2];
+        memset(drawn, 0, sizeof(drawn));
+        struct SemuComposeRect picture;
+        SemuFrameLayout.letterboxed(width, height, SemuComposition.aspect, &picture);
+        if (picture.width < 1 || picture.height < 1) { return false; }
+        frame.surface_count = 1;
+        frame.presentation_aspect = SemuFrameLayout.presentationAspect(SemuComposition.aspect, &picture);
+        SemuCompose.surface(&frame, drawn, 0, picture, SemuComposition.native_width, SemuComposition.native_height);
+        if (semu_render_passthrough_gl(&frame) == 0) { return false; }
+        SemuComposition.frame_id = frame.frame_id;
+        SemuComposition.cursor_serial = nextSerial;
+        if (!SemuComposition.reported && SemuCompose.debug()) {
+            SemuComposition.reported = true;
+            fprintf(stderr, "semu-compose: first frame %dx%d, 1 screen(s), first at %d,%d %dx%d, passthrough\n",
+                width, height, drawn[0].x, drawn[0].y, drawn[0].width, drawn[0].height);
+        }
+        return true;
     }
 
     // framebuffer 0 with GL_BACK is a window's back buffer; a hook with its own target passes that
