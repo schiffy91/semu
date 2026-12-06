@@ -578,9 +578,8 @@ Progress (2026-09-25):
   preload, the layer, the stand-in and the macOS window shim.
 - `render_vulkan` in an emulator's platform entry emits the render
   environment and loads the layer (Linux) or puts the stand-in first on
-  `DYLD_LIBRARY_PATH` (macOS). Azahar, Cemu and Ryujinx on Linux and Azahar
-  on macOS now run Vulkan with it. Dolphin on macOS (OpenGL) is composed by
-  the window shim at `-[NSOpenGLContext flushBuffer]` (`render_preload`).
+  `DYLD_LIBRARY_PATH` and `LIBVULKAN_PATH` (macOS). Azahar, Cemu and Ryujinx
+  on Linux and Azahar, Dolphin and Ryujinx on macOS now run Vulkan with it.
 - Touch: Azahar's `semu-touch.patch` maps a click on the composed picture
   back through `semu_touch_unmap` (the renderer's pointer map) to where its
   own layout drew the bottom screen; unchanged when Semu is absent.
@@ -3663,7 +3662,14 @@ Later on the Mac (open work is at https://github.com/schiffy91/semu/issues):
   Quad Cortex, where RetroArch's CoreAudio plays at once; listing the Drive-hosted ROM folders
   then blocks, most likely on macOS's one-time "access files in Google Drive" consent for
   Semu.app, which only the owner can grant. ES-DE's own launch command for a gb game (the `semu-retroarch` shim with an absolute `%ROM%`) plays, saves and quits via QUIT, after the bundle started defaulting and exporting `SEMU_TARGET` (the shims had run as linux-desktop and refused every macOS ROM, 3609a69). Linux checks pass in the VM with the system-folder copy (contracts 2764, launch-systems, real-cores).
-- Dolphin on Vulkan (MoltenVK ships in the build) exits at once in batch mode; OpenGL stays (issue #10).
+- Done: Dolphin on macOS runs Vulkan through MoltenVK and Semu's stand-in (issue #10). The batch-mode
+  exit came from nixpkgs's `wrapQtAppsHook` wrapping `Dolphin.app/Contents/Frameworks/libMoltenVK.dylib`
+  into a Mach-O launcher stub, so Dolphin's `dlopen` failed without `LIBVULKAN_PATH` and exited at
+  once under `-b` with panic handlers off. Setting `LIBVULKAN_PATH` to `lib/semu-vulkan/libvulkan.dylib`
+  and mapping non-sRGB swapchain formats (such as 10-bit `VK_FORMAT_A2B10G10R10_UNORM_PACK32`) to
+  `VK_FORMAT_B8G8R8A8_UNORM` in `SemuVulkanMac.sharedFormat` composed both GameCube (`Aggressive Inline`)
+  and Wii (`New Super Mario Bros. Wii`) inside their TV bezels with `gdv-ntsc` (inspected captures,
+  screen locked).
 - Done 2026-09-25: the bundle's Ryujinx launcher is signed ad hoc with
   `com.apple.security.hypervisor` (`ryujinx_semu.nix`, no hardened runtime so the window shim
   still loads) and macOS Ryujinx runs with `use_hypervisor` on; Animal Crossing reached its

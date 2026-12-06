@@ -112,6 +112,9 @@
           "doc": "Dormant until a pack is placed: the library is <paths.mods>/dolphin/textures/<game id>, one link per game folder into ${state_root}/dolphin-user/Load/Textures, for GameCube and Wii alike."
         }
       },
+      "dolphin": {
+        "gfx_backend": "OGL"
+      },
       "render_preload": true,
       "outputs": {
         "wii": {
@@ -194,8 +197,21 @@
       "playlist": {
         "open": "native"
       },
+      "graphics": {
+        "method": "config_file",
+        "file": "${state_root}/dolphin-user/Config/Dolphin.ini",
+        "format": "ini",
+        "section": "Core",
+        "key": "GFXBackend",
+        "values": {
+          "vulkan": "Vulkan"
+        }
+      },
+      "dolphin": {
+        "gfx_backend": "Vulkan"
+      },
       "window_shim": true,
-      "render_preload": true,
+      "render_vulkan": true,
       "outputs": {
         "wii": {
           "standard": {
@@ -231,7 +247,7 @@
   },
   "doc": {
     "runtime": "Linux executes the pinned source-built Dolphin package from the bundle asset root; macOS runs the Dolphin.app from the same pin.",
-    "rendering": "OpenGL is forced in the managed profile. render_preload composes Semu's bezel and shader at the swap, reading the emulator's back buffer and writing the composed frame back: on Linux libsemupreload at the SDL/EGL swap, on macOS the window shim at -[NSOpenGLContext flushBuffer].",
+    "rendering": "Linux pins OpenGL in the managed profile and composes Semu's bezel and shader at the SDL/EGL swap through libsemupreload (render_preload). macOS pins Vulkan and composes at present through Semu's MoltenVK stand-in (render_vulkan): the launcher sets LIBVULKAN_PATH to lib/semu-vulkan/libvulkan.dylib, which Dolphin checks before its bundled Contents/Frameworks/libMoltenVK.dylib (nixpkgs's wrapQtAppsHook wraps that executable dylib into a Mach-O launcher stub, so without LIBVULKAN_PATH Dolphin failed to load Vulkan and exited at once in batch mode).",
     "user_directory": "The explicit -u path keeps Dolphin's live Config tree under Semu's per-emulator state root on every platform.",
     "aspect": "Each Wii output is a set of --config arguments (platforms.<os>.outputs.wii, appended after args by the launcher). The standard output passes SYSCONF.IPL.AR=False: the Wii's default widescreen answer renders titles anamorphic 16:9, which the profile's CustomStretch 4:3 pin in GFX.ini would squash. The widescreen output passes SYSCONF.IPL.AR=True and moves the CustomStretch pin to 16:9 (Graphics.Settings.CustomAspectRatioWidth/Height), so a 16:9 title draws the SEMU_RENDER_ASPECT rectangle the 16:9 TV cuts. SYSCONF lives in the seeded NAND, not an INI, so the command-line layer is the only route; Dolphin writes it into the session's SYSCONF at boot (BootManager) and GameCube boots ignore it. The command-line layer sits below game INIs (Enums.h SEARCH_ORDER puts LocalGame and GlobalGame first), so a GameSettings INI that sets the aspect would win; none shipped with 2606a or seeded by Semu does. The output is chosen per game (visual.games.wii.<game>.output), so a 4:3 title is never stretched by another game's 16:9 choice; switching it restarts the game.",
     "playlist": "Dolphin 2606a reads .m3u and .m3u8 itself (Boot.cpp ReadM3UFile), resolving entries against the playlist's folder, so it receives the .m3u unchanged (playlist.open native). Core.AutoDiscChange in the profile lets it insert the next entry when the game asks for another disc.",

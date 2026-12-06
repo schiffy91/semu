@@ -390,8 +390,10 @@ class SemuLauncher {
             if (vulkan && plan.platform == "macos" && beside) {
                 // nothing on DYLD_LIBRARY_PATH: a library-path MoltenVK would shadow the app's own
             } else if (vulkan && plan.platform == "macos" && FileSystem.isFile(PathTools.join(standIn, "libvulkan.dylib"))) {
+                string library = PathTools.join(standIn, "libvulkan.dylib");
                 launch.environment.push("DYLD_LIBRARY_PATH=" + standIn);
-                launch.environment.push("SEMU_TOUCH_LIBRARY=" + PathTools.join(standIn, "libvulkan.dylib"));
+                launch.environment.push("LIBVULKAN_PATH=" + library);  // emulators that dlopen a bundled MoltenVK honor LIBVULKAN_PATH first
+                launch.environment.push("SEMU_TOUCH_LIBRARY=" + library);
             } else if (vulkan && FileSystem.isFile(PathTools.join(layers, "semu_compositor.json"))) {
                 launch.environment.push("VK_ADD_LAYER_PATH=" + layers);
                 launch.environment.push("VK_INSTANCE_LAYERS=VK_LAYER_SEMU_compositor");

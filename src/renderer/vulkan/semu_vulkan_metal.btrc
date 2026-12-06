@@ -123,13 +123,21 @@ class SemuVulkanMac {
         SemuVulkanCgl.setCurrent(SemuVulkanCgl.previous);
     }
 
+    class int sharedFormat(int swapchainFormat) {  // same encoding as the swapchain, BGRA order for IOSurface
+        if (swapchainFormat == 50 || swapchainFormat == 43) { return 50; }  // B8G8R8A8_SRGB, R8G8B8A8_SRGB
+        return 44;  // B8G8R8A8_UNORM
+    }
+
     class bool share(struct SemuVulkanDevice* device, struct SemuVulkanSwapchain* swapchain) {
-        if (swapchain->format != 44 && swapchain->format != 50) { return false; }  // B8G8R8A8_UNORM or _SRGB: an IOSurface 'BGRA'
+        int format = SemuVulkanMac.sharedFormat(swapchain->format);
         struct VkExportMetalObjectCreateInfoEXT export;
         memset(&export, 0, sizeof(struct VkExportMetalObjectCreateInfoEXT));
         export.sType = VK_STRUCTURE_TYPE_EXPORT_METAL_OBJECT_CREATE_INFO_EXT;
         export.exportObjectType = VK_EXPORT_METAL_OBJECT_TYPE_METAL_IOSURFACE_BIT_EXT;
-        if (!SemuVulkanCore.createShared(device, swapchain, swapchain->format, &export, null)) { return false; }  // same encoding: the blits copy bytes
+        if (!SemuVulkanCore.createShared(device, swapchain, format, &export, null)) {  // same encoding: the blits match gamma
+            if (SemuVulkan.debug) { fprintf(stderr, "semu-vulkan: swapchain %dx%d format %d shared image (%d) failed\n", swapchain->width, swapchain->height, swapchain->format, format); }
+            return false;
+        }
         struct VkExportMetalIOSurfaceInfoEXT surface;
         memset(&surface, 0, sizeof(struct VkExportMetalIOSurfaceInfoEXT));
         surface.sType = VK_STRUCTURE_TYPE_EXPORT_METAL_IO_SURFACE_INFO_EXT;
@@ -140,9 +148,15 @@ class SemuVulkanMac {
         objects.pNext = &surface;
         __fn_ptr<void, void*, void*> exportObjects;
         SemuVulkanCore.bind(&exportObjects, SemuVulkanCore.deviceFunction(device, "vkExportMetalObjectsEXT"));
-        if (exportObjects == null) { return false; }
+        if (exportObjects == null) {
+            if (SemuVulkan.debug) { fprintf(stderr, "semu-vulkan: vkExportMetalObjectsEXT unavailable\n"); }
+            return false;
+        }
         exportObjects(device->handle, &objects);
-        if (surface.ioSurface == null) { return false; }
+        if (surface.ioSurface == null) {
+            if (SemuVulkan.debug) { fprintf(stderr, "semu-vulkan: swapchain %dx%d format %d IOSurface export null\n", swapchain->width, swapchain->height, swapchain->format); }
+            return false;
+        }
         swapchain->surface = (void*)surface.ioSurface;
         SemuVulkanCgl.retainObject(swapchain->surface);
         SemuVulkanMac.current();

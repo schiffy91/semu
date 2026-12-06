@@ -105,10 +105,7 @@ class SemuWindowShim {
     }
 
     class void schedule(double delay, double interval, __fn_ptr<void, void*, void*> callback) {
-        void* timer = (void*)CFRunLoopTimerCreate(null, (double)CFAbsoluteTimeGetCurrent() + delay, interval, 0, 0, callback, null);
-        void** commonModes = (void**)dlsym(RTLD_DEFAULT, "kCFRunLoopCommonModes");  // a CFStringRef constant
-        CFRunLoopAddTimer((void*)CFRunLoopGetMain(), timer, *commonModes);
-        CFRelease(timer);
+        semu_cf_schedule_timer(delay, interval, callback);
     }
 
     class void fade(void* timer, void* info) {  // fullscreen windows step to opaque over about 160 ms
@@ -236,18 +233,22 @@ class SemuWindowShim {
         void* orderMethod = (void*)class_getInstanceMethod(windowClass, sel_registerName("orderWindow:relativeTo:"));
         void* styleMethod = (void*)class_getInstanceMethod(windowClass, sel_registerName("setStyleMask:"));
         if (toggleMethod != null) {
-            SemuWindowShim.bind(&SemuWindow.toggle, (void*)method_setImplementation(toggleMethod, SemuWindowShim.toggle));
+            __fn_ptr<void, void*, void*, void*> replacement = SemuWindowShim.toggle;
+            semu_objc_swizzle(toggleMethod, &replacement, &SemuWindow.toggle);
         }
         if (orderMethod != null) {
-            SemuWindowShim.bind(&SemuWindow.order, (void*)method_setImplementation(orderMethod, SemuWindowShim.order));
+            __fn_ptr<void, void*, void*, long, long> replacement = SemuWindowShim.order;
+            semu_objc_swizzle(orderMethod, &replacement, &SemuWindow.order);
         }
         if (styleMethod != null) {
-            SemuWindowShim.bind(&SemuWindow.style, (void*)method_setImplementation(styleMethod, SemuWindowShim.restyle));
+            __fn_ptr<void, void*, void*, unsigned long> replacement = SemuWindowShim.restyle;
+            semu_objc_swizzle(styleMethod, &replacement, &SemuWindow.style);
         }
         void* openGlContext = (void*)objc_lookUpClass("NSOpenGLContext");
         void* flushMethod = openGlContext != null ? (void*)class_getInstanceMethod(openGlContext, sel_registerName("flushBuffer")) : null;
         if (flushMethod != null && getenv("SEMU_WINDOW_COMPOSE") != null && SemuCompose.enabled()) {  // a Vulkan emulator's toolkit may flush GL contexts of its own
-            SemuWindowShim.bind(&SemuWindow.flush, (void*)method_setImplementation(flushMethod, SemuWindowShim.flushBuffer));
+            __fn_ptr<void, void*, void*> replacement = SemuWindowShim.flushBuffer;
+            semu_objc_swizzle(flushMethod, &replacement, &SemuWindow.flush);
         }
         if (SemuWindow.debug) { fprintf(stderr, "semu-window: installed (toggle %d, order %d)\n", toggleMethod != null, orderMethod != null); }
     }

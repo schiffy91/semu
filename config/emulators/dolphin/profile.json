@@ -5,6 +5,9 @@
       "emulator_name": {
         "source": "emulator.name"
       },
+      "gfx_backend": {
+        "source": "platform.dolphin.gfx_backend"
+      },
       "pad": {
         "source": "input.device_identities.dolphin_pad"
       },
@@ -304,7 +307,7 @@
             "WiimoteSource${player0} = ${wiimote_source}"
           ]
         },
-        "GFXBackend = OGL",
+        "GFXBackend = ${gfx_backend}",
         "CPUThread = True",
         "AutoDiscChange = True",
         "",

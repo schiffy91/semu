@@ -6,7 +6,8 @@
     "aarch64-darwin"
   ],
   "graphics_apis": [
-    "opengl"
+    "opengl",
+    "vulkan"
   ],
   "outputs": {
     "linux_main_program": "bin/dolphin-emu",
