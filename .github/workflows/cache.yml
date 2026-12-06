@@ -1,9 +1,9 @@
 name: cache
 
-# Keeps a Nix binary cache of .github/ci/targets.nix fresh: one job per system and attribute,
-# so a runner's disk holds one closure. Pushes to Cachix when .github/ci/targets.nix names a
-# cache and CACHIX_AUTH_TOKEN is set; otherwise every job leaves its slice as a
-# workflow artifact, which `nix copy --from file://...` consumes as it is.
+# Keeps a Nix binary cache of the cleared code attributes in .github/ci/targets.nix (`systems`)
+# fresh: one job per system and attribute, so a runner's disk holds one closure. Personal-installation
+# outputs (`bezel-layers`, `visual-assets`, `semu`, `release`, `release-tree`) are never built or
+# published here (see packaging/LICENSES.md and config/assets/NOTICE.md).
 on:
   push:
     branches: [ main ]
@@ -26,7 +26,14 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@v16
       - id: read
         run: |
-          matrix=$(nix eval --json --file .github/ci/targets.nix --apply 'c: builtins.concatMap (s: builtins.map (a: { inherit (s) system runner; attr = a; }) s.attrs) c.systems')
+          matrix=$(nix eval --json --file .github/ci/targets.nix --apply 'c:
+            let
+              personal = [ "bezel-layers" "visual-assets" "asset-root" "semu" "default" "release" "release-tree" ];
+              entries = builtins.concatMap (s: builtins.map (a: { inherit (s) system runner; attr = a; }) s.attrs) c.systems;
+              forbidden = builtins.filter (e: builtins.elem e.attr personal) entries;
+            in
+              if forbidden != [ ] then throw ("cache.yml refuses personal-installation attributes: " + builtins.concatStringsSep ", " (map (e: e.attr) forbidden))
+              else entries')
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           printf 'cachix=%s\n' "$(nix eval --raw --file .github/ci/targets.nix --apply 'c: c.cache.cachix')" >> "$GITHUB_OUTPUT"
 

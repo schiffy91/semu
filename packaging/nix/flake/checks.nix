@@ -11,7 +11,7 @@ forAllSystems (system:
       name = "semu-contracts";
       src = lib.fileset.toSource {
         root = repositoryRoot;
-        fileset = lib.fileset.unions [ ../../../btrc.toml ../../../btrc.lock ../../../input_codes_abi.h ../../../PLAN.md ../../../src ../../../tests ../../../config ../../../packaging ];  # the specs read the plan's Status block, the ES-DE patch and package, the Deck scripts' plan and display rule, and the integration and visual harnesses' own text
+        fileset = lib.fileset.unions [ ../../../btrc.toml ../../../btrc.lock ../../../input_codes_abi.h ../../../PLAN.md ../../../README.md ../../../.github ../../../src ../../../tests ../../../config ../../../packaging ];  # the specs read the plan's Status block, the publishing workflows and README, the ES-DE patch and package, the Deck scripts' plan and display rule, and the integration and visual harnesses' own text
       };
       nativeBuildInputs = [ packages.btrcpy ];
       SEMU_BEZEL_TREE = "${packages.bezel-tree}/share/semu/bezel/shaders";  # the placement and layer contracts run from pinned inputs

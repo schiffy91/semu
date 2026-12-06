@@ -132,11 +132,29 @@ class HarnessSpecStyle {  // no one- or two-letter names in the multi-disc, chec
     }
 }
 
+class HarnessSpecPublishing {  // workflows and README obey packaging/LICENSES.md: no public release or public artwork cache
+    class void run(Contract contract) {
+        string project = Fixture("linux-desktop").project;
+        contract.expect(!FileSystem.exists(PathTools.join(project, ".github/workflows/release.yml")), "no workflow publishes personal-installation release outputs to GitHub Releases");
+        string targets = FileSystem.readText(PathTools.join(project, ".github/ci/targets.nix"));
+        int localSection = targets.indexOf("local =");
+        string publicHalf = localSection > 0 ? targets.substring(0, localSection) : targets;
+        for restricted in ["\"bezel-layers\"", "\"visual-assets\"", "\"asset-root\"", "\"semu\"", "\"release\"", "\"release-tree\""] {
+            contract.lacks(publicHalf, restricted, ".github/ci/targets.nix systems never lists personal-installation attribute " + restricted);
+        }
+        string cacheWorkflow = FileSystem.readText(PathTools.join(project, ".github/workflows/cache.yml"));
+        contract.contains(cacheWorkflow, "cache.yml refuses personal-installation attributes", "cache.yml guards against publishing personal-installation attributes");
+        string readme = FileSystem.readText(PathTools.join(project, "README.md"));
+        contract.lacks(readme, ".github/workflows/release.yml", "README does not claim a GitHub Release workflow publishes personal-installation outputs");
+    }
+}
+
 class HarnessSpecContract {
     class void run(Contract contract) {
         HarnessSpecDeckScripts.run(contract);
         HarnessSpecInputX11.run(contract);
         HarnessSpecInstaller.run(contract);
+        HarnessSpecPublishing.run(contract);
         HarnessSpecStyle.run(contract);
     }
 }
