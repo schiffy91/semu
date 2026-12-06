@@ -5,10 +5,7 @@
   # pinned source; this flake only composes them. nixpkgs is shared through follows.
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    btrc = {
-      url = "github:schiffy91/btrc";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    btrc.url = "github:schiffy91/btrc";  # keeps its own nixpkgs: its macOS 27 python314 overlay rebuilds LLVM when python3 is 3.14
     steam-cli = {  # the Steam BTRC package: btrc.toml names it at build/steam-cli
       url = "github:schiffy91/steam-cli";
       inputs = { nixpkgs.follows = "nixpkgs"; btrc.follows = "btrc"; };
