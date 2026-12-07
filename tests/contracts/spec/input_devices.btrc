@@ -158,7 +158,23 @@ class InputDevicesKeys {  // the open menu's keyboard arrows, and the echo swall
         contract.expect(InputDeliveryTools.records(echoes) == 1, "a real evdev Ctrl+S inside the echo window still saves: only X brings Semu's typing back");
         string actions = InputDevicesTools.source(fixture, "src/launch/actions.btrc");
         string type = RightTrackpadSpecText.between(actions, "class bool type(", "class void removeDevice(");
-        contract.expect(RightTrackpadSpecText.before(type, "SemuVirtualKeyboard.emit(keyType, code, 0);", "SemuKeyEcho.expect(codes, SemuClock.milliseconds() + (long long)SEMU_ECHO_MS);"), "typing a chord arms the echo for every code once the keys are up");
+        contract.expect(RightTrackpadSpecText.before(type, "bool xTestReady = SemuXTest.ready();", "if (!xTestReady && !SemuVirtualKeyboard.open()) { return false; }"), "action typing checks XTest on the game display before falling back to host uinput");
+        contract.expect(RightTrackpadSpecText.before(type, "SemuXTest.key(code, false);", "SemuKeyEcho.expect(codes, SemuClock.milliseconds() + (long long)SEMU_ECHO_MS);"), "XTest typing arms the echo once every key is released");
+        contract.expect(RightTrackpadSpecText.before(type, "SemuVirtualKeyboard.emit(keyType, code, 0);", "SemuKeyEcho.expect(codes, SemuClock.milliseconds() + (long long)SEMU_ECHO_MS);"), "uinput fallback typing arms the echo for every code once the keys are up");
+        InputDeliveryTools.fresh();
+        SemuTypedSteps.recording = 1;
+        SemuTypedSteps.count = 0;
+        Vector<int> pauseChord = [KEY_LEFTCTRL, KEY_P];
+        bool recorded = SemuVirtualKeyboard.type(pauseChord);
+        SemuTypedSteps.recording = 0;
+        long long afterType = SemuClock.milliseconds();
+        contract.expect(recorded && SemuTypedSteps.count == 4 && SemuTypedSteps.code[0] == KEY_LEFTCTRL && SemuTypedSteps.down[0] == 1
+            && SemuTypedSteps.code[1] == KEY_P && SemuTypedSteps.down[1] == 1 && SemuTypedSteps.offset_ms[1] == 15
+            && SemuTypedSteps.code[2] == KEY_P && SemuTypedSteps.down[2] == 0 && SemuTypedSteps.offset_ms[2] == 30
+            && SemuTypedSteps.code[3] == KEY_LEFTCTRL && SemuTypedSteps.down[3] == 0 && SemuTypedSteps.offset_ms[3] == 45,
+            "SemuVirtualKeyboard.type presses chords in order and releases in reverse at 15 ms steps");
+        contract.expect(SemuKeyEcho.consume(KEY_LEFTCTRL, afterType) && SemuKeyEcho.consume(KEY_P, afterType),
+            "SemuVirtualKeyboard.type arms echo suppression for every key in the chord");
         string supervisor = InputDevicesTools.source(fixture, "src/launch/supervisor.btrc");
         contract.contains(supervisor, "if (device->source == SEMU_SOURCE_X11 && SemuKeyEcho.consume(code, now)) { return false; }", "only the X pseudo-device consumes an echo");
         memset(&SemuSupervisorRuntime, 0, sizeof(SemuSupervisorRuntime));

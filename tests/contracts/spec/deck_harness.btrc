@@ -89,6 +89,10 @@ class DeckHarnessScripts {  // read as text: the parts of a run that only the De
         contract.contains(check, "--semu-home \"%s\"", "every case launches with the run's own Semu home");
         contract.contains(check, "( bash \"%s\" %s %s %s > \"%s/inject.log\" 2>&1 & echo $! > \"%s/inject.pid\" )", "inner.sh starts the injector as a grandchild, never a child of semu-btrc");
         contract.contains(check, "gamescopectl screenshot \"$shot\" ${3:+\"$3\"}", "a capture passes its screenshot type");
+        contract.contains(check, "timeout 20 \"$shot_tool\" \"$shot\" \"$3\"", "typed captures use gamescope_screenshot when built beside virtual_pad so gamescope_control.take_screenshot receives type 3");
+        string shotHelper = FileSystem.readText(PathTools.join(fixture.project, "tests/visual/gamescope_screenshot.btrc"));
+        contract.expect(shotHelper.contains("\"gamescope_control\"") && shotHelper.contains("sendPacket(fd, 4u, 2u,") && shotHelper.contains("obj == 4u && opcode == 2u"), "gamescope_screenshot binds gamescope_control, sends take_screenshot (opcode 2) and waits for screenshot_taken");
+        contract.contains(injector, "sleep 0.25; send mousemove_relative -- \"$delta\" 0 && send mousemove_relative -- \"$((-delta))\" 0;", "pointer injection nudges after an idle-hidden cursor unhides so gamescope clears bCursorHidden");
         contract.contains(check, "echo \"$((at + 1500)) shot cursor-$((step + 1)) 3\"", "the shot 1.5 s after a move or tap, once the pointer has landed, includes gamescope's cursor plane");
         contract.contains(check, "The state root stays the owner's", "the isolation note says what it does not isolate");
         string matrix = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/system-matrix.sh"));

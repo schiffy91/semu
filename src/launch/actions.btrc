@@ -66,21 +66,54 @@ class SemuVirtualKeyboard {  // types an action's chord into whatever emulator h
 
     class void emit(int type, int code, int value) { SemuUinputKeyboard.emit(type, code, value); }
 
+    class bool record(Vector<int> codes) {  // contracts seam: records chord edges into SemuTypedSteps without typing
+        int offset = 0;
+        for (int index = 0; index < codes.length; index++) {
+            if (SemuTypedSteps.count >= SEMU_TYPED_STEPS) { break; }
+            SemuTypedSteps.offset_ms[SemuTypedSteps.count] = offset;
+            SemuTypedSteps.code[SemuTypedSteps.count] = codes.get(index);
+            SemuTypedSteps.down[SemuTypedSteps.count] = 1;
+            SemuTypedSteps.count++;
+            offset = offset + 15;
+        }
+        for (int index = codes.length - 1; index >= 0; index--) {
+            if (SemuTypedSteps.count >= SEMU_TYPED_STEPS) { break; }
+            SemuTypedSteps.offset_ms[SemuTypedSteps.count] = offset;
+            SemuTypedSteps.code[SemuTypedSteps.count] = codes.get(index);
+            SemuTypedSteps.down[SemuTypedSteps.count] = 0;
+            SemuTypedSteps.count++;
+            offset = offset + 15;
+        }
+        SemuKeyEcho.expect(codes, SemuClock.milliseconds() + (long long)SEMU_ECHO_MS);
+        return true;
+    }
+
     class bool type(Vector<int> codes) {
-        if (codes.isEmpty() || !SemuVirtualKeyboard.open()) { return false; }
+        if (codes.isEmpty()) { return false; }
+        if (SemuTypedSteps.recording != 0) { return SemuVirtualKeyboard.record(codes); }
+        bool xTestReady = SemuXTest.ready();  // prefer XTest on the game's display over host uinput
+        if (!xTestReady && !SemuVirtualKeyboard.open()) { return false; }
         int keyType = EV_KEY;
         int synType = EV_SYN;
         int synReport = SYN_REPORT;
         for (int index = 0; index < codes.length; index++) {
             int code = codes.get(index);
-            SemuVirtualKeyboard.emit(keyType, code, 1);
-            SemuVirtualKeyboard.emit(synType, synReport, 0);
+            if (xTestReady) {
+                SemuXTest.key(code, true);
+            } else {
+                SemuVirtualKeyboard.emit(keyType, code, 1);
+                SemuVirtualKeyboard.emit(synType, synReport, 0);
+            }
             usleep(15000);
         }
         for (int index = codes.length - 1; index >= 0; index--) {
             int code = codes.get(index);
-            SemuVirtualKeyboard.emit(keyType, code, 0);
-            SemuVirtualKeyboard.emit(synType, synReport, 0);
+            if (xTestReady) {
+                SemuXTest.key(code, false);
+            } else {
+                SemuVirtualKeyboard.emit(keyType, code, 0);
+                SemuVirtualKeyboard.emit(synType, synReport, 0);
+            }
             usleep(15000);
         }
         SemuKeyEcho.expect(codes, SemuClock.milliseconds() + (long long)SEMU_ECHO_MS);  // gamescope hands the typing back as X keys
@@ -124,7 +157,7 @@ class SemuActionExecutor {  // execution of one action id (SemuActions is the re
         } else if (route == "inject") {
             Vector<int> codes = SemuKeyNames.chord(native.isEmpty() ? SemuActionExecutor.chordFor(launch, action) : native);
             if (!SemuVirtualKeyboard.type(codes) && getenv("SEMU_RENDER_DEBUG") != null) {
-                Console.error("semu: could not type the chord for " + action + " (no /dev/uinput access?)");
+                Console.error("semu: could not type the chord for " + action + " (no XTest or /dev/uinput access?)");
             }
         }
         if (action == "state.next") { SemuSupervisorRuntime.slot = SemuSlotCounter.step(SemuSupervisorRuntime.slot, launch.stateSlots, 1); }  // wraps as the emulator does

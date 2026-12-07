@@ -230,8 +230,9 @@ for token in "$@"; do
           read -r left top width height frame_width frame_height surface <<< "$rect"
           read -r across down <<< "$(fraction "${token#*:}")"
           read -r column row <<< "$(point "$across" "$down" "$left" "$top" "$width" "$height")"
+          delta=1; [ "$column" -ge $((frame_width - 1)) ] && delta=-1
           send mousemove_relative -- -4000 -4000; sleep 0.05
-          send mousemove_relative -- "$column" "$row"
+          send mousemove_relative -- "$column" "$row" && { sleep 0.25; send mousemove_relative -- "$delta" 0 && send mousemove_relative -- "$((-delta))" 0; }  # second motion after an idle-hidden cursor unhides lets gamescope clear bCursorHidden
           moved=$?; times="moved at $(elapsed)"
           if [ "${token%%:*}" = tap ]; then
             sleep 0.1; send mousedown 1; times="$times, down at $(elapsed)"

@@ -166,6 +166,7 @@ for helper in inject.sh cursor-crosshair.sh; do  # copied to the Deck together, 
   [ -f "$here/$helper" ] || { echo "input-check: $here/$helper is missing; copy tests/deck/inject.sh and tests/deck/cursor-crosshair.sh beside input-check.sh" >&2; exit 64; }
 done
 pad="$1"; cases="$2"; out="$(mkdir -p "$3" && cd "$3" && pwd -P)"
+shot_tool="${SEMU_GAMESCOPE_SCREENSHOT:-$([ -x "$(dirname "$pad")/gamescope_screenshot" ] && echo "$(dirname "$pad")/gamescope_screenshot" || command -v gamescope_screenshot 2>/dev/null || true)}"
 refresh="${SEMU_CHECK_REFRESH:-$(DISPLAY=:0 xrandr --current 2>/dev/null | awk '/\*/ { for (field = 2; field <= NF; field++) if ($field ~ /\*/) { sub(/[*+]+$/, "", $field); printf "%d", $field + 0.5; exit } }')}"
 case "$refresh" in '') refresh=60 ;; [1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "input-check: SEMU_CHECK_REFRESH is whole hertz, not $refresh" >&2; exit 64 ;; esac
 sound="${SEMU_CHECK_SOUND:-sink}"
@@ -342,7 +343,11 @@ while IFS= read -r line; do
     wait_until "$2"
     local shot="$dir/$1.png"
     if [ -n "$display" ]; then  # no display, no shot: never wait for one, or every later capture slips
-      GAMESCOPE_WAYLAND_DISPLAY="$display" timeout 20 gamescopectl screenshot "$shot" ${3:+"$3"} > /dev/null 2>&1
+      if [ -n "${3:-}" ] && [ -x "$shot_tool" ]; then  # gamescopectl drops argv[2] (gamescope 3.17), so typed shots call gamescope_control.take_screenshot directly
+        GAMESCOPE_WAYLAND_DISPLAY="$display" timeout 20 "$shot_tool" "$shot" "$3" > /dev/null 2>&1
+      else
+        GAMESCOPE_WAYLAND_DISPLAY="$display" timeout 20 gamescopectl screenshot "$shot" ${3:+"$3"} > /dev/null 2>&1
+      fi
       for _ in $(seq 1 10); do [ -s "$shot" ] && break; sleep 1; done
     fi
     local running=no; [ -n "$game" ] && kill -0 "$game" 2>/dev/null && running=yes
