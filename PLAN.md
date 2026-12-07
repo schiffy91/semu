@@ -3698,6 +3698,41 @@ Update this block whenever a milestone criterion changes state. Open work is tra
 https://github.com/schiffy91/semu/issues: a line here records what was observed, and an "open" inside a dated
 entry describes that date.
 
+- Full Deck suite verification (2026-12-06, issue #3): verified on `STEAM-DECK-OLED.local` against a single
+  `x86_64-linux` release built from `main` on `FRACTAL-NORTH.local` (`b9013bb`, off-screen headless `gamescope`
+  with null PipeWire sinks and isolated `paths.state_root`, leaving Steam and real saves untouched). Three fixes
+  landed during the run: `e35e8d7` emits `phase=switch` receipts on Fit placement (`81`) changes in
+  `src/renderer/libsemurenderer.btrc`, bundles `coreutils` in `semu-deck-run`, prefers unwrapped
+  `/run/current-system/sw/bin/gamescope` on NixOS in `tests/deck/input-check.sh`, and uses `grep -a` in
+  `tests/deck/system-matrix.sh`; `b9013bb` routes `SemuVirtualKeyboard.type()` through `SemuXTest` whenever an X
+  display is open (`src/launch/actions.btrc`, verified `0` host `/dev/uinput` keyboard events across 42 Deck
+  cases), adds `tests/visual/gamescope_screenshot.btrc` to invoke `gamescope_control.take_screenshot` with the
+  cursor plane (`type=3`) directly over Wayland on Gamescope 3.17.0, and adds a 0.25 s post-wake `+/-1 px` nudge
+  in `tests/deck/inject.sh` so Gamescope clears `bCursorHidden` after standalone melonDS unhides its cursor.
+  Observed results (`build/verification/steam-deck/b9013bb/`): `tests/deck/m16-check.cases` 39/39 pass on
+  `b9013bb` (F4/F5 Fit receipts and dead-center taps, S4 `menu-holds: 1 gave-back: 1`, C1/C2/C5 crosshairs `64/64`
+  white and `224/224` outline, C4 Wii no crosshair, D1-D5 zero boot shrinks, D6-D10 hold target rate, D11 Sonic
+  Adventure on CRT Royale advanced `TIME 00:03:73` to `00:09:73` in 6.00 s, R1 SNES 90 Hz `60.1 fps` with
+  `17.7-17.8 ms` max gap); `tests/deck/m16-docked.cases` at `1920x1080` 6/6 pass (K1-K6); `tests/deck/boot-capture.cases`
+  10/10 pass (`0` shrunk captures); `tests/deck/radial-check.cases` 18/18 pass (case 5 `menu-holds: 1 gave-back: 1`,
+  case 17 re-verified on `b9013bb`); `tests/deck/m15-check.cases` 13/13 pass (cases 11 and 12 re-verified on
+  `b9013bb`); `tests/deck/system-matrix.cases` 30/30 pass (including all 4 multi-disc `.m3u` lines and Switch
+  Ryujinx). Post-migration ES-DE save and state load verified on isolated copies of migrated library saves and
+  states (`Pokemon - Red Version` Gambatte and `ActRaiser` Snes9x): `.srm` saves stayed byte-identical on exit
+  and `state.load` (`Ctrl+A`, journal `7/0`) restored both migrated `.state` files (RMSE `0.070` and `0.116`,
+  screenshots inspected). 2x (and 3x where offered) render-scale GPU load measured on all 9 systems offering
+  >=2x (`n64` 2x/3x `59.9-60.1 fps` GPU `3.75-3.81 ms`, `psx` 2x `59.7-59.9 fps` GPU `4.13-4.26 ms`, `nds`
+  RetroArch 2x `59.7-60.0 fps` GPU `1.44-1.45 ms` and standalone melonDS 2x/3x clean, `n3ds` 2x `29.9 fps` GPU
+  `1.27 ms`, `dreamcast` 2x + GDV-NTSC `59.8-60.0 fps` Crazy Taxi / `29.7-30.1 fps` Sonic attract GPU
+  `6.01-6.07 ms`, `gc` 2x + GDV-NTSC `30.0 fps` GPU `6.14-6.23 ms`, `wii` 2x + GDV-NTSC `59.9 fps` GPU
+  `6.10-6.16 ms`, `ps2` 2x + GDV-NTSC `59.9 fps` Def Jam & DMC GPU `5.13-5.73 ms`, `psp` standalone 2x/3x
+  `30.0 fps` GPU `1.14-1.18 ms` and RetroArch 2x `59.9-60.0 fps` GPU `1.13 ms`): all 9 held target frame rate at
+  200-1040 MHz of the 1600 MHz GPU clock, so no offered maximum render scale was withdrawn. Both `./ci/checks.sh`
+  suites passed (`aarch64-darwin`: 2/2 checks, 9957 contracts; `x86_64-linux` on `FRACTAL-NORTH.local`: 11/11
+  checks, 9957 contracts). Live-system `deploy.sh install-delta` and `semu-deck-cli steam input` (requiring Steam
+  stopped) were skipped so the running Steam and NixOS session on the Deck was not interrupted; `config/input/steam/`
+  has not changed since `7ca67a5`.
+
 - Single library root (2026-11-12): built; the contracts pass (9863 checks). Every asset is a folder of one root
   (`paths.root` or `$SEMU_ROOT`): roms, media, gamelists, themes, collections, bios, mods, saves, states,
   screenshots and settings/<target> (semu.json). Emulator state and the generated ES-DE home moved to
