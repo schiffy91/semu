@@ -216,8 +216,8 @@ struct RendererGlResources {
     struct RendererScaledTextures scaled;  // each lane's picture above native, under a render scale
 };
 
-SemuLibrashaderOpenGLChain RendererShaderLane0;
-SemuLibrashaderOpenGLChain RendererShaderLane1;
+SemuLibrashaderOpenGLChain? RendererShaderLane0;
+SemuLibrashaderOpenGLChain? RendererShaderLane1;
 
 
 
@@ -424,7 +424,7 @@ class RendererResources {
                     && resources->owner_context_generation
                         != contextGeneration)) { return false; }
         for (int index = 0; index < 2; index++) {
-            SemuLibrashaderOpenGLChain chain = index == 0
+            SemuLibrashaderOpenGLChain? chain = index == 0
                 ? RendererShaderLane0 : RendererShaderLane1;
             if (chain != null) {
                 if (!chain.close(contextGeneration)) {
@@ -464,7 +464,7 @@ class RendererResources {
     class void abandonDestroyedContext(struct RendererGlResources* resources) {
         if (resources == null) { return; }
         for (int index = 0; index < 2; index++) {
-            SemuLibrashaderOpenGLChain chain = index == 0
+            SemuLibrashaderOpenGLChain? chain = index == 0
                 ? RendererShaderLane0 : RendererShaderLane1;
             if (chain != null) {
                 chain.abandonDestroyedContext();
@@ -760,18 +760,18 @@ class RendererResources {
 }
 
 class RendererShaderPasses {
-    class SemuLibrashaderOpenGLChain lane(int index) {
+    class SemuLibrashaderOpenGLChain? lane(int index) {
         return index == 0 ? RendererShaderLane0 : RendererShaderLane1;
     }
 
-    class void setLane(int index, SemuLibrashaderOpenGLChain lane) {
+    class void setLane(int index, SemuLibrashaderOpenGLChain? lane) {
         if (index == 0) { RendererShaderLane0 = lane; }
         else { RendererShaderLane1 = lane; }
     }
 
     class void resetLane(int index, struct RendererGlResources* resources,
                          unsigned long long contextGeneration) {
-        SemuLibrashaderOpenGLChain chain = RendererShaderPasses.lane(index);
+        SemuLibrashaderOpenGLChain? chain = RendererShaderPasses.lane(index);
         if (chain != null) {
             if (!chain.close(contextGeneration)) {
                 chain.abandonDestroyedContext();
@@ -883,7 +883,7 @@ class RendererShaderPasses {
         char* preset = RendererConfiguration.lanePreset(config, index);
         if (preset == null || preset[0] == 0) { return false; }
         if (strcmp(resources->lane_shader_failed[index].value, preset) == 0) { return false; }
-        SemuLibrashaderOpenGLChain chain = RendererShaderPasses.lane(index);
+        SemuLibrashaderOpenGLChain? chain = RendererShaderPasses.lane(index);
         bool presetChanged = resources->lane_shader_presets[index].value[0] != 0
             && strcmp(resources->lane_shader_presets[index].value, preset) != 0;
         bool dimensionsChanged = chain != null
@@ -900,23 +900,26 @@ class RendererShaderPasses {
         if (chain == null) {
             void* loader = null;
             memcpy(&loader, &frame->get_proc, sizeof(loader));  // C11 forbids casting a function pointer to void*
-            chain = new SemuLibrashaderOpenGLChain(loader, frame->context_generation);
+            SemuLibrashaderOpenGLChain? built = new SemuLibrashaderOpenGLChain(loader, frame->context_generation);
+            if (built == null) { return false; }
             long long compileStarted = RendererClock.milliseconds();
-            bool created = chain.create(preset, 330, false, false,
+            bool created = built.create(preset, 330, false, false,
                 false, true, true);  // librashader's disk cache on: a preset compiled once builds fast at the next switch or launch
             if (created && getenv("SEMU_RENDER_DEBUG") != null) { fprintf(stderr, "semu-renderer: shader chain for %s built in %lld ms\n", preset, RendererClock.milliseconds() - compileStarted); }
             if (!created) {
-                fprintf(stderr, "semu-renderer: shader chain failed for %s (failure %d, library %d); the game runs unfiltered\n", preset, chain.lastFailure(), chain.lastLibraryErrorCode());
-                chain.printLibraryError();
+                fprintf(stderr, "semu-renderer: shader chain failed for %s (failure %d, library %d); the game runs unfiltered\n", preset, built.lastFailure(), built.lastLibraryErrorCode());
+                built.printLibraryError();
                 snprintf(resources->lane_shader_failed[index].value, 4096, "%s", preset);
-                chain = null;  // ARC releases the last reference
+                built = null;  // ARC releases the last reference
                 return false;
             }
-            RendererShaderPasses.setLane(index, chain);
+            RendererShaderPasses.setLane(index, built);
             snprintf(resources->lane_shader_presets[index].value, 4096,
                 "%s", preset);
-            RendererShaderPasses.scanlines(chain, lane);
+            RendererShaderPasses.scanlines(built, lane);
+            chain = built;
         }
+        if (chain == null) { return false; }
         unsigned int rotation = lane->rotation == 90 ? 1
             : (lane->rotation == 180 ? 2 : (lane->rotation == 270 ? 3 : 0));
         float aspect = (float)lane->native_width / (float)lane->native_height;

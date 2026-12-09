@@ -156,8 +156,8 @@ class SemuLibrashaderOpenGLChain {
             return false;
         }
 
-        SemuLibrashaderPreset preset = new SemuLibrashaderPreset();
-        if (!preset.load(presetPath, originalAspectUniforms,
+        SemuLibrashaderPreset? preset = new SemuLibrashaderPreset();
+        if (preset == null || !preset.load(presetPath, originalAspectUniforms,
                          frametimeUniforms, self.error)) {
             self.failure = SEMU_LIBRASHADER_FAILURE_LIBRARY;
             preset = null;  // ARC releases the last reference
