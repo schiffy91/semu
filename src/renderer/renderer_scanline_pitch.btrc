@@ -7,18 +7,18 @@
 #include <math.h>
 
 class RendererScanlinePitch {
-    class float divider(int nativeHeight, int outputHeight) {
-        if (nativeHeight < 1 || outputHeight < 1) { return 0.0f; }
-        float scale = (float)outputHeight / (float)nativeHeight;
-        float rows = roundf(scale);
-        if (rows < 1.0f) { rows = 1.0f; }
-        float divider = rows / scale;
-        return fabsf(divider - 1.0f) < 0.005f ? 0.0f : divider;
-    }
+	class float divider(int nativeHeight, int outputHeight) {
+		if (nativeHeight < 1 || outputHeight < 1) { return 0.0f; }
+		float scale = (float)outputHeight / (float)nativeHeight;
+		float rows = roundf(scale);
+		if (rows < 1.0f) { rows = 1.0f; }
+		float divider = rows / scale;
+		return fabsf(divider - 1.0f) < 0.005f ? 0.0f : divider;
+	}
 
-    class int rows(int nativeHeight, int outputHeight) {  // the whole output rows each scanline spans
-        if (nativeHeight < 1 || outputHeight < 1) { return 0; }
-        float rows = roundf((float)outputHeight / (float)nativeHeight);
-        return rows < 1.0f ? 1 : (int)rows;
-    }
+	class int rows(int nativeHeight, int outputHeight) {  // the whole output rows each scanline spans
+		if (nativeHeight < 1 || outputHeight < 1) { return 0; }
+		float rows = roundf((float)outputHeight / (float)nativeHeight);
+		return rows < 1.0f ? 1 : (int)rows;
+	}
 }

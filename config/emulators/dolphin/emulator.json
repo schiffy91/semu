@@ -113,7 +113,15 @@
         }
       },
       "dolphin": {
-        "gfx_backend": "OGL"
+        "gfx_backend": "OGL",
+        "ctrl_key": "Ctrl",
+        "click_primary": "Click 1",
+        "click_secondary": "Click 3",
+        "key_up": "Up",
+        "key_down": "Down",
+        "key_left": "Left",
+        "key_right": "Right",
+        "speed_limit_expression": "Tab & !@(Ctrl+Tab)"
       },
       "render_preload": true,
       "outputs": {
@@ -154,6 +162,23 @@
         "config_home": "preserve",
         "data_home": "preserve",
         "profile_config_dir": "${state_root}/dolphin-user/Config",
+        "links": [
+          {
+            "purpose": "gamecube_saves",
+            "target": "${state_root}/dolphin-user/GC",
+            "library": "${saves}/dolphin/GC"
+          },
+          {
+            "purpose": "wii_nand",
+            "target": "${state_root}/dolphin-user/Wii",
+            "library": "${saves}/dolphin/Wii"
+          },
+          {
+            "purpose": "save_states",
+            "target": "${state_root}/dolphin-user/StateSaves",
+            "library": "${states}/dolphin"
+          }
+        ],
         "mods": {
           "kinds": [
             {
@@ -208,7 +233,15 @@
         }
       },
       "dolphin": {
-        "gfx_backend": "Vulkan"
+        "gfx_backend": "Vulkan",
+        "ctrl_key": "Left Control",
+        "click_primary": "Left Click",
+        "click_secondary": "Right Click",
+        "key_up": "Up Arrow",
+        "key_down": "Down Arrow",
+        "key_left": "Left Arrow",
+        "key_right": "Right Arrow",
+        "speed_limit_expression": "Tab & !@(`Left Control`+Tab)"
       },
       "window_shim": true,
       "render_vulkan": true,
@@ -259,8 +292,8 @@
     "doc": "Dolphin's selected slot runs 1-10 and wraps both ways (DolphinQt/MainWindow.cpp:1582-1596 at c77bbaa); Qt.ini starts each launch on slot 1 (profile.json doc.save_states)."
   },
   "menu": {
-    "pause": "none",
-    "doc": "Seen 2026-10-03 in the podman VM (tests/integration/menu-pause.sh with openbox, Animal Crossing through libsemupreload on llvmpipe): Ctrl+P (Toggle Pause) froze the title screen, and a menu record written while paused stayed invisible until Ctrl+P resumed it, so a paused Dolphin presents nothing. The Semu menu therefore opens over the running game, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input; taps and Steam's radial keys still reach it. Without a window manager Dolphin took no hotkey at all (HotkeysRequireFocus), which gamescope never causes. The Wii Remote and its extensions read that same SDL pad (profile.json doc.wiimote), so the hold covers Wii games too; only the Deck's motion sensors, read raw through hidraw, still reach the game under the menu."
+    "pause": "emulator",
+    "doc": "Opening or closing the Semu menu dispatches ui.pause (General/Toggle Pause) so Dolphin pauses emulation while the menu is open, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input."
   },
   "players": {
     "max": 4,

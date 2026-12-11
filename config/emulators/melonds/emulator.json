@@ -143,7 +143,7 @@
     "doc": "Semu saves and loads melonDS slot 1 (Shift+F1 and F1, profile.json native_shortcuts); there is no slot to choose."
   },
   "menu": {
-    "pause": "none",
-    "doc": "melonDS has no Semu compositor on any platform (no render_hook, render_preload or render_vulkan), so the supervisor never opens the Semu menu there: it would be invisible."
+    "pause": "emulator",
+    "doc": "Opening or closing the Semu menu dispatches ui.pause (HK_Pause on Ctrl+P) when a Semu compositor draws the menu; on uncomposed platforms Semu leaves the menu closed so gameplay is never frozen invisibly."
   }
 }

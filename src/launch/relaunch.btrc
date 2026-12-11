@@ -13,46 +13,46 @@ import ./journal.btrc;
 import ./plan.btrc;
 
 class SemuRelaunch {
-    class long long windowMs() { return 3000LL; }  // a second press later than this prompts again
+	class long long windowMs() { return 3000LL; }  // a second press later than this prompts again
 
-    class void arm(int action, int slot, long long now) {
-        SemuSupervisorRuntime.confirm_action = action;
-        SemuSupervisorRuntime.confirm_slot = slot;
-        SemuSupervisorRuntime.confirm_until_ms = now + SemuRelaunch.windowMs();
-    }
+	class void arm(int action, int slot, long long now) {
+		SemuSupervisorRuntime.confirm_action = action;
+		SemuSupervisorRuntime.confirm_slot = slot;
+		SemuSupervisorRuntime.confirm_until_ms = now + SemuRelaunch.windowMs();
+	}
 
-    class bool confirmed(int action, int slot, long long now) {  // the press that completes an armed choice; any other press re-arms
-        return SemuSupervisorRuntime.confirm_action == action && SemuSupervisorRuntime.confirm_slot == slot && now <= SemuSupervisorRuntime.confirm_until_ms;
-    }
+	class bool confirmed(int action, int slot, long long now) {  // the press that completes an armed choice; any other press re-arms
+		return SemuSupervisorRuntime.confirm_action == action && SemuSupervisorRuntime.confirm_slot == slot && now <= SemuSupervisorRuntime.confirm_until_ms;
+	}
 
-    class void disarm() {
-        SemuSupervisorRuntime.confirm_action = 0;
-        SemuSupervisorRuntime.confirm_slot = 0;
-        SemuSupervisorRuntime.confirm_until_ms = 0LL;
-    }
+	class void disarm() {
+		SemuSupervisorRuntime.confirm_action = 0;
+		SemuSupervisorRuntime.confirm_slot = 0;
+		SemuSupervisorRuntime.confirm_until_ms = 0LL;
+	}
 
-    class void request() {  // stop the emulator as on quit, then start the same game again
-        SemuRelaunch.disarm();
-        SemuSupervisorRuntime.relaunch = 1;
-        SemuSupervisorRuntime.quit = 1;
-    }
+	class void request() {  // stop the emulator as on quit, then start the same game again
+		SemuRelaunch.disarm();
+		SemuSupervisorRuntime.relaunch = 1;
+		SemuSupervisorRuntime.quit = 1;
+	}
 }
 
 class SemuOutputSwitch {  // Aspect: saved for this game only, so one 16:9 title never stretches the 4:3 ones
-    class Vector<string> path(SemuLaunchPlan launch) { return ["visual", "games", launch.system, SemuRenderEnvironment.gameKeyOf(launch.rom), "output"]; }
+	class Vector<string> path(SemuLaunchPlan launch) { return ["visual", "games", launch.system, SemuRenderEnvironment.gameKeyOf(launch.rom), "output"]; }
 
-    class bool pending(SemuVariantChoice choice) { return choice.available() && choice.index != choice.launched; }  // the chosen output is not the one the game booted on
+	class bool pending(SemuVariantChoice choice) { return choice.available() && choice.index != choice.launched; }  // the chosen output is not the one the game booted on
 
-    class void choose(SemuLaunchPlan launch, SemuVariantChoice choice, int target) {  // follow TARGET in the launch and journal it: 82, reserved 1 while it waits for Restart Game
-        choice.index = target;
-        choice.lastReal = target;
-        SemuActionJournal.appendWith(launch, SemuActions.outputSelect(), target, SemuOutputSwitch.pending(choice) ? 1 : 0);
-    }
+	class void choose(SemuLaunchPlan launch, SemuVariantChoice choice, int target) {  // follow TARGET in the launch and journal it: 82, reserved 1 while it waits for Restart Game
+		choice.index = target;
+		choice.lastReal = target;
+		SemuActionJournal.appendWith(launch, SemuActions.outputSelect(), target, SemuOutputSwitch.pending(choice) ? 1 : 0);
+	}
 
-    class void press(SemuLaunchPlan launch, SemuVariantChoice choice, int target) {  // every press steps on and saves; the game draws it from the next boot
-        if (!launch.semuHome.isEmpty() && !launch.system.isEmpty() && !launch.rom.isEmpty()) {
-            SemuSettingsStore.putPath(launch.semuHome, SemuOutputSwitch.path(launch), JSONValue.makeString(choice.ids.get(target)));
-        }
-        SemuOutputSwitch.choose(launch, choice, target);
-    }
+	class void press(SemuLaunchPlan launch, SemuVariantChoice choice, int target) {  // every press steps on and saves; the game draws it from the next boot
+		if (!launch.semuHome.isEmpty() && !launch.system.isEmpty() && !launch.rom.isEmpty()) {
+			SemuSettingsStore.putPath(launch.semuHome, SemuOutputSwitch.path(launch), JSONValue.makeString(choice.ids.get(target)));
+		}
+		SemuOutputSwitch.choose(launch, choice, target);
+	}
 }

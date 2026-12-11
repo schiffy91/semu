@@ -1,6 +1,5 @@
 import Library.System.CLI;
+
 import ./cli.btrc;
 
-int main(Vector<string> args) {
-    return SemuCli(CLIArgs.from(args)).run();
-}
+int main(Vector<string> args) { return SemuCli(CLIArgs.from(args)).run(); }

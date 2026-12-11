@@ -292,6 +292,11 @@
             "purpose": "sdmc",
             "target": "${state_root}/data/azahar-emu/sdmc",
             "library": "${saves}/azahar/sdmc"
+          },
+          {
+            "purpose": "save_states",
+            "target": "${state_root}/data/azahar-emu/states",
+            "library": "${states}/azahar"
           }
         ],
         "mods": {
@@ -430,7 +435,7 @@
     "doc": "Quick Save and Quick Load use Azahar's one quick-save slot; there is no slot to choose."
   },
   "menu": {
-    "pause": "none",
-    "doc": "Seen 2026-10-03 in the podman VM (tests/integration/menu-pause.sh, Pushmo on lavapipe through VK_LAYER_SEMU_compositor): paused with its own pause key, Azahar presents nothing (async_presentation=false presents from the emulation thread), so a menu record written while paused stayed invisible until it resumed. The Semu menu therefore opens over the running game, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input; taps and Steam's radial keys still reach it."
+    "pause": "emulator",
+    "doc": "Opening or closing the Semu menu dispatches ui.pause (Continue\\Pause Emulation) so Azahar pauses emulation while the menu is open, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input."
   }
 }

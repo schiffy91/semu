@@ -4,7 +4,8 @@
 
 #define SEMU_SUPERVISOR_DEVICES 64
 #define SEMU_SUPERVISOR_KEYS 768
-#define SEMU_SUPERVISOR_RESCAN_TICKS 200
+#define SEMU_SUPERVISOR_RESCAN_MS 1500
+#define SEMU_SCHEDULED_KEYS 256
 #define SEMU_BIT_WORDS 16
 #define SEMU_QUIT_CHORD_BUTTONS 4
 #define SEMU_SOURCE_GAMEPAD 0  // evdev pads and macOS GameController pads
@@ -23,65 +24,78 @@
 #define SEMU_PAD_AXES 64  // ABS_CNT: every absolute axis evdev numbers
 
 struct SemuChordState {  // one device's view of the configured quit chord
-    int buttons[SEMU_QUIT_CHORD_BUTTONS];
-    int count;
-    int window_ms;
-    int held[SEMU_QUIT_CHORD_BUTTONS];
-    long long pressed_at[SEMU_QUIT_CHORD_BUTTONS];
+	int buttons[SEMU_QUIT_CHORD_BUTTONS];
+	int count;
+	int window_ms;
+	int held[SEMU_QUIT_CHORD_BUTTONS];
+	long long pressed_at[SEMU_QUIT_CHORD_BUTTONS];
 };
 
 struct SemuInputDevice {
-    int descriptor;
-    int gamepad;
-    int keyboard;
-    int source;  // SEMU_SOURCE_*: a keyboard chord already reached the emulator, a pad press did not
-    int identity;  // which input this is to the dedupe: the source for keyboards and X, one per pad; 0 falls back to the source
-    int face_swapped;  // an xpad-ordered pad: BTN_WEST is its top button
-    unsigned char down[SEMU_SUPERVISOR_KEYS];
-    int hat_x;
-    int hat_y;
-    struct SemuChordState quit_chord;
-    int grabbed;  // Semu asked for EVIOCGRAB: while the menu holds the pad no other reader gets its events
-    unsigned char axis_known[SEMU_PAD_AXES];  // calibrated from EVIOCGABS when the pad was opened
-    int axis_value[SEMU_PAD_AXES];
-    int axis_rest[SEMU_PAD_AXES];  // where the axis sits untouched: centre for a stick or hat, minimum for a trigger
-    int axis_reach[SEMU_PAD_AXES];  // how far from rest still counts as untouched
+	int descriptor;
+	int gamepad;
+	int keyboard;
+	int source;  // SEMU_SOURCE_*: a keyboard chord already reached the emulator, a pad press did not
+	int identity;  // which input this is to the dedupe: the source for keyboards and X, one per pad; 0 falls back to the source
+	int face_swapped;  // an xpad-ordered pad: BTN_WEST is its top button
+	unsigned char down[SEMU_SUPERVISOR_KEYS];
+	int hat_x;
+	int hat_y;
+	struct SemuChordState quit_chord;
+	int grabbed;  // Semu asked for EVIOCGRAB: while the menu holds the pad no other reader gets its events
+	unsigned char axis_known[SEMU_PAD_AXES];  // calibrated from EVIOCGABS when the pad was opened
+	int axis_value[SEMU_PAD_AXES];
+	int axis_rest[SEMU_PAD_AXES];  // where the axis sits untouched: centre for a stick or hat, minimum for a trigger
+	int axis_reach[SEMU_PAD_AXES];  // how far from rest still counts as untouched
 };
 
 struct SemuKeySource {  // keys beside evdev: one descriptor to poll and its drain
-    int descriptor;  // -1 while idle
-    int kind;  // SEMU_KEY_SOURCE_XCB or SEMU_KEY_SOURCE_WIRE
-    int opcode;  // the XInputExtension major opcode events must carry
-    void* connection;  // the xcb_connection_t of an XCB source
-    int buffered;
-    unsigned char buffer[SEMU_X11_BUFFER];
+	int descriptor;  // -1 while idle
+	int kind;  // SEMU_KEY_SOURCE_XCB or SEMU_KEY_SOURCE_WIRE
+	int opcode;  // the XInputExtension major opcode events must carry
+	void* connection;  // the xcb_connection_t of an XCB source
+	int buffered;
+	unsigned char buffer[SEMU_X11_BUFFER];
+};
+
+struct SemuScheduledKey {  // non-blocking key edge dispatched inside the supervisor poll loop
+	long long due_ms;
+	int code;
+	int down;
+	int use_xtest;
 };
 
 struct SemuSupervisorState {
-    struct SemuInputDevice devices[SEMU_SUPERVISOR_DEVICES];
-    int device_count;
-    int uinput_descriptor;
-    unsigned long long sequence;
-    int menu_visible;
-    int menu_selected;
-    int slot;
-    int quit;
-    struct SemuChordState quit_template;
-    struct SemuInputDevice x11_keyboard;  // the X display's keyboard as one pseudo-device
-    struct SemuKeySource key_source;
-    int echo_codes[SEMU_ECHO_CODES];
-    long long echo_deadlines[SEMU_ECHO_CODES];
-    int echo_count;
-    char dedupe_actions[SEMU_DEDUPE_TABLE_BYTES];
-    int dedupe_sources[SEMU_DEDUPE_ACTIONS];
-    long long dedupe_ms[SEMU_DEDUPE_ACTIONS];
-    int dedupe_count;
-    int modal_phase;  // SEMU_MODAL_*: whether the open menu holds the pads
-    long long modal_since;  // when that phase began
-    int confirm_action;  // the journal code a first press armed (an output select or a reset), 0 for none
-    int confirm_slot;  // the choice it armed: only the same choice confirms
-    long long confirm_until_ms;  // the confirming press must come before this
-    int relaunch;  // set with quit: stop the emulator, then start the same game again on the new choice
+	struct SemuInputDevice devices[SEMU_SUPERVISOR_DEVICES];
+	int device_count;
+	int uinput_descriptor;
+	long long uinput_ready_ms;  // monotonic settle timestamp after uinput device creation (no blocking usleep)
+	long long last_rescan_ms;  // monotonic timestamp of last /dev/input + X11 rescan
+	int child_pid;
+	int process_paused;  // 1 when paused via SIGSTOP while overlay menu is open
+	struct SemuScheduledKey scheduled_keys[SEMU_SCHEDULED_KEYS];
+	int scheduled_count;
+	unsigned long long sequence;
+	int menu_visible;
+	int menu_selected;
+	int slot;
+	int quit;
+	struct SemuChordState quit_template;
+	struct SemuInputDevice x11_keyboard;  // the X display's keyboard as one pseudo-device
+	struct SemuKeySource key_source;
+	int echo_codes[SEMU_ECHO_CODES];
+	long long echo_deadlines[SEMU_ECHO_CODES];
+	int echo_count;
+	char dedupe_actions[SEMU_DEDUPE_TABLE_BYTES];
+	int dedupe_sources[SEMU_DEDUPE_ACTIONS];
+	long long dedupe_ms[SEMU_DEDUPE_ACTIONS];
+	int dedupe_count;
+	int modal_phase;  // SEMU_MODAL_*: whether the open menu holds the pads
+	long long modal_since;  // when that phase began
+	int confirm_action;  // the journal code a first press armed (an output select or a reset), 0 for none
+	int confirm_slot;  // the choice it armed: only the same choice confirms
+	long long confirm_until_ms;  // the confirming press must come before this
+	int relaunch;  // set with quit: stop the emulator, then start the same game again on the new choice
 };
 
 struct SemuSupervisorState SemuSupervisorRuntime;
@@ -89,145 +103,145 @@ struct SemuSupervisorState SemuSupervisorRuntime;
 char SemuDevicePaths[SEMU_SUPERVISOR_DEVICES * 64];  // one 64-byte path per device slot
 
 class SemuKeyNames {  // "Ctrl+Shift+S" -> evdev codes; the same table types chords into the emulator
-    class int modifier(string name) {
-        string lower = name.toLower();
-        if (lower == "ctrl" || lower == "control") { return KEY_LEFTCTRL; }
-        if (lower == "shift") { return KEY_LEFTSHIFT; }
-        if (lower == "alt") { return KEY_LEFTALT; }
-        if (lower == "meta" || lower == "super") { return KEY_LEFTMETA; }
-        return 0;
-    }
+	class int modifier(string name) {
+		string lower = name.toLower();
+		if (lower == "ctrl" || lower == "control") { return KEY_LEFTCTRL; }
+		if (lower == "shift") { return KEY_LEFTSHIFT; }
+		if (lower == "alt") { return KEY_LEFTALT; }
+		if (lower == "meta" || lower == "super") { return KEY_LEFTMETA; }
+		return 0;
+	}
 
-    class int key(string name) {
-        string lower = name.toLower();
-        if (lower.length == 1) {
-            char character = lower.charAt(0);
-            if (character >= 'a' && character <= 'z') {
-                int letters[26] = {KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I, KEY_J, KEY_K, KEY_L, KEY_M,
-                    KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R, KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z};
-                return letters[character - 'a'];
-            }
-            if (character >= '0' && character <= '9') {
-                int digits[10] = {KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9};
-                return digits[character - '0'];
-            }
-            if (character == '+') { return KEY_EQUAL; }  // also matches KEY_KPPLUS: Steam types KEYPAD_PLUS
-            if (character == '-') { return KEY_MINUS; }
-        }
-        if (lower == "kp_plus" || lower == "kpplus") { return KEY_KPPLUS; }
-        if (lower == "kp_minus" || lower == "kpminus") { return KEY_KPMINUS; }
-        if (lower == "up") { return KEY_UP; }
-        if (lower == "down") { return KEY_DOWN; }
-        if (lower == "left") { return KEY_LEFT; }
-        if (lower == "right") { return KEY_RIGHT; }
-        if (lower == "enter" || lower == "return") { return KEY_ENTER; }
-        if (lower == "space") { return KEY_SPACE; }
-        if (lower == "backspace") { return KEY_BACKSPACE; }
-        if (lower == "esc" || lower == "escape") { return KEY_ESC; }
-        if (lower == "tab") { return KEY_TAB; }
-        if (lower == "insert") { return KEY_INSERT; }  // the navigation block, named as X names its keysyms (Prior and Next are Page Up and Page Down)
-        if (lower == "delete") { return KEY_DELETE; }
-        if (lower == "home") { return KEY_HOME; }
-        if (lower == "end") { return KEY_END; }
-        if (lower == "prior" || lower == "pageup") { return KEY_PAGEUP; }
-        if (lower == "next" || lower == "pagedown") { return KEY_PAGEDOWN; }
-        if (lower == "pause") { return KEY_PAUSE; }
-        if (lower.startsWith("f") && lower.length <= 3) {
-            int number = Strings.toInt(lower.substring(1, lower.length - 1));
-            int functions[24] = {KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F12,
-                KEY_F13, KEY_F14, KEY_F15, KEY_F16, KEY_F17, KEY_F18, KEY_F19, KEY_F20, KEY_F21, KEY_F22, KEY_F23, KEY_F24};
-            if (number >= 1 && number <= 24) { return functions[number - 1]; }
-        }
-        return 0;
-    }
+	class int key(string name) {
+		string lower = name.toLower();
+		if (lower.length == 1) {
+			char character = lower.charAt(0);
+			if (character >= 'a' && character <= 'z') {
+				int letters[26] = {KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I, KEY_J, KEY_K, KEY_L, KEY_M,
+					KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R, KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z};
+				return letters[character - 'a'];
+			}
+			if (character >= '0' && character <= '9') {
+				int digits[10] = {KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9};
+				return digits[character - '0'];
+			}
+			if (character == '+') { return KEY_EQUAL; }  // also matches KEY_KPPLUS: Steam types KEYPAD_PLUS
+			if (character == '-') { return KEY_MINUS; }
+		}
+		if (lower == "kp_plus" || lower == "kpplus") { return KEY_KPPLUS; }
+		if (lower == "kp_minus" || lower == "kpminus") { return KEY_KPMINUS; }
+		if (lower == "up") { return KEY_UP; }
+		if (lower == "down") { return KEY_DOWN; }
+		if (lower == "left") { return KEY_LEFT; }
+		if (lower == "right") { return KEY_RIGHT; }
+		if (lower == "enter" || lower == "return") { return KEY_ENTER; }
+		if (lower == "space") { return KEY_SPACE; }
+		if (lower == "backspace") { return KEY_BACKSPACE; }
+		if (lower == "esc" || lower == "escape") { return KEY_ESC; }
+		if (lower == "tab") { return KEY_TAB; }
+		if (lower == "insert") { return KEY_INSERT; }  // the navigation block, named as X names its keysyms (Prior and Next are Page Up and Page Down)
+		if (lower == "delete") { return KEY_DELETE; }
+		if (lower == "home") { return KEY_HOME; }
+		if (lower == "end") { return KEY_END; }
+		if (lower == "prior" || lower == "pageup") { return KEY_PAGEUP; }
+		if (lower == "next" || lower == "pagedown") { return KEY_PAGEDOWN; }
+		if (lower == "pause") { return KEY_PAUSE; }
+		if (lower.startsWith("f") && lower.length <= 3) {
+			int number = Strings.toInt(lower.substring(1, lower.length - 1));
+			int functions[24] = {KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F12,
+				KEY_F13, KEY_F14, KEY_F15, KEY_F16, KEY_F17, KEY_F18, KEY_F19, KEY_F20, KEY_F21, KEY_F22, KEY_F23, KEY_F24};
+			if (number >= 1 && number <= 24) { return functions[number - 1]; }
+		}
+		return 0;
+	}
 
-    class bool same(int chordKey, int code) {  // a chord's key and a pressed code; the keypad stands in for + and -
-        int equal = KEY_EQUAL;
-        int minus = KEY_MINUS;
-        int keypadPlus = KEY_KPPLUS;
-        int keypadMinus = KEY_KPMINUS;
-        if (chordKey == code) { return true; }
-        return (chordKey == equal && code == keypadPlus) || (chordKey == minus && code == keypadMinus);
-    }
+	class bool same(int chordKey, int code) {  // a chord's key and a pressed code; the keypad stands in for + and -
+		int equal = KEY_EQUAL;
+		int minus = KEY_MINUS;
+		int keypadPlus = KEY_KPPLUS;
+		int keypadMinus = KEY_KPMINUS;
+		if (chordKey == code) { return true; }
+		return (chordKey == equal && code == keypadPlus) || (chordKey == minus && code == keypadMinus);
+	}
 
-    class Vector<int> chord(string text) {  // modifiers first, the key last; empty when any part is unknown
-        Vector<int> codes = [];
-        Vector<string> parts = Strings.split(text, "+");
-        if (text.endsWith("++")) { parts = Strings.split(text.substring(0, text.length - 2), "+"); parts.push("+"); }
-        for (int index = 0; index < parts.length; index++) {
-            string part = parts.get(index).trim();
-            if (part.isEmpty()) { continue; }
-            int code = index == parts.length - 1 ? SemuKeyNames.key(part) : SemuKeyNames.modifier(part);
-            if (code == 0 && index == parts.length - 1) { code = SemuKeyNames.modifier(part); }
-            if (code == 0) { Vector<int> none = []; return none; }
-            codes.push(code);
-        }
-        return codes;
-    }
+	class Vector<int> chord(string text) {  // modifiers first, the key last; empty when any part is unknown
+		Vector<int> codes = [];
+		Vector<string> parts = Strings.split(text, "+");
+		if (text.endsWith("++")) { parts = Strings.split(text.substring(0, text.length - 2), "+"); parts.push("+"); }
+		for (int index = 0; index < parts.length; index++) {
+			string part = parts.get(index).trim();
+			if (part.isEmpty()) { continue; }
+			int code = index == parts.length - 1 ? SemuKeyNames.key(part) : SemuKeyNames.modifier(part);
+			if (code == 0 && index == parts.length - 1) { code = SemuKeyNames.modifier(part); }
+			if (code == 0) { Vector<int> none = []; return none; }
+			codes.push(code);
+		}
+		return codes;
+	}
 
-    class int button(string name) {  // gamepad button names from config/input
-        string lower = name.toLower();
-        if (lower == "south" || lower == "a") { return BTN_SOUTH; }
-        if (lower == "east" || lower == "b") { return BTN_EAST; }
-        if (lower == "north" || lower == "y") { return BTN_NORTH; }
-        if (lower == "west" || lower == "x") { return BTN_WEST; }
-        if (lower == "tl" || lower == "l1") { return BTN_TL; }
-        if (lower == "tr" || lower == "r1") { return BTN_TR; }
-        if (lower == "tl2" || lower == "l2") { return BTN_TL2; }
-        if (lower == "tr2" || lower == "r2") { return BTN_TR2; }
-        if (lower == "select" || lower == "back") { return BTN_SELECT; }
-        if (lower == "start") { return BTN_START; }
-        if (lower == "mode" || lower == "guide") { return BTN_MODE; }
-        if (lower == "thumbl") { return BTN_THUMBL; }
-        if (lower == "thumbr") { return BTN_THUMBR; }
-        if (lower == "dpad_up") { return BTN_DPAD_UP; }
-        if (lower == "dpad_down") { return BTN_DPAD_DOWN; }
-        if (lower == "dpad_left") { return BTN_DPAD_LEFT; }
-        if (lower == "dpad_right") { return BTN_DPAD_RIGHT; }
-        return 0;
-    }
+	class int button(string name) {  // gamepad button names from config/input
+		string lower = name.toLower();
+		if (lower == "south" || lower == "a") { return BTN_SOUTH; }
+		if (lower == "east" || lower == "b") { return BTN_EAST; }
+		if (lower == "north" || lower == "y") { return BTN_NORTH; }
+		if (lower == "west" || lower == "x") { return BTN_WEST; }
+		if (lower == "tl" || lower == "l1") { return BTN_TL; }
+		if (lower == "tr" || lower == "r1") { return BTN_TR; }
+		if (lower == "tl2" || lower == "l2") { return BTN_TL2; }
+		if (lower == "tr2" || lower == "r2") { return BTN_TR2; }
+		if (lower == "select" || lower == "back") { return BTN_SELECT; }
+		if (lower == "start") { return BTN_START; }
+		if (lower == "mode" || lower == "guide") { return BTN_MODE; }
+		if (lower == "thumbl") { return BTN_THUMBL; }
+		if (lower == "thumbr") { return BTN_THUMBR; }
+		if (lower == "dpad_up") { return BTN_DPAD_UP; }
+		if (lower == "dpad_down") { return BTN_DPAD_DOWN; }
+		if (lower == "dpad_left") { return BTN_DPAD_LEFT; }
+		if (lower == "dpad_right") { return BTN_DPAD_RIGHT; }
+		return 0;
+	}
 }
 
 class SemuQuitChord {  // pure state machine: every configured button held within the window
-    class bool configure(struct SemuChordState* state, Vector<string> names, int windowMs) {  // false when a name is unknown
-        memset(state, 0, sizeof(struct SemuChordState));
-        state->window_ms = windowMs;
-        for name in names {
-            int code = SemuKeyNames.button(name);
-            if (code == 0 || state->count >= SEMU_QUIT_CHORD_BUTTONS) {
-                state->count = 0;
-                return false;
-            }
-            state->buttons[state->count] = code;
-            state->count++;
-        }
-        return state->count >= 2;
-    }
+	class bool configure(struct SemuChordState* state, Vector<string> names, int windowMs) {  // false when a name is unknown
+		memset(state, 0, sizeof(struct SemuChordState));
+		state->window_ms = windowMs;
+		for name in names {
+			int code = SemuKeyNames.button(name);
+			if (code == 0 || state->count >= SEMU_QUIT_CHORD_BUTTONS) {
+				state->count = 0;
+				return false;
+			}
+			state->buttons[state->count] = code;
+			state->count++;
+		}
+		return state->count >= 2;
+	}
 
-    class bool event(struct SemuChordState* state, int code, int value, long long now) {  // true the moment the chord completes
-        bool matched = false;
-        for (int index = 0; index < state->count; index++) {
-            if (state->buttons[index] != code) { continue; }
-            matched = true;
-            if (value == 0) {
-                state->held[index] = 0;
-            } else if (state->held[index] == 0) {
-                state->held[index] = 1;
-                state->pressed_at[index] = now;
-            }
-        }
-        if (!matched || value == 0 || state->count < 2) { return false; }
-        long long earliest = state->pressed_at[0];
-        long long latest = state->pressed_at[0];
-        for (int index = 0; index < state->count; index++) {
-            if (state->held[index] == 0) { return false; }
-            if (state->pressed_at[index] < earliest) { earliest = state->pressed_at[index]; }
-            if (state->pressed_at[index] > latest) { latest = state->pressed_at[index]; }
-        }
-        return latest - earliest <= (long long)state->window_ms;
-    }
+	class bool event(struct SemuChordState* state, int code, int value, long long now) {  // true the moment the chord completes
+		bool matched = false;
+		for (int index = 0; index < state->count; index++) {
+			if (state->buttons[index] != code) { continue; }
+			matched = true;
+			if (value == 0) {
+				state->held[index] = 0;
+			} else if (state->held[index] == 0) {
+				state->held[index] = 1;
+				state->pressed_at[index] = now;
+			}
+		}
+		if (!matched || value == 0 || state->count < 2) { return false; }
+		long long earliest = state->pressed_at[0];
+		long long latest = state->pressed_at[0];
+		for (int index = 0; index < state->count; index++) {
+			if (state->held[index] == 0) { return false; }
+			if (state->pressed_at[index] < earliest) { earliest = state->pressed_at[index]; }
+			if (state->pressed_at[index] > latest) { latest = state->pressed_at[index]; }
+		}
+		return latest - earliest <= (long long)state->window_ms;
+	}
 
-    class string describe(Vector<string> names) {  // "start+select" for messages
-        return names.isEmpty() ? "(no quit chord configured)" : names.join("+");
-    }
+	class string describe(Vector<string> names) {  // "start+select" for messages
+		return names.isEmpty() ? "(no quit chord configured)" : names.join("+");
+	}
 }

@@ -17,8 +17,29 @@
       "pointer": {
         "source": "input.device_identities.dolphin_pointer"
       },
+      "ctrl_key": {
+        "source": "platform.dolphin.ctrl_key"
+      },
+      "click_primary": {
+        "source": "platform.dolphin.click_primary"
+      },
+      "click_secondary": {
+        "source": "platform.dolphin.click_secondary"
+      },
+      "key_up": {
+        "source": "platform.dolphin.key_up"
+      },
+      "key_down": {
+        "source": "platform.dolphin.key_down"
+      },
+      "key_left": {
+        "source": "platform.dolphin.key_left"
+      },
+      "key_right": {
+        "source": "platform.dolphin.key_right"
+      },
       "speed_limit_expression": {
-        "literal": "Tab & !@(Ctrl+Tab)"
+        "source": "platform.dolphin.speed_limit_expression"
       },
       "performance_overlay": {
         "source": "settings.visual.performance_overlay",
@@ -46,6 +67,35 @@
             "+": "KP_Add",
             "-": "minus"
           }
+        },
+        "chord_encodings": {
+          "macos": {
+            "mode": "joined",
+            "separator": "+",
+            "format": "@(${value})",
+            "whole": {
+              "Esc": "Escape"
+            },
+            "modifiers": {
+              "Ctrl": "`Left Control`",
+              "Alt": "`Left Alt`",
+              "Shift": "`Left Shift`",
+              "Meta": "Command"
+            },
+            "keys": {
+              "Enter": "Return",
+              "Backspace": "Backspace",
+              "Space": "Space",
+              "+": "`Keypad +`",
+              "-": "`-`",
+              "Prior": "`Page Up`",
+              "Next": "`Page Down`",
+              "Up": "`Up Arrow`",
+              "Down": "`Down Arrow`",
+              "Left": "`Left Arrow`",
+              "Right": "`Right Arrow`"
+            }
+          }
         }
       },
       "layout_hotkeys": {
@@ -64,6 +114,35 @@
             "Space": "space",
             "+": "KP_Add",
             "-": "minus"
+          }
+        },
+        "chord_encodings": {
+          "macos": {
+            "mode": "joined",
+            "separator": "+",
+            "format": "@(${value})",
+            "whole": {
+              "Esc": "Escape"
+            },
+            "modifiers": {
+              "Ctrl": "`Left Control`",
+              "Alt": "`Left Alt`",
+              "Shift": "`Left Shift`",
+              "Meta": "Command"
+            },
+            "keys": {
+              "Enter": "Return",
+              "Backspace": "Backspace",
+              "Space": "Space",
+              "+": "`Keypad +`",
+              "-": "`-`",
+              "Prior": "`Page Up`",
+              "Next": "`Page Down`",
+              "Up": "`Up Arrow`",
+              "Down": "`Down Arrow`",
+              "Left": "`Left Arrow`",
+              "Right": "`Right Arrow`"
+            }
           }
         }
       },
@@ -84,6 +163,35 @@
             "+": "KP_Add",
             "-": "minus"
           }
+        },
+        "chord_encodings": {
+          "macos": {
+            "mode": "joined",
+            "separator": "+",
+            "format": "@(${value})",
+            "whole": {
+              "Esc": "Escape"
+            },
+            "modifiers": {
+              "Ctrl": "`Left Control`",
+              "Alt": "`Left Alt`",
+              "Shift": "`Left Shift`",
+              "Meta": "Command"
+            },
+            "keys": {
+              "Enter": "Return",
+              "Backspace": "Backspace",
+              "Space": "Space",
+              "+": "`Keypad +`",
+              "-": "`-`",
+              "Prior": "`Page Up`",
+              "Next": "`Page Down`",
+              "Up": "`Up Arrow`",
+              "Down": "`Down Arrow`",
+              "Left": "`Left Arrow`",
+              "Right": "`Right Arrow`"
+            }
+          }
         }
       },
       "connection_hotkeys": {
@@ -102,6 +210,35 @@
             "Space": "space",
             "+": "KP_Add",
             "-": "minus"
+          }
+        },
+        "chord_encodings": {
+          "macos": {
+            "mode": "joined",
+            "separator": "+",
+            "format": "@(${value})",
+            "whole": {
+              "Esc": "Escape"
+            },
+            "modifiers": {
+              "Ctrl": "`Left Control`",
+              "Alt": "`Left Alt`",
+              "Shift": "`Left Shift`",
+              "Meta": "Command"
+            },
+            "keys": {
+              "Enter": "Return",
+              "Backspace": "Backspace",
+              "Space": "Space",
+              "+": "`Keypad +`",
+              "-": "`-`",
+              "Prior": "`Page Up`",
+              "Next": "`Page Down`",
+              "Up": "`Up Arrow`",
+              "Down": "`Down Arrow`",
+              "Left": "`Left Arrow`",
+              "Right": "`Right Arrow`"
+            }
           }
         }
       }
@@ -187,17 +324,17 @@
     ],
     "wiimote_pointer_body": [
       "Device = ${dolphin_pointer}",
-      "Buttons/A = (`Return` & !`Ctrl`)|`Click 1`|`${dolphin_pad}:Button S`",
-      "Buttons/B = (`B` & !`Ctrl`)|`Click 3`|`${dolphin_pad}:Button E`",
-      "Buttons/1 = (`1` & !`Ctrl`)|`${dolphin_pad}:Button W`",
-      "Buttons/2 = (`2` & !`Ctrl`)|`${dolphin_pad}:Button N`",
-      "Buttons/- = (`Q` & !`Ctrl`)|`${dolphin_pad}:Back`",
-      "Buttons/+ = (`E` & !`Ctrl`)|`${dolphin_pad}:Start`",
-      "Buttons/Home = `Return` & !`Ctrl`",
-      "D-Pad/Up = (`Up` & !`Ctrl`)|`${dolphin_pad}:Pad N`",
-      "D-Pad/Down = (`Down` & !`Ctrl`)|`${dolphin_pad}:Pad S`",
-      "D-Pad/Left = (`Left` & !`Ctrl`)|`${dolphin_pad}:Pad W`",
-      "D-Pad/Right = (`Right` & !`Ctrl`)|`${dolphin_pad}:Pad E`",
+      "Buttons/A = (`Return` & !`${ctrl_key}`)|`${click_primary}`|`${dolphin_pad}:Button S`",
+      "Buttons/B = (`B` & !`${ctrl_key}`)|`${click_secondary}`|`${dolphin_pad}:Button E`",
+      "Buttons/1 = (`1` & !`${ctrl_key}`)|`${dolphin_pad}:Button W`",
+      "Buttons/2 = (`2` & !`${ctrl_key}`)|`${dolphin_pad}:Button N`",
+      "Buttons/- = (`Q` & !`${ctrl_key}`)|`${dolphin_pad}:Back`",
+      "Buttons/+ = (`E` & !`${ctrl_key}`)|`${dolphin_pad}:Start`",
+      "Buttons/Home = `Return` & !`${ctrl_key}`",
+      "D-Pad/Up = (`${key_up}` & !`${ctrl_key}`)|`${dolphin_pad}:Pad N`",
+      "D-Pad/Down = (`${key_down}` & !`${ctrl_key}`)|`${dolphin_pad}:Pad S`",
+      "D-Pad/Left = (`${key_left}` & !`${ctrl_key}`)|`${dolphin_pad}:Pad W`",
+      "D-Pad/Right = (`${key_right}` & !`${ctrl_key}`)|`${dolphin_pad}:Pad E`",
       "IR/Vertical Offset = 10.",
       "IR/Total Yaw = 25.",
       "IR/Total Pitch = 20.",

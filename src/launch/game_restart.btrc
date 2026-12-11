@@ -16,28 +16,28 @@ import ./relaunch.btrc;
 import ./scale_switch.btrc;
 
 class SemuGameRestart {
-    class bool waiting(SemuLaunchPlan launch) {  // something only a restart applies: the chosen output or render scale, a pad dealt anew, a layout read at boot
-        return SemuOutputSwitch.pending(launch.variants.output) || SemuScaleSwitch.pending(launch.variants.scale) || launch.players.pending();
-    }
+	class bool waiting(SemuLaunchPlan launch) {  // something only a restart applies: the chosen output or render scale, a pad dealt anew, a layout read at boot
+		return SemuOutputSwitch.pending(launch.variants.output) || SemuScaleSwitch.pending(launch.variants.scale) || launch.players.pending();
+	}
 
-    class bool due(SemuLaunchPlan launch) {  // anything differs from the launch: what waits, or a layout already switched live
-        return SemuOutputSwitch.pending(launch.variants.output) || SemuScaleSwitch.pending(launch.variants.scale) || launch.players.changed();
-    }
+	class bool due(SemuLaunchPlan launch) {  // anything differs from the launch: what waits, or a layout already switched live
+		return SemuOutputSwitch.pending(launch.variants.output) || SemuScaleSwitch.pending(launch.variants.scale) || launch.players.changed();
+	}
 
-    class void execute(SemuLaunchPlan launch) {  // the action (radial, Wii layer centre, chord, menu row): only what waits
-        SemuGameRestart.restartWhen(launch, SemuGameRestart.waiting(launch));
-    }
+	class void execute(SemuLaunchPlan launch) {  // the action (radial, Wii layer centre, chord, menu row): only what waits
+		SemuGameRestart.restartWhen(launch, SemuGameRestart.waiting(launch));
+	}
 
-    class void confirmPage(SemuLaunchPlan launch) {  // the players page's RESTART GAME: any change the page saw
-        SemuGameRestart.restartWhen(launch, SemuGameRestart.due(launch));
-    }
+	class void confirmPage(SemuLaunchPlan launch) {  // the players page's RESTART GAME: any change the page saw
+		SemuGameRestart.restartWhen(launch, SemuGameRestart.due(launch));
+	}
 
-    class void restartWhen(SemuLaunchPlan launch, bool needed) {
-        if (!needed) {
-            SemuActionJournal.appendWith(launch, SemuActions.restartNotice(), 0, 0);
-            return;
-        }
-        SemuActionJournal.appendWith(launch, SemuActions.restartNotice(), 1, 0);
-        SemuRelaunch.request();
-    }
+	class void restartWhen(SemuLaunchPlan launch, bool needed) {
+		if (!needed) {
+			SemuActionJournal.appendWith(launch, SemuActions.restartNotice(), 0, 0);
+			return;
+		}
+		SemuActionJournal.appendWith(launch, SemuActions.restartNotice(), 1, 0);
+		SemuRelaunch.request();
+	}
 }

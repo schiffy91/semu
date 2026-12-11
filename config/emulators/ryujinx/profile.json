@@ -1,6 +1,13 @@
 {
   "schema_version": 1,
   "actions": {
+    "native": [
+      {
+        "action": "ui.pause",
+        "native_chord": "F5",
+        "consumer": "Ryujinx Config.json hotkeys.pause"
+      }
+    ],
     "external": [
       {
         "action": "app.quit",
@@ -349,6 +356,12 @@
       "section": "\"hotkeys\""
     },
     "why": "The hotkeys object is Semu's own data (F-keys and Unbound), so no Ryujinx default applies; Ryujinx matches a hotkey key without modifiers, and no Semu chord's key is one of F1, F2, F4, F5 or F8.",
-    "fixed": []
+    "fixed": [
+      {
+        "key": "F5",
+        "action": "ui.pause",
+        "consumer": "Ryujinx Config.json hotkeys.pause"
+      }
+    ]
   }
 }

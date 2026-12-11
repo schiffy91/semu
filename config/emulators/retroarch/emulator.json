@@ -1035,7 +1035,7 @@
         },
         "core_overrides": {},
         "audio_driver": "coreaudio",
-        "joypad_driver": "hid",
+        "joypad_driver": "mfi",
         "render_scale": {
           "fit": "display",
           "apply": "restart",

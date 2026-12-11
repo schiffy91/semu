@@ -1,3 +1,9 @@
 {
-  "extends": "../linux-desktop/input.json"
+  "extends": "../linux-desktop/input.json",
+  "device_identities": {
+    "retroarch_input_driver": "cocoa",
+    "dolphin_pointer": "Quartz/0/Keyboard & Mouse",
+    "dolphin_pad": "SDL/0/Gamepad",
+    "dolphin_wiimote": "SDL/0/Gamepad"
+  }
 }

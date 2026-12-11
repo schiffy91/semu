@@ -1,14 +1,14 @@
 // Deck harness spec: the radial check's timelines, which input-check.sh --plan prints on any host, and
 // the injector's display rule, which never lets it type into a display it has not proven private.
 
+import Library.System.FileSystem;
+import Library.System.Process;
+
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-
-import Library.System.FileSystem;
-import Library.System.Process;
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -16,209 +16,208 @@ import ../../../src/renderer/action_abi.btrc;
 import ../../../src/steam/input_document.btrc;
 
 class DeckHarnessShell {  // the Deck scripts under bash, as the Deck runs them: stdout and the exit status
-    class ExecResult run(string script, Vector<string> arguments) {
-        Vector<string> command = [script];
-        for argument in arguments { command.push(argument); }
-        return ChildProcess.run("bash", command);
-    }
+	class ExecResult run(string script, Vector<string> arguments) {
+		Vector<string> command = [script];
+		for argument in arguments { command.push(argument); }
+		return ChildProcess.run("bash", command);
+	}
 
-    class ExecResult runWith(string assignment, string script, Vector<string> arguments) {  // NAME=VALUE in the script's environment
-        Vector<string> command = [assignment, "bash", script];
-        for argument in arguments { command.push(argument); }
-        return ChildProcess.run("env", command);
-    }
+	class ExecResult runWith(string assignment, string script, Vector<string> arguments) {  // NAME=VALUE in the script's environment
+		Vector<string> command = [assignment, "bash", script];
+		for argument in arguments { command.push(argument); }
+		return ChildProcess.run("env", command);
+	}
 
-    class int count(string text, string needle) {
-        int found = 0;
-        for line in Strings.split(text, "\n") { if (line.contains(needle)) { found++; } }
-        return found;
-    }
+	class int count(string text, string needle) {
+		int found = 0;
+		for line in Strings.split(text, "\n") { if (line.contains(needle)) { found++; } }
+		return found;
+	}
 }
 
 class DeckHarnessSockets {  // display sockets as gamescope's wlroots leaves them: bound Unix sockets named X<n>
-    class bool create(string path) {
-        int handle = socket(AF_UNIX, SOCK_STREAM, 0);
-        if (handle < 0) { return false; }
-        struct sockaddr_un address;
-        memset(&address, 0, sizeof(address));
-        address.sun_family = AF_UNIX;
-        size_t capacity = sizeof(address.sun_path);
-        snprintf(address.sun_path, capacity, "%s", path);
-        socklen_t length = (socklen_t)sizeof(address);
-        bool bound = path.length < (int)capacity && bind(handle, (struct sockaddr*)&address, length) == 0;
-        close(handle);
-        return bound;
-    }
+	class bool create(string path) {
+		int handle = socket(AF_UNIX, SOCK_STREAM, 0);
+		if (handle < 0) { return false; }
+		struct sockaddr_un address;
+		memset(&address, 0, sizeof(address));
+		address.sun_family = AF_UNIX;
+		size_t capacity = sizeof(address.sun_path);
+		snprintf(address.sun_path, capacity, "%s", path);
+		socklen_t length = (socklen_t)sizeof(address);
+		bool bound = path.length < (int)capacity && bind(handle, (struct sockaddr*)&address, length) == 0;
+		close(handle);
+		return bound;
+	}
 }
 
 class DeckHarnessScripts {  // read as text: the parts of a run that only the Deck can execute
-    class void pointer(Contract contract, string check, string injector) {  // a move lands on time and the crosshair is judged where it landed
-        contract.contains(injector, "carriers=\"$(grep -l -z -x \"SEMU_INJECT_START_MS=$start_ms\" /proc/[0-9]*/environ 2>/dev/null)\"", "one grep over every process's environment finds the case's processes");
-        contract.lacks(injector, "for path in /proc/[0-9]*; do", "no fork per process to find the emulator (a second on the Deck)");
-        int ahead = injector.indexOf("wait_for \"$((due - 1000))\"\n        rect=\"$(touch_rect)\" && resolved=yes ;;");
-        int due = injector.indexOf("    wait_for \"$due\"\n    began=");
-        int moved = injector.indexOf("send mousemove_relative -- \"$column\" \"$row\"");
-        contract.expect(ahead > 0 && due > ahead && moved > due, f"the touch screen is read a second before a move is due, then the move waits for its time ({ahead} < {due} < {moved})");
-        contract.expect(injector.contains("moved=$?; times=\"moved at $(elapsed)\"") && injector.contains("times=\"$times, down at $(elapsed)\"") && injector.contains("times=\"$times, up at $(elapsed)\"")
-            && injector.contains("echo \"inject: $when step $((step + 1)) $token -> $column,$row"), "each move or tap note names its step and when it moved, pressed and released");
-        contract.contains(check, "grep -o 'step [0-9]* [a-z]*:[0-9.,]* -> [0-9]*,[0-9]*' \"$dir/inject.log\"", "input-check.sh reads where each step put the pointer from those notes");
-        contract.contains(check, "shown=\"$(bash \"$here/cursor-crosshair.sh\" \"$dir/cursor-$step.png\" \"${point%,*}\" \"${point#*,}\")\"; shown_status=$?", "and looks for Semu's crosshair centred there in cursor-N");
-        contract.contains(check, "elif [ \"$shown_status\" -eq 0 ] && [ \"$hidden_status\" -eq 1 ]; then verdict=ok", "crosshair-N is ok only with the whole crosshair in cursor-N and not in idle-N");
-        contract.contains(check, "if [ \"$shown_status\" -gt 1 ] || [ \"$hidden_status\" -gt 1 ]; then verdict=unchecked", "any status but found (0) or not found (1), a missing script's 127 included, is unchecked, never FAIL");
-        contract.contains(check, "for helper in inject.sh cursor-crosshair.sh; do", "a run refuses to start without the injector and the crosshair check beside it");
-        contract.contains(check, "note \"crosshair-$step: $verdict (cursor-$step $shown; idle-$step $hidden)\"", "each move's verdict is written as crosshair-N with both counts");
-        string evidence = check.substring(check.indexOf("evidence() {"), check.indexOf("\nwhile IFS= read -r line; do") - check.indexOf("evidence() {"));
-        int scans = 0;
-        int binary = 0;
-        for line in Strings.split(evidence, "\n") {
-            if (!line.contains("\"$dir/run.log\"")) { continue; }
-            scans = scans + (line.length - line.replace("grep ", "").length) / 5;
-            binary = binary + (line.length - line.replace("grep -a ", "").length) / 8;
-        }
-        contract.expect(scans >= 8 && scans == binary, f"every grep over run.log reads it as text (grep -a), as a restarted Dolphin leaves NUL bytes there ({binary} of {scans})");
-    }
+	class void pointer(Contract contract, string check, string injector) {  // a move lands on time and the crosshair is judged where it landed
+		contract.contains(injector, "carriers=\"$(grep -l -z -x \"SEMU_INJECT_START_MS=$start_ms\" /proc/[0-9]*/environ 2>/dev/null)\"", "one grep over every process's environment finds the case's processes");
+		contract.lacks(injector, "for path in /proc/[0-9]*; do", "no fork per process to find the emulator (a second on the Deck)");
+		int ahead = injector.indexOf("wait_for \"$((due - 1000))\"\n        rect=\"$(touch_rect)\" && resolved=yes ;;");
+		int due = injector.indexOf("    wait_for \"$due\"\n    began=");
+		int moved = injector.indexOf("send mousemove_relative -- \"$column\" \"$row\"");
+		contract.expect(ahead > 0 && due > ahead && moved > due, f"the touch screen is read a second before a move is due, then the move waits for its time ({ahead} < {due} < {moved})");
+		contract.expect(injector.contains("moved=$?; times=\"moved at $(elapsed)\"") && injector.contains("times=\"$times, down at $(elapsed)\"") && injector.contains("times=\"$times, up at $(elapsed)\"") && injector.contains("echo \"inject: $when step $((step + 1)) $token -> $column,$row"), "each move or tap note names its step and when it moved, pressed and released");
+		contract.contains(check, "grep -o 'step [0-9]* [a-z]*:[0-9.,]* -> [0-9]*,[0-9]*' \"$dir/inject.log\"", "input-check.sh reads where each step put the pointer from those notes");
+		contract.contains(check, "shown=\"$(bash \"$here/cursor-crosshair.sh\" \"$dir/cursor-$step.png\" \"${point%,*}\" \"${point#*,}\")\"; shown_status=$?", "and looks for Semu's crosshair centred there in cursor-N");
+		contract.contains(check, "elif [ \"$shown_status\" -eq 0 ] && [ \"$hidden_status\" -eq 1 ]; then verdict=ok", "crosshair-N is ok only with the whole crosshair in cursor-N and not in idle-N");
+		contract.contains(check, "if [ \"$shown_status\" -gt 1 ] || [ \"$hidden_status\" -gt 1 ]; then verdict=unchecked", "any status but found (0) or not found (1), a missing script's 127 included, is unchecked, never FAIL");
+		contract.contains(check, "for helper in inject.sh cursor-crosshair.sh; do", "a run refuses to start without the injector and the crosshair check beside it");
+		contract.contains(check, "note \"crosshair-$step: $verdict (cursor-$step $shown; idle-$step $hidden)\"", "each move's verdict is written as crosshair-N with both counts");
+		string evidence = check.substring(check.indexOf("evidence() {"), check.indexOf("\nwhile IFS= read -r line; do") - check.indexOf("evidence() {"));
+		int scans = 0;
+		int binary = 0;
+		for line in Strings.split(evidence, "\n") {
+			if (!line.contains("\"$dir/run.log\"")) { continue; }
+			scans = scans + (line.length - line.replace("grep ", "").length) / 5;
+			binary = binary + (line.length - line.replace("grep -a ", "").length) / 8;
+		}
+		contract.expect(scans >= 8 && scans == binary, f"every grep over run.log reads it as text (grep -a), as a restarted Dolphin leaves NUL bytes there ({binary} of {scans})");
+	}
 
-    class void run(Contract contract, Fixture fixture) {
-        string check = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/input-check.sh"));
-        string injector = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/inject.sh"));
-        string cases = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/radial-check.cases"));
-        contract.contains(check, "gamescope --backend headless -W \"$width\" -H \"$height\" -w \"$width\" -h \"$height\" -r \"$refresh\" --xwayland-count 2 --hide-cursor-delay 3000 --", "the private gamescope has a second Xwayland to type from, Game Mode's cursor delay and its display's refresh");
-        contract.contains(check, "size=\"${SEMU_CHECK_SIZE:-1280x800}\"", "the private gamescope is the Deck's 1280x800 unless SEMU_CHECK_SIZE names a docked screen");
-        contract.contains(check, "SEMU_RENDER_DEBUG=1 SEMU_RENDER_CAPTURE_FRAME=60 SEMU_INJECT_START_MS=\"$start_ms\"", "the launch logs input and writes a receipt of the drawn screens, on the shared clock");
-        contract.contains(check, "jq -n --arg content \"$content\" '{paths: {content_root: $content}}'", "the run's own semu.json moves only the content root");
-        contract.contains(check, "--semu-home \"%s\"", "every case launches with the run's own Semu home");
-        contract.contains(check, "( bash \"%s\" %s %s %s > \"%s/inject.log\" 2>&1 & echo $! > \"%s/inject.pid\" )", "inner.sh starts the injector as a grandchild, never a child of semu-btrc");
-        contract.contains(check, "gamescopectl screenshot \"$shot\" ${3:+\"$3\"}", "a capture passes its screenshot type");
-        contract.contains(check, "timeout 20 \"$shot_tool\" \"$shot\" \"$3\"", "typed captures use gamescope_screenshot when built beside virtual_pad so gamescope_control.take_screenshot receives type 3");
-        string shotHelper = FileSystem.readText(PathTools.join(fixture.project, "tests/visual/gamescope_screenshot.btrc"));
-        contract.expect(shotHelper.contains("\"gamescope_control\"") && shotHelper.contains("sendPacket(fd, 4u, 2u,") && shotHelper.contains("obj == 4u && opcode == 2u"), "gamescope_screenshot binds gamescope_control, sends take_screenshot (opcode 2) and waits for screenshot_taken");
-        contract.contains(injector, "sleep 0.25; send mousemove_relative -- \"$delta\" 0 && send mousemove_relative -- \"$((-delta))\" 0;", "pointer injection nudges after an idle-hidden cursor unhides so gamescope clears bCursorHidden");
-        contract.contains(check, "echo \"$((at + 1500)) shot cursor-$((step + 1)) 3\"", "the shot 1.5 s after a move or tap, once the pointer has landed, includes gamescope's cursor plane");
-        contract.contains(check, "The state root stays the owner's", "the isolation note says what it does not isolate");
-        string matrix = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/system-matrix.sh"));
-        contract.contains(matrix, "%s ${SEMU_MATRIX_SETTINGS:+--settings-json \"$SEMU_MATRIX_SETTINGS\"} --rom \"$SEMU_MATRIX_ROM\"", "a matrix launch takes SEMU_MATRIX_SETTINGS as its highest overlay, so the owner's semu.json is never written");
-        contract.contains(matrix, "file=\"$state/dolphin/dolphin-user/Logs/$log.txt\"", "a Dolphin case reads the frame logs from Dolphin's user directory in the Deck's state root");
-        contract.contains(matrix, "grep -q 'semu-compose: first frame' \"$dir/run.log\"", "a case notes when its first frame was composed, the boot time");
-        int refusal = injector.indexOf("|| { echo \"inject: $injector; nothing sent\"; exit 3; }");
-        int firstKey = injector.indexOf("send key --delay 80");
-        contract.expect(refusal > 0 && firstKey > refusal, f"the injector exits on a refused display before it can type ({refusal} < {firstKey})");
-        contract.contains(injector, "injector=\"$(choose /proc/self/mountinfo /tmp/.X11-unix \"${DISPLAY:-}\" $found)\"", "a run applies the display rule to its own mount table and socket directory");
-        contract.contains(injector, "[ \"/proc/$1/ns/mnt\" -ef /proc/self/ns/mnt ] || return 1", "only processes in the case's own mount namespace count");
-        contract.contains(injector, "grep -q -x \"SEMU_INJECT_START_MS=$start_ms\"", "and only those carrying the case's clock");
-        contract.contains(injector, "for pid in $(pgrep -x Xwayland); do", "the displays are found among Xwaylands, whoever their parent is");
-        DeckHarnessScripts.pointer(contract, check, injector);
-        Vector<string> legends = [f"{SemuActions.menuToggle()} menu", f"{SemuActions.menuBack()} back", f"{SemuActions.screenshot()} screenshot", f"{SemuActions.stateNext()} next slot", f"{SemuActions.statePrev()} previous slot", f"{SemuActions.bezelSelect()} bezel", f"{SemuActions.shaderSelect()} shader",
-                                  f"{SemuActions.placementSelect()} fit", f"{SemuActions.outputSelect()} aspect", f"{SemuActions.layoutSelect()} layout", f"{SemuActions.playerAssign()} pad", f"{SemuActions.resetNotice()} reset", f"{SemuActions.menuPage()} players page", f"{SemuActions.restartNotice()} restart"];
-        for legend in legends {
-            contract.contains(check, legend, "input-check.sh names journal codes as action_abi does");
-            contract.contains(cases, legend, "radial-check.cases names journal codes as action_abi does");
-        }
-        JSONValue input = SemuJson.readFile(PathTools.join(fixture.project, "config/input/linux-desktop/input.json"));
-        SteamInputDocument steam = SteamInputDocument(SemuJson.readFile(PathTools.join(fixture.project, "config/input/steam/steam_input.json")));
-        Vector<string> slots = [];  // every ring slot and centre that types a chord (a page switches Steam's preset, which only Game Mode shows)
-        for name in steam.radials() {
-            for slot in steam.slots(name + "_slots") { if (steam.page(slot) == null && !slots.contains(slot)) { slots.push(slot); } }
-            string center = steam.center(name + "_center");
-            if (!center.isEmpty() && steam.page(center) == null && !slots.contains(center)) { slots.push(center); }
-        }
-        Vector<string> untyped = ["state.save", "state.load", "app.quit"];  // no case saves or loads a state, and the harness quits every case itself
-        contract.expect(slots.contains("visual.placement.next") && slots.contains("system.reset") && slots.contains("ui.players") && slots.contains("visual.bezels.toggle"), "the radials' slots include the radial-v2 settings");
-        for action in slots {
-            if (untyped.contains(action)) { continue; }
-            JSONValue entry = SemuJson.get(input, "actions").get(action);  // ids hold dots, so not one path
-            string chord = entry == null ? "" : SemuJson.textAt(entry, "chord").toLower();
-            contract.expect(!chord.isEmpty() && (cases.contains("key:" + chord + " ") || cases.contains("key:" + chord + ",")), f"radial-check.cases types the radial slot {action} with its input.json chord {chord}");
-        }
-        contract.contains(cases, "key:ctrl+shift+r,ctrl+shift+r ", "Reset's second press is typed inside its confirm window");
-        contract.lacks(cases, "key:ctrl+shift+g,ctrl+shift+g", "Aspect takes one press: no choice asks for a second press to reboot");
-        contract.contains(cases, "key:ctrl+shift+c key:ctrl+shift+c key:ctrl+shift+c ", "the Wii case cycles the layouts through GameCube without a restart");
-        contract.contains(cases, "key:ctrl+shift+g key:ctrl+shift+d ", "and applies 16:9 with one Restart Game");
-    }
+	class void run(Contract contract, Fixture fixture) {
+		string check = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/input-check.sh"));
+		string injector = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/inject.sh"));
+		string cases = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/radial-check.cases"));
+		contract.contains(check, "gamescope --backend headless -W \"$width\" -H \"$height\" -w \"$width\" -h \"$height\" -r \"$refresh\" --xwayland-count 2 --hide-cursor-delay 3000 --", "the private gamescope has a second Xwayland to type from, Game Mode's cursor delay and its display's refresh");
+		contract.contains(check, "size=\"${SEMU_CHECK_SIZE:-1280x800}\"", "the private gamescope is the Deck's 1280x800 unless SEMU_CHECK_SIZE names a docked screen");
+		contract.contains(check, "SEMU_RENDER_DEBUG=1 SEMU_RENDER_CAPTURE_FRAME=60 SEMU_INJECT_START_MS=\"$start_ms\"", "the launch logs input and writes a receipt of the drawn screens, on the shared clock");
+		contract.contains(check, "jq -n --arg content \"$content\" '{paths: {content_root: $content}}'", "the run's own semu.json moves only the content root");
+		contract.contains(check, "--semu-home \"%s\"", "every case launches with the run's own Semu home");
+		contract.contains(check, "( bash \"%s\" %s %s %s > \"%s/inject.log\" 2>&1 & echo $! > \"%s/inject.pid\" )", "inner.sh starts the injector as a grandchild, never a child of semu-btrc");
+		contract.contains(check, "gamescopectl screenshot \"$shot\" ${3:+\"$3\"}", "a capture passes its screenshot type");
+		contract.contains(check, "timeout 20 \"$shot_tool\" \"$shot\" \"$3\"", "typed captures use gamescope_screenshot when built beside virtual_pad so gamescope_control.take_screenshot receives type 3");
+		string shotHelper = FileSystem.readText(PathTools.join(fixture.project, "tests/visual/gamescope_screenshot.btrc"));
+		contract.expect(shotHelper.contains("\"gamescope_control\"") && shotHelper.contains("sendPacket(fd, 4u, 2u,") && shotHelper.contains("obj == 4u && opcode == 2u"), "gamescope_screenshot binds gamescope_control, sends take_screenshot (opcode 2) and waits for screenshot_taken");
+		contract.contains(injector, "sleep 0.25; send mousemove_relative -- \"$delta\" 0 && send mousemove_relative -- \"$((-delta))\" 0;", "pointer injection nudges after an idle-hidden cursor unhides so gamescope clears bCursorHidden");
+		contract.contains(check, "echo \"$((at + 1500)) shot cursor-$((step + 1)) 3\"", "the shot 1.5 s after a move or tap, once the pointer has landed, includes gamescope's cursor plane");
+		contract.contains(check, "The state root stays the owner's", "the isolation note says what it does not isolate");
+		string matrix = FileSystem.readText(PathTools.join(fixture.project, "tests/deck/system-matrix.sh"));
+		contract.contains(matrix, "%s ${SEMU_MATRIX_SETTINGS:+--settings-json \"$SEMU_MATRIX_SETTINGS\"} --rom \"$SEMU_MATRIX_ROM\"", "a matrix launch takes SEMU_MATRIX_SETTINGS as its highest overlay, so the owner's semu.json is never written");
+		contract.contains(matrix, "file=\"$state/dolphin/dolphin-user/Logs/$log.txt\"", "a Dolphin case reads the frame logs from Dolphin's user directory in the Deck's state root");
+		contract.contains(matrix, "grep -q 'semu-compose: first frame' \"$dir/run.log\"", "a case notes when its first frame was composed, the boot time");
+		int refusal = injector.indexOf("|| { echo \"inject: $injector; nothing sent\"; exit 3; }");
+		int firstKey = injector.indexOf("send key --delay 80");
+		contract.expect(refusal > 0 && firstKey > refusal, f"the injector exits on a refused display before it can type ({refusal} < {firstKey})");
+		contract.contains(injector, "injector=\"$(choose /proc/self/mountinfo /tmp/.X11-unix \"${DISPLAY:-}\" $found)\"", "a run applies the display rule to its own mount table and socket directory");
+		contract.contains(injector, "[ \"/proc/$1/ns/mnt\" -ef /proc/self/ns/mnt ] || return 1", "only processes in the case's own mount namespace count");
+		contract.contains(injector, "grep -q -x \"SEMU_INJECT_START_MS=$start_ms\"", "and only those carrying the case's clock");
+		contract.contains(injector, "for pid in $(pgrep -x Xwayland); do", "the displays are found among Xwaylands, whoever their parent is");
+		DeckHarnessScripts.pointer(contract, check, injector);
+		Vector<string> legends = [f"{SemuActions.menuToggle()} menu", f"{SemuActions.menuBack()} back", f"{SemuActions.screenshot()} screenshot", f"{SemuActions.stateNext()} next slot", f"{SemuActions.statePrev()} previous slot", f"{SemuActions.bezelSelect()} bezel", f"{SemuActions.shaderSelect()} shader",
+			f"{SemuActions.placementSelect()} fit", f"{SemuActions.outputSelect()} aspect", f"{SemuActions.layoutSelect()} layout", f"{SemuActions.playerAssign()} pad", f"{SemuActions.resetNotice()} reset", f"{SemuActions.menuPage()} players page", f"{SemuActions.restartNotice()} restart"];
+		for legend in legends {
+			contract.contains(check, legend, "input-check.sh names journal codes as action_abi does");
+			contract.contains(cases, legend, "radial-check.cases names journal codes as action_abi does");
+		}
+		JSONValue input = SemuJson.readFile(PathTools.join(fixture.project, "config/input/linux-desktop/input.json"));
+		SteamInputDocument steam = SteamInputDocument(SemuJson.readFile(PathTools.join(fixture.project, "config/input/steam/steam_input.json")));
+		Vector<string> slots = [];  // every ring slot and centre that types a chord (a page switches Steam's preset, which only Game Mode shows)
+		for name in steam.radials() {
+			for slot in steam.slots(name + "_slots") { if (steam.page(slot) == null && !slots.contains(slot)) { slots.push(slot); } }
+			string center = steam.center(name + "_center");
+			if (!center.isEmpty() && steam.page(center) == null && !slots.contains(center)) { slots.push(center); }
+		}
+		Vector<string> untyped = ["state.save", "state.load", "app.quit"];  // no case saves or loads a state, and the harness quits every case itself
+		contract.expect(slots.contains("visual.placement.next") && slots.contains("system.reset") && slots.contains("ui.players") && slots.contains("visual.bezels.toggle"), "the radials' slots include the radial-v2 settings");
+		for action in slots {
+			if (untyped.contains(action)) { continue; }
+			JSONValue entry = SemuJson.get(input, "actions").get(action);  // ids hold dots, so not one path
+			string chord = entry == null ? "" : SemuJson.textAt(entry, "chord").toLower();
+			contract.expect(!chord.isEmpty() && (cases.contains("key:" + chord + " ") || cases.contains("key:" + chord + ",")), f"radial-check.cases types the radial slot {action} with its input.json chord {chord}");
+		}
+		contract.contains(cases, "key:ctrl+shift+r,ctrl+shift+r ", "Reset's second press is typed inside its confirm window");
+		contract.lacks(cases, "key:ctrl+shift+g,ctrl+shift+g", "Aspect takes one press: no choice asks for a second press to reboot");
+		contract.contains(cases, "key:ctrl+shift+c key:ctrl+shift+c key:ctrl+shift+c ", "the Wii case cycles the layouts through GameCube without a restart");
+		contract.contains(cases, "key:ctrl+shift+g key:ctrl+shift+d ", "and applies 16:9 with one Restart Game");
+	}
 }
 
 class DeckHarnessPlan {  // input-check.sh --plan: the same functions a run schedules with, and inject.sh's own parser
-    class void run(Contract contract, Fixture fixture) {
-        string script = PathTools.join(fixture.project, "tests/deck/input-check.sh");
-        string cases = PathTools.join(fixture.project, "tests/deck/radial-check.cases");
-        ExecResult planned = DeckHarnessShell.run(script, ["--plan", cases]);
-        string text = planned.stdout();
-        contract.expect(planned.ok(), "input-check.sh --plan radial-check.cases succeeds: " + planned.stderr());
-        int declared = 0;
-        for line in Strings.split(FileSystem.readText(cases), "\n") { if (!line.isEmpty() && !line.startsWith("#")) { declared++; } }
-        contract.expect(declared >= 16 && DeckHarnessShell.count(text, "== ") == declared, f"every radial case is planned ({DeckHarnessShell.count(text, "== ")} of {declared})");
-        contract.lacks(text, "not run", "no radial case is malformed");
-        contract.contains(text, "== gba-retroarch-mgba: gba/Legend of Zelda, The - The Minish Cap (USA).zip\n", "a case is named as its results directory");
-        contract.contains(text, "pad    virtual_pad --steam-virtual-pad 30 sleep:6 sleep:6 sleep:6 sleep:6 sleep:6\n", "the pad sleeps through every X token");
-        contract.contains(text, "inject inject.sh 30 6 key:ctrl+shift+b key:ctrl+shift+v key:ctrl+k key:ctrl+j key:ctrl+x\n", "inject.sh gets the case's clock and tokens");
-        contract.contains(text, "    30.0  inject key:ctrl+shift+b: xdotool key --delay 80 ctrl+shift+b\n", "token 0 fires at FIRST");
-        contract.contains(text, "    35.0  shot   after-1-key-ctrl+shift+b\n    36.0  inject key:ctrl+shift+v:", "each token is captured a second before the next fires GAP later");
-        contract.contains(text, "pad    virtual_pad --steam-virtual-pad 30 hold:select press:north release:select sleep:5.6 press:dpad_down sleep:5.8", "a chord holds its modifier, and a press's own time comes off its pause");
-        contract.contains(text, "inject none (no key, move or tap token)", "a pad-only case starts no injector");
-        contract.contains(text, "    40.0  inject move:0.5,0.5: park the pointer, then mousemove_relative to 0.5,0.5 of the touch screen\n    41.5  shot   cursor-1 (type 3)\n    45.0  shot   idle-1 (type 3)\n    45.0  shot   after-1-move-0.5_0.5\n", "a move is captured with the cursor 1.5 s after it, then 5 s after it, past the hide delay");
-        contract.contains(text, "inject tap:0.05,0.9: park, mousemove_relative to 0.05,0.9 of the touch screen, mousedown 1, 0.15 s, mouseup 1\n", "a tap clicks where it moved");
-        contract.contains(text, "inject inject.sh 50 6 key:ctrl+m dpad_down dpad_up south\n", "a mixed case hands inject.sh the pad tokens as pauses");
-        contract.contains(text, "    56.0  pad    dpad_down: press:dpad_down\n", "and the pad's press keeps its slot on the shared clock");
-        contract.contains(text, "    48.0  inject key:ctrl+shift+r,ctrl+shift+r: xdotool key --delay 80 ctrl+shift+r, then ctrl+shift+r, a second apart\n    53.0  shot   after-4-key-ctrl+shift+r_ctrl+shift+r\n", "a double press is one token: the second chord a second after the first, inside a confirm window");
-        string bad = PathTools.join(fixture.scratch, "malformed.cases");
-        FileSystem.writeText(bad, "gba retroarch mgba 30 key: -- x.zip\ngba retroarch mgba 30 tap:2,0.5 -- x.zip\ngba retroarch mgba 30 jump -- x.zip\ngba retroarch mgba 30 select++north -- x.zip\ngba retroarch mgba 30 key:ctrl+k;id -- x.zip\ngba retroarch mgba 30 dpad_* -- x.zip\ngba retroarch mgba 30 south tap:0.5,0.5 -- x.zip\ngba retroarch mgba 30 key:ctrl+k, -- x.zip\n");
-        ExecResult refused = DeckHarnessShell.run(script, ["--plan", bad]);
-        contract.expect(refused.code == 2 && DeckHarnessShell.count(refused.stdout(), "not run: a token above is malformed") == 7, f"seven malformed cases (a trailing comma among them) are refused and the plan fails ({refused.code}): " + refused.stdout());
-        contract.contains(refused.stdout(), "inject inject.sh 30 6 south tap:0.5,0.5\n", "the well-formed case among them is still planned");
-        string injector = PathTools.join(fixture.project, "tests/deck/inject.sh");
-        string keys = DeckHarnessShell.run(injector, ["--plan", "0", "6", "key:ctrl+down", "key:ctrl+backspace", "key:ctrl+up,ctrl+f5", "key:ctrl+space"]).stdout();
-        contract.contains(keys, "0 inject key:ctrl+down: xdotool key --delay 80 ctrl+Down\n", "Semu's key names become the X keysyms xdotool needs: down is Down");
-        contract.contains(keys, "6000 inject key:ctrl+backspace: xdotool key --delay 80 ctrl+BackSpace\n", "backspace is BackSpace");
-        contract.contains(keys, "xdotool key --delay 80 ctrl+Up, then ctrl+F5, a second apart\n", "each press of a double press is mapped, function keys included");
-        contract.contains(keys, "xdotool key --delay 80 ctrl+space\n", "names xdotool already reads stay as they are");
-        contract.contains(FileSystem.readText(injector), "send key --delay 80 \"$(keysyms \"$chord\")\" || sent=$?", "a run types the mapped keysyms the plan prints");
-        contract.contains(text, "inject key:ctrl+backspace: xdotool key --delay 80 ctrl+BackSpace\n", "the players page's Back is typed as a key X knows");
-    }
+	class void run(Contract contract, Fixture fixture) {
+		string script = PathTools.join(fixture.project, "tests/deck/input-check.sh");
+		string cases = PathTools.join(fixture.project, "tests/deck/radial-check.cases");
+		ExecResult planned = DeckHarnessShell.run(script, ["--plan", cases]);
+		string text = planned.stdout();
+		contract.expect(planned.ok(), "input-check.sh --plan radial-check.cases succeeds: " + planned.stderr());
+		int declared = 0;
+		for line in Strings.split(FileSystem.readText(cases), "\n") { if (!line.isEmpty() && !line.startsWith("#")) { declared++; } }
+		contract.expect(declared >= 16 && DeckHarnessShell.count(text, "== ") == declared, f"every radial case is planned ({DeckHarnessShell.count(text, "== ")} of {declared})");
+		contract.lacks(text, "not run", "no radial case is malformed");
+		contract.contains(text, "== gba-retroarch-mgba: gba/Legend of Zelda, The - The Minish Cap (USA).zip\n", "a case is named as its results directory");
+		contract.contains(text, "pad    virtual_pad --steam-virtual-pad 30 sleep:6 sleep:6 sleep:6 sleep:6 sleep:6\n", "the pad sleeps through every X token");
+		contract.contains(text, "inject inject.sh 30 6 key:ctrl+shift+b key:ctrl+shift+v key:ctrl+k key:ctrl+j key:ctrl+x\n", "inject.sh gets the case's clock and tokens");
+		contract.contains(text, "    30.0  inject key:ctrl+shift+b: xdotool key --delay 80 ctrl+shift+b\n", "token 0 fires at FIRST");
+		contract.contains(text, "    35.0  shot   after-1-key-ctrl+shift+b\n    36.0  inject key:ctrl+shift+v:", "each token is captured a second before the next fires GAP later");
+		contract.contains(text, "pad    virtual_pad --steam-virtual-pad 30 hold:select press:north release:select sleep:5.6 press:dpad_down sleep:5.8", "a chord holds its modifier, and a press's own time comes off its pause");
+		contract.contains(text, "inject none (no key, move or tap token)", "a pad-only case starts no injector");
+		contract.contains(text, "    40.0  inject move:0.5,0.5: park the pointer, then mousemove_relative to 0.5,0.5 of the touch screen\n    41.5  shot   cursor-1 (type 3)\n    45.0  shot   idle-1 (type 3)\n    45.0  shot   after-1-move-0.5_0.5\n", "a move is captured with the cursor 1.5 s after it, then 5 s after it, past the hide delay");
+		contract.contains(text, "inject tap:0.05,0.9: park, mousemove_relative to 0.05,0.9 of the touch screen, mousedown 1, 0.15 s, mouseup 1\n", "a tap clicks where it moved");
+		contract.contains(text, "inject inject.sh 50 6 key:ctrl+m dpad_down dpad_up south\n", "a mixed case hands inject.sh the pad tokens as pauses");
+		contract.contains(text, "    56.0  pad    dpad_down: press:dpad_down\n", "and the pad's press keeps its slot on the shared clock");
+		contract.contains(text, "    48.0  inject key:ctrl+shift+r,ctrl+shift+r: xdotool key --delay 80 ctrl+shift+r, then ctrl+shift+r, a second apart\n    53.0  shot   after-4-key-ctrl+shift+r_ctrl+shift+r\n", "a double press is one token: the second chord a second after the first, inside a confirm window");
+		string bad = PathTools.join(fixture.scratch, "malformed.cases");
+		FileSystem.writeText(bad, "gba retroarch mgba 30 key: -- x.zip\ngba retroarch mgba 30 tap:2,0.5 -- x.zip\ngba retroarch mgba 30 jump -- x.zip\ngba retroarch mgba 30 select++north -- x.zip\ngba retroarch mgba 30 key:ctrl+k;id -- x.zip\ngba retroarch mgba 30 dpad_* -- x.zip\ngba retroarch mgba 30 south tap:0.5,0.5 -- x.zip\ngba retroarch mgba 30 key:ctrl+k, -- x.zip\n");
+		ExecResult refused = DeckHarnessShell.run(script, ["--plan", bad]);
+		contract.expect(refused.code == 2 && DeckHarnessShell.count(refused.stdout(), "not run: a token above is malformed") == 7, f"seven malformed cases (a trailing comma among them) are refused and the plan fails ({refused.code}): " + refused.stdout());
+		contract.contains(refused.stdout(), "inject inject.sh 30 6 south tap:0.5,0.5\n", "the well-formed case among them is still planned");
+		string injector = PathTools.join(fixture.project, "tests/deck/inject.sh");
+		string keys = DeckHarnessShell.run(injector, ["--plan", "0", "6", "key:ctrl+down", "key:ctrl+backspace", "key:ctrl+up,ctrl+f5", "key:ctrl+space"]).stdout();
+		contract.contains(keys, "0 inject key:ctrl+down: xdotool key --delay 80 ctrl+Down\n", "Semu's key names become the X keysyms xdotool needs: down is Down");
+		contract.contains(keys, "6000 inject key:ctrl+backspace: xdotool key --delay 80 ctrl+BackSpace\n", "backspace is BackSpace");
+		contract.contains(keys, "xdotool key --delay 80 ctrl+Up, then ctrl+F5, a second apart\n", "each press of a double press is mapped, function keys included");
+		contract.contains(keys, "xdotool key --delay 80 ctrl+space\n", "names xdotool already reads stay as they are");
+		contract.contains(FileSystem.readText(injector), "send key --delay 80 \"$(keysyms \"$chord\")\" || sent=$?", "a run types the mapped keysyms the plan prints");
+		contract.contains(text, "inject key:ctrl+backspace: xdotool key --delay 80 ctrl+BackSpace\n", "the players page's Back is typed as a key X knows");
+	}
 }
 
 class DeckHarnessDisplays {  // inject.sh --choose: two displays of the case's own, numbered 2 and up, sockets in a private tmpfs
-    class void expect(Contract contract, ExecResult result, string wanted, string label) {
-        bool accepted = wanted.startsWith(":");
-        string printed = result.stdout();
-        bool matched = result.ok() && printed == wanted + "\n";
-        if (!accepted) { matched = !result.ok() && printed.startsWith("refused: ") && printed.contains(wanted); }
-        contract.expect(matched, f"{label}: want {wanted}, got exit {result.code} '{result.stdout().trim()}'");
-    }
+	class void expect(Contract contract, ExecResult result, string wanted, string label) {
+		bool accepted = wanted.startsWith(":");
+		string printed = result.stdout();
+		bool matched = result.ok() && printed == wanted + "\n";
+		if (!accepted) { matched = !result.ok() && printed.startsWith("refused: ") && printed.contains(wanted); }
+		contract.expect(matched, f"{label}: want {wanted}, got exit {result.code} '{result.stdout().trim()}'");
+	}
 
-    class void run(Contract contract, Fixture fixture) {
-        string script = PathTools.join(fixture.project, "tests/deck/inject.sh");
-        string sockets = PathTools.join(fixture.scratch, "x11");
-        string owners = PathTools.join(fixture.scratch, "x11-owner");
-        FileSystem.mkdirp(sockets);
-        FileSystem.mkdirp(owners);
-        bool made = DeckHarnessSockets.create(PathTools.join(sockets, "X2")) && DeckHarnessSockets.create(PathTools.join(sockets, "X3"));
-        for number in ["X1", "X2", "X3"] { made = DeckHarnessSockets.create(PathTools.join(owners, number)) && made; }
-        FileSystem.writeText(PathTools.join(sockets, "X4"), "");  // a plain file is no display
-        contract.expect(made, "socket fixtures are bound in " + fixture.scratch);
-        string mountinfo = PathTools.join(fixture.scratch, "mountinfo");
-        FileSystem.writeText(mountinfo, "22 1 0:21 / /proc rw,nosuid - proc proc rw\n36 25 0:44 / " + sockets + " rw,nosuid,nodev,relatime shared:5 - tmpfs tmpfs rw,uid=1000\n37 25 0:45 / " + owners + " rw - tmpfs tmpfs rw\n");
-        string disk = PathTools.join(fixture.scratch, "mountinfo-disk");
-        FileSystem.writeText(disk, "36 25 259:2 / " + sockets + " rw,relatime - ext4 /dev/nvme0n1p8 rw\n");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":3"]), ":3", "the game on :2 is typed into from :3");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":3.0", ":2", ":3"]), ":2", "a screen suffix on the game's display is ignored");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.runWith("SEMU_INJECT_ON=game", script, ["--choose", mountinfo, sockets, ":2", ":2", ":3"]), ":2", "SEMU_INJECT_ON=game types into the game's own display");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2"]), "shows 1 X displays", "one display is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":3", ":5"]), "shows 3 X displays", "three displays are refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":0", ":0", ":3"]), "below :2", "Game Mode's :0 is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":1", ":2"]), "below :2", "Game Mode's :1 is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":4"]), "no socket X4", "a display without a socket is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":5", ":2", ":3"]), "is not one of", "a game display outside the pair is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":2"]), "both displays are the game's", "the game's display twice is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, owners, ":2", ":2", ":3"]), "holds X1", "a socket directory holding Game Mode's X1 is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", disk, sockets, ":2", ":2", ":3"]), "not a tmpfs", "a socket directory that is not a tmpfs mounted here is refused");
-        DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, fixture.scratch, ":2", ":2", ":3"]), "no mount there", "a socket directory that is not a mount point is refused");
-    }
+	class void run(Contract contract, Fixture fixture) {
+		string script = PathTools.join(fixture.project, "tests/deck/inject.sh");
+		string sockets = PathTools.join(fixture.scratch, "x11");
+		string owners = PathTools.join(fixture.scratch, "x11-owner");
+		FileSystem.mkdirp(sockets);
+		FileSystem.mkdirp(owners);
+		bool made = DeckHarnessSockets.create(PathTools.join(sockets, "X2")) && DeckHarnessSockets.create(PathTools.join(sockets, "X3"));
+		for number in ["X1", "X2", "X3"] { made = DeckHarnessSockets.create(PathTools.join(owners, number)) && made; }
+		FileSystem.writeText(PathTools.join(sockets, "X4"), "");  // a plain file is no display
+		contract.expect(made, "socket fixtures are bound in " + fixture.scratch);
+		string mountinfo = PathTools.join(fixture.scratch, "mountinfo");
+		FileSystem.writeText(mountinfo, "22 1 0:21 / /proc rw,nosuid - proc proc rw\n36 25 0:44 / " + sockets + " rw,nosuid,nodev,relatime shared:5 - tmpfs tmpfs rw,uid=1000\n37 25 0:45 / " + owners + " rw - tmpfs tmpfs rw\n");
+		string disk = PathTools.join(fixture.scratch, "mountinfo-disk");
+		FileSystem.writeText(disk, "36 25 259:2 / " + sockets + " rw,relatime - ext4 /dev/nvme0n1p8 rw\n");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":3"]), ":3", "the game on :2 is typed into from :3");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":3.0", ":2", ":3"]), ":2", "a screen suffix on the game's display is ignored");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.runWith("SEMU_INJECT_ON=game", script, ["--choose", mountinfo, sockets, ":2", ":2", ":3"]), ":2", "SEMU_INJECT_ON=game types into the game's own display");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2"]), "shows 1 X displays", "one display is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":3", ":5"]), "shows 3 X displays", "three displays are refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":0", ":0", ":3"]), "below :2", "Game Mode's :0 is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":1", ":2"]), "below :2", "Game Mode's :1 is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":4"]), "no socket X4", "a display without a socket is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":5", ":2", ":3"]), "is not one of", "a game display outside the pair is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, sockets, ":2", ":2", ":2"]), "both displays are the game's", "the game's display twice is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, owners, ":2", ":2", ":3"]), "holds X1", "a socket directory holding Game Mode's X1 is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", disk, sockets, ":2", ":2", ":3"]), "not a tmpfs", "a socket directory that is not a tmpfs mounted here is refused");
+		DeckHarnessDisplays.expect(contract, DeckHarnessShell.run(script, ["--choose", mountinfo, fixture.scratch, ":2", ":2", ":3"]), "no mount there", "a socket directory that is not a mount point is refused");
+	}
 }
 
 class DeckHarnessSpecContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        DeckHarnessScripts.run(contract, fixture);
-        DeckHarnessPlan.run(contract, fixture);
-        DeckHarnessDisplays.run(contract, fixture);
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		DeckHarnessScripts.run(contract, fixture);
+		DeckHarnessPlan.run(contract, fixture);
+		DeckHarnessDisplays.run(contract, fixture);
+	}
 }

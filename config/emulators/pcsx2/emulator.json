@@ -33,6 +33,7 @@
   "platforms": {
     "linux": {
       "executable": "${asset_root}/bin/pcsx2-qt",
+      "stop_signal": "SIGINT",
       "args": [
         "-nogui",
         "-fullscreen",
@@ -131,8 +132,8 @@
     "doc": "PCSX2 cycles ten slots shown as 1-10 and wraps both ways (pcsx2/ImGui/ImGuiOverlays.cpp:1162-1186 at bc8151d, VMManager.h:69); every VM start selects slot 1 (ImGuiOverlays.cpp:1125, 1377)."
   },
   "menu": {
-    "pause": "none",
-    "doc": "Seen 2026-10-03 in the podman VM (tests/integration/menu-pause.sh with openbox, Marvel vs. Capcom 2 through the render hook on llvmpipe): Ctrl+P (TogglePause) froze the game under PCSX2's own Paused notice, and a menu record written while paused stayed invisible until Ctrl+P resumed it, so a paused PCSX2 stops presenting. The Semu menu therefore opens over the running game, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input; taps and Steam's radial keys still reach it."
+    "pause": "emulator",
+    "doc": "Opening or closing the Semu menu dispatches ui.pause (TogglePause) so PCSX2 pauses emulation while the menu is open, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input."
   },
   "players": {
     "max": 2,

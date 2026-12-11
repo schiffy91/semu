@@ -3,6 +3,7 @@
   "name": "Flycast",
   "input": {
     "actions": [
+      "ui.pause",
       "ui.screenshot",
       "app.quit",
       "state.prev",
@@ -168,7 +169,7 @@
     "doc": "Flycast cycles ten slots and wraps both ways, showing slot + 1 (core/ui/gui.cpp:518-522, 1620-1624 at 5aa091f); emu.cfg starts each launch on slot 0."
   },
   "menu": {
-    "pause": "none",
-    "doc": "Flycast declares no pause action (its btn_pause opens its own pause screen), so the Semu menu draws over the running game; on Linux it holds the pad while it is open, so the game sees none of the menu's input."
+    "pause": "emulator",
+    "doc": "Opening or closing the Semu menu dispatches ui.pause (btn_pause on Ctrl+P) so Flycast pauses emulation while the menu is open, and on Linux it holds the pad while it is open, so the game sees none of the menu's input."
   }
 }

@@ -7,84 +7,83 @@
 // a dropped bottom or right side, or a picture always the opening, moved the editor's 3DS touch lip with tests green).
 
 import Library.System.FileSystem;
+
 import ../support.btrc;
 import ../../../src/lib/paths.btrc;
 
 class EditorDualSpecContract {
-    class void need(Vector<string> missing, string scope, string wanted) { if (!scope.contains(wanted)) { missing.push(wanted); } }
+	class void need(Vector<string> missing, string scope, string wanted) { if (!scope.contains(wanted)) { missing.push(wanted); } }
 
-    class string method(string source, string signature, int span) {  // SPAN characters from SIGNATURE on, "" when it is gone
-        int start = Strings.find(source, signature, 0);
-        if (start < 0) { return ""; }
-        int length = start + span > source.length ? source.length - start : span;
-        return source.substring(start, length);
-    }
+	class string method(string source, string signature, int span) {  // SPAN characters from SIGNATURE on, "" when it is gone
+		int start = Strings.find(source, signature, 0);
+		if (start < 0) { return ""; }
+		int length = start + span > source.length ? source.length - start : span;
+		return source.substring(start, length);
+	}
 
-    class string body(string source, string signature, string next) {  // SIGNATURE's text up to the following NEXT (the next method), "" when it is gone
-        int start = Strings.find(source, signature, 0);
-        if (start < 0) { return ""; }
-        int end = Strings.find(source, next, start + signature.length);
-        return source.substring(start, (end < 0 ? source.length : end) - start);
-    }
+	class string body(string source, string signature, string next) {  // SIGNATURE's text up to the following NEXT (the next method), "" when it is gone
+		int start = Strings.find(source, signature, 0);
+		if (start < 0) { return ""; }
+		int end = Strings.find(source, next, start + signature.length);
+		return source.substring(start, (end < 0 ? source.length : end) - start);
+	}
 
-    class void carry(Contract contract, Fixture fixture, string source) {  // the carried lip in both languages, every side and the hold, from the same picture rectangle
-        string layout = FileSystem.readText(PathTools.join(fixture.project, "src/renderer/renderer_layout.btrc"));
-        string mirror = FileSystem.readText(PathTools.join(fixture.project, "src/renderer/renderer_mirror.btrc"));
-        string rendererCarry = EditorDualSpecContract.body(layout, "class void carry(struct RendererPixelRect* rectangle, struct RendererPixelRect* picture, struct RendererLaneGeometry* lane) {", "\n    class ");
-        string rendererPicture = EditorDualSpecContract.body(mirror, "class void picture(struct RendererScreenConfig* screen, struct RendererCanvasRect* canvas, struct RendererPixelRect* picture) {", "\n    class ");
-        string editorCarry = EditorDualSpecContract.body(source, "static carry(rect, picture, output) {", "\n    static ");
-        string editorPicture = EditorDualSpecContract.body(source, "static picture(canvas, screen) {", "\n    static ");
-        string uniforms = EditorDualSpecContract.method(source, "laneUniforms(screen, lane, canvas, framed, index) {", 1400);
-        Vector<string> missing = [];
-        EditorDualSpecContract.need(missing, rendererCarry, "int left = picture->x - lane->output_x;");
-        EditorDualSpecContract.need(missing, rendererCarry, "int bottom = picture->y - lane->output_y;");
-        EditorDualSpecContract.need(missing, rendererCarry, "int right = lane->output_x + lane->output_width - picture->x - picture->width;");
-        EditorDualSpecContract.need(missing, rendererCarry, "int top = lane->output_y + lane->output_height - picture->y - picture->height;");
-        EditorDualSpecContract.need(missing, rendererCarry, "if (left > 0) { rectangle->x = rectangle->x - left; rectangle->width = rectangle->width + left; }");
-        EditorDualSpecContract.need(missing, rendererCarry, "if (bottom > 0) { rectangle->y = rectangle->y - bottom; rectangle->height = rectangle->height + bottom; }");
-        EditorDualSpecContract.need(missing, rendererCarry, "if (right > 0) { rectangle->width = rectangle->width + right; }");
-        EditorDualSpecContract.need(missing, rendererCarry, "if (top > 0) { rectangle->height = rectangle->height + top; }");
-        EditorDualSpecContract.need(missing, rendererCarry, "RendererLayout.hold(rectangle, lane);");
-        EditorDualSpecContract.need(missing, rendererPicture, "struct RendererNormalizedHole* hole = screen->image.set != 0 ? &screen->image : &screen->tube;");
-        EditorDualSpecContract.need(missing, editorCarry, "const left = picture.x - output.x, bottom = picture.y - output.y, right = output.x + output.width - picture.x - picture.width, top = output.y + output.height - picture.y - picture.height;");
-        EditorDualSpecContract.need(missing, editorCarry, "if (left > 0) { carried.x -= left; carried.width += left; }");
-        EditorDualSpecContract.need(missing, editorCarry, "if (bottom > 0) { carried.y -= bottom; carried.height += bottom; }");
-        EditorDualSpecContract.need(missing, editorCarry, "if (right > 0) carried.width += right;");
-        EditorDualSpecContract.need(missing, editorCarry, "if (top > 0) carried.height += top;");
-        EditorDualSpecContract.need(missing, editorCarry, "return Geometry.hold(carried, output);");
-        EditorDualSpecContract.need(missing, editorPicture, "return CompositionContract.aperture(canvas, screen.image && screen.image.set ? screen.image : screen.tube);");
-        EditorDualSpecContract.need(missing, uniforms, "const picture = Geometry.picture(canvas, screen);");
-        contract.expect(missing.isEmpty(),
-            "RendererLayout.carry and the editor's Geometry.carry move a drawn rectangle out by the picture's overrun on each of its four sides, then hold it a pixel past the picture; the picture rectangle is the calibrated image, else the opening, in both (RendererMirror.picture and Geometry.picture), so the editor's 3DS touch lip is the Deck's: missing " + missing.join(" | "));
-    }
+	class void carry(Contract contract, Fixture fixture, string source) {  // the carried lip in both languages, every side and the hold, from the same picture rectangle
+		string layout = FileSystem.readText(PathTools.join(fixture.project, "src/renderer/renderer_layout.btrc"));
+		string mirror = FileSystem.readText(PathTools.join(fixture.project, "src/renderer/renderer_mirror.btrc"));
+		string rendererCarry = EditorDualSpecContract.body(layout, "class void carry(struct RendererPixelRect* rectangle, struct RendererPixelRect* picture, struct RendererLaneGeometry* lane) {", "\n    class ");
+		string rendererPicture = EditorDualSpecContract.body(mirror, "class void picture(struct RendererScreenConfig* screen, struct RendererCanvasRect* canvas, struct RendererPixelRect* picture) {", "\n    class ");
+		string editorCarry = EditorDualSpecContract.body(source, "static carry(rect, picture, output) {", "\n    static ");
+		string editorPicture = EditorDualSpecContract.body(source, "static picture(canvas, screen) {", "\n    static ");
+		string uniforms = EditorDualSpecContract.method(source, "laneUniforms(screen, lane, canvas, framed, index) {", 1400);
+		Vector<string> missing = [];
+		EditorDualSpecContract.need(missing, rendererCarry, "int left = picture->x - lane->output_x;");
+		EditorDualSpecContract.need(missing, rendererCarry, "int bottom = picture->y - lane->output_y;");
+		EditorDualSpecContract.need(missing, rendererCarry, "int right = lane->output_x + lane->output_width - picture->x - picture->width;");
+		EditorDualSpecContract.need(missing, rendererCarry, "int top = lane->output_y + lane->output_height - picture->y - picture->height;");
+		EditorDualSpecContract.need(missing, rendererCarry, "if (left > 0) { rectangle->x = rectangle->x - left; rectangle->width = rectangle->width + left; }");
+		EditorDualSpecContract.need(missing, rendererCarry, "if (bottom > 0) { rectangle->y = rectangle->y - bottom; rectangle->height = rectangle->height + bottom; }");
+		EditorDualSpecContract.need(missing, rendererCarry, "if (right > 0) { rectangle->width = rectangle->width + right; }");
+		EditorDualSpecContract.need(missing, rendererCarry, "if (top > 0) { rectangle->height = rectangle->height + top; }");
+		EditorDualSpecContract.need(missing, rendererCarry, "RendererLayout.hold(rectangle, lane);");
+		EditorDualSpecContract.need(missing, rendererPicture, "struct RendererNormalizedHole* hole = screen->image.set != 0 ? &screen->image : &screen->tube;");
+		EditorDualSpecContract.need(missing, editorCarry, "const left = picture.x - output.x, bottom = picture.y - output.y, right = output.x + output.width - picture.x - picture.width, top = output.y + output.height - picture.y - picture.height;");
+		EditorDualSpecContract.need(missing, editorCarry, "if (left > 0) { carried.x -= left; carried.width += left; }");
+		EditorDualSpecContract.need(missing, editorCarry, "if (bottom > 0) { carried.y -= bottom; carried.height += bottom; }");
+		EditorDualSpecContract.need(missing, editorCarry, "if (right > 0) carried.width += right;");
+		EditorDualSpecContract.need(missing, editorCarry, "if (top > 0) carried.height += top;");
+		EditorDualSpecContract.need(missing, editorCarry, "return Geometry.hold(carried, output);");
+		EditorDualSpecContract.need(missing, editorPicture, "return CompositionContract.aperture(canvas, screen.image && screen.image.set ? screen.image : screen.tube);");
+		EditorDualSpecContract.need(missing, uniforms, "const picture = Geometry.picture(canvas, screen);");
+		contract.expect(missing.isEmpty(), "RendererLayout.carry and the editor's Geometry.carry move a drawn rectangle out by the picture's overrun on each of its four sides, then hold it a pixel past the picture; the picture rectangle is the calibrated image, else the opening, in both (RendererMirror.picture and Geometry.picture), so the editor's 3DS touch lip is the Deck's: missing " + missing.join(" | "));
+	}
 
-    class void port(Contract contract, Fixture fixture) {
-        string source = FileSystem.readText(PathTools.join(fixture.plan.configRoot, "editor/bezel-renderer.js"));
-        string canvasOn = EditorDualSpecContract.method(source, "static canvasOn(variant, preview, areaWidth, areaHeight) {", 1400);
-        string lanes = EditorDualSpecContract.method(source, "static lanes(variant, preview, canvas, target) {", 1400);
-        string shell = EditorDualSpecContract.method(source, "static dualShell(variant, preview, areaWidth, areaHeight) {", 7400);
-        string uniforms = EditorDualSpecContract.method(source, "laneUniforms(screen, lane, canvas, framed, index) {", 1400);
-        Vector<string> missing = [];
-        EditorDualSpecContract.need(missing, canvasOn, "const dual = variant.layout === \"fixed\" ? Geometry.dualShell(variant, preview, areaWidth, areaHeight) : null;");
-        EditorDualSpecContract.need(missing, canvasOn, "if (dual) return dual.canvas;");
-        EditorDualSpecContract.need(missing, lanes, "const dual = target && variant.layout === \"fixed\" ? Geometry.dualShell(variant, preview, target.width, target.height) : null;");
-        EditorDualSpecContract.need(missing, lanes, "return dual.lanes.map((lane, index) => ({ tube: on(lane.tube), output: on(lane.output), native: preview.screens[index] }));");
-        EditorDualSpecContract.need(missing, shell, "if (float(shell[2] * grown) > float(areaWidth * float(1.01)) || float(shell[3] * grown) > float(areaHeight * float(1.01))) break;");
-        EditorDualSpecContract.need(missing, shell, "if (preview.placement === \"game_fractional\" || preview.placement === \"bezel_fractional\") {");
-        EditorDualSpecContract.need(missing, shell, "const slack = preview.placement === \"game_fractional\" ? 1 : float(1.01), across = float(float(areaWidth * slack) / float(box[2] - box[0])), down = float(float(areaHeight * slack) / float(box[3] - box[1]));");
-        EditorDualSpecContract.need(missing, shell, "if (preview.placement === \"game\") {");
-        EditorDualSpecContract.need(missing, shell, "Geometry.carry(opening, Geometry.picture(canvas, screenConfig), output)");
-        EditorDualSpecContract.need(missing, shell, "return { canvas, lanes: [lane(main, step, variant.screens[0]), lane(second, other, variant.screens[1])] };");
-        EditorDualSpecContract.need(missing, source, "const step = integer(float(held * float(1.01)));");
-        EditorDualSpecContract.need(missing, source, "return held >= 0.5 ? 1 : 0;");
-        EditorDualSpecContract.need(missing, uniforms, "inner = Geometry.carry(inner, picture, lane.output); outer = Geometry.carry(outer, picture, lane.output);");
-        contract.expect(!canvasOn.isEmpty() && !lanes.isEmpty() && !shell.isEmpty() && !uniforms.isEmpty() && missing.isEmpty(),
-            "the editor frames a DS or 3DS shell through its port of RendererDualShell (the canvas, both lanes, the whole-shell step, the game step, the second screen's step, the two non-integer states' gain and the carried opening and lip), so its preview matches the renderer: missing " + missing.join(" | "));
-        EditorDualSpecContract.carry(contract, fixture, source);
-    }
+	class void port(Contract contract, Fixture fixture) {
+		string source = FileSystem.readText(PathTools.join(fixture.plan.configRoot, "editor/bezel-renderer.js"));
+		string canvasOn = EditorDualSpecContract.method(source, "static canvasOn(variant, preview, areaWidth, areaHeight) {", 1400);
+		string lanes = EditorDualSpecContract.method(source, "static lanes(variant, preview, canvas, target) {", 1400);
+		string shell = EditorDualSpecContract.method(source, "static dualShell(variant, preview, areaWidth, areaHeight) {", 7400);
+		string uniforms = EditorDualSpecContract.method(source, "laneUniforms(screen, lane, canvas, framed, index) {", 1400);
+		Vector<string> missing = [];
+		EditorDualSpecContract.need(missing, canvasOn, "const dual = variant.layout === \"fixed\" ? Geometry.dualShell(variant, preview, areaWidth, areaHeight) : null;");
+		EditorDualSpecContract.need(missing, canvasOn, "if (dual) return dual.canvas;");
+		EditorDualSpecContract.need(missing, lanes, "const dual = target && variant.layout === \"fixed\" ? Geometry.dualShell(variant, preview, target.width, target.height) : null;");
+		EditorDualSpecContract.need(missing, lanes, "return dual.lanes.map((lane, index) => ({ tube: on(lane.tube), output: on(lane.output), native: preview.screens[index] }));");
+		EditorDualSpecContract.need(missing, shell, "if (float(shell[2] * grown) > float(areaWidth * float(1.01)) || float(shell[3] * grown) > float(areaHeight * float(1.01))) break;");
+		EditorDualSpecContract.need(missing, shell, "if (preview.placement === \"game_fractional\" || preview.placement === \"bezel_fractional\") {");
+		EditorDualSpecContract.need(missing, shell, "const slack = preview.placement === \"game_fractional\" ? 1 : float(1.01), across = float(float(areaWidth * slack) / float(box[2] - box[0])), down = float(float(areaHeight * slack) / float(box[3] - box[1]));");
+		EditorDualSpecContract.need(missing, shell, "if (preview.placement === \"game\") {");
+		EditorDualSpecContract.need(missing, shell, "Geometry.carry(opening, Geometry.picture(canvas, screenConfig), output)");
+		EditorDualSpecContract.need(missing, shell, "return { canvas, lanes: [lane(main, step, variant.screens[0]), lane(second, other, variant.screens[1])] };");
+		EditorDualSpecContract.need(missing, source, "const step = integer(float(held * float(1.01)));");
+		EditorDualSpecContract.need(missing, source, "return held >= 0.5 ? 1 : 0;");
+		EditorDualSpecContract.need(missing, uniforms, "inner = Geometry.carry(inner, picture, lane.output); outer = Geometry.carry(outer, picture, lane.output);");
+		contract.expect(!canvasOn.isEmpty() && !lanes.isEmpty() && !shell.isEmpty() && !uniforms.isEmpty() && missing.isEmpty(), "the editor frames a DS or 3DS shell through its port of RendererDualShell (the canvas, both lanes, the whole-shell step, the game step, the second screen's step, the two non-integer states' gain and the carried opening and lip), so its preview matches the renderer: missing " + missing.join(" | "));
+		EditorDualSpecContract.carry(contract, fixture, source);
+	}
 
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("steam-deck");
-        EditorDualSpecContract.port(contract, fixture);
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("steam-deck");
+		EditorDualSpecContract.port(contract, fixture);
+	}
 }

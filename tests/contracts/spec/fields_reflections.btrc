@@ -10,6 +10,7 @@
 // And a GDV-NTSC preset merges its NTSC fields, so its chroma phase never flips frame to frame (a 30 Hz shimmer).
 
 import Library.System.FileSystem;
+
 import ../support.btrc;
 import ../../../src/lib/json.btrc;
 import ../../../src/lib/paths.btrc;
@@ -17,81 +18,80 @@ import ../../../src/model.btrc;
 import ./gameboy.btrc;
 
 class FieldsReflectionsSpecChecks {
-    class string fieldSwitch(JSONValue recipe) {  // the parameter that splits a tall frame into fields, for a preset of an interlacing family; "" for any other
-        string sources = SemuJson.textAt(recipe, "reference.path");
-        JSONValue passes = recipe.get("passes");
-        for (int index = 0; passes != null && passes.isArray() && index < passes.length; index++) { sources = sources + " " + SemuJson.textAt(passes.at(index), "path"); }
-        if (sources.contains("crt-easymode-halation")) { return "INTERLACING_TOGGLE"; }
-        if (sources.contains("crt-royale")) { return "interlace_detect_toggle"; }
-        if (sources.contains("crt-guest-advanced")) { return "interm"; }  // guest's Interlace Mode: 0 is off
-        return "";
-    }
+	class string fieldSwitch(JSONValue recipe) {  // the parameter that splits a tall frame into fields, for a preset of an interlacing family; "" for any other
+		string sources = SemuJson.textAt(recipe, "reference.path");
+		JSONValue passes = recipe.get("passes");
+		for (int index = 0; passes != null && passes.isArray() && index < passes.length; index++) { sources = sources + " " + SemuJson.textAt(passes.at(index), "path"); }
+		if (sources.contains("crt-easymode-halation")) { return "INTERLACING_TOGGLE"; }
+		if (sources.contains("crt-royale")) { return "interlace_detect_toggle"; }
+		if (sources.contains("crt-guest-advanced")) { return "interm"; }  // guest's Interlace Mode: 0 is off
+		return "";
+	}
 
-    class void fields(Contract contract, Fixture fixture) {
-        JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
-        Vector<string> failures = [];
-        Vector<string> covered = [];
-        for systemId in fixture.model.systemIds() {
-            JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
-                string logical = SemuJson.textAt(variants.at(index), "screen");
-                JSONValue recipe = manifest.get("assets").get(logical);
-                if (recipe == null) { continue; }
-                string name = FieldsReflectionsSpecChecks.fieldSwitch(recipe);
-                if (name.isEmpty()) { continue; }
-                bool off = GameBoySpecJson.number(recipe, "params." + name) == 0.0;  // -1 when absent
-                bool emitted = SemuJson.textAt(recipe, "type") != "slang_wrapper" || GameBoySpecFiles.wrapperText(manifest, logical).contains(name + " = \"0\"\n");
-                if (!off || !emitted) { failures.push(systemId + " " + logical + ": " + name + (off ? " is not in the emitted preset" : " is not 0")); }
-                covered.push(systemId + "/" + SemuJson.textAt(variants.at(index), "id"));
-            }
-        }
-        string list = covered.join(" ");
-        bool tall = list.contains("dreamcast/default") && list.contains("dreamcast/royale") && list.contains("gc/") && list.contains("wii/") && list.contains("ps2/");
-        contract.expect(failures.isEmpty() && tall, f"every CRT preset of an interlacing family draws a whole frame, never one field per frame ({covered.length} variants, the 480-line Dreamcast, GameCube, Wii and PS2 among them): " + failures.join("; "));
-    }
+	class void fields(Contract contract, Fixture fixture) {
+		JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
+		Vector<string> failures = [];
+		Vector<string> covered = [];
+		for systemId in fixture.model.systemIds() {
+			JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
+			for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
+				string logical = SemuJson.textAt(variants.at(index), "screen");
+				JSONValue recipe = manifest.get("assets").get(logical);
+				if (recipe == null) { continue; }
+				string name = FieldsReflectionsSpecChecks.fieldSwitch(recipe);
+				if (name.isEmpty()) { continue; }
+				bool off = GameBoySpecJson.number(recipe, "params." + name) == 0.0;  // -1 when absent
+				bool emitted = SemuJson.textAt(recipe, "type") != "slang_wrapper" || GameBoySpecFiles.wrapperText(manifest, logical).contains(name + " = \"0\"\n");
+				if (!off || !emitted) { failures.push(systemId + " " + logical + ": " + name + (off ? " is not in the emitted preset" : " is not 0")); }
+				covered.push(systemId + "/" + SemuJson.textAt(variants.at(index), "id"));
+			}
+		}
+		string list = covered.join(" ");
+		bool tall = list.contains("dreamcast/default") && list.contains("dreamcast/royale") && list.contains("gc/") && list.contains("wii/") && list.contains("ps2/");
+		contract.expect(failures.isEmpty() && tall, f"every CRT preset of an interlacing family draws a whole frame, never one field per frame ({covered.length} variants, the 480-line Dreamcast, GameCube, Wii and PS2 among them): " + failures.join("; "));
+	}
 
-    class void phases(Contract contract, Fixture fixture) {  // guest's NTSC passes flip the chroma phase every frame unless the fields merge (ntsc-pass1 mod(FrameCount, 2.0)): a 30 Hz shimmer on coloured edges and dithering
-        JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
-        Vector<string> failures = [];
-        int checked = 0;
-        for systemId in fixture.model.systemIds() {
-            JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
-            for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
-                string logical = SemuJson.textAt(variants.at(index), "screen");
-                JSONValue recipe = manifest.get("assets").get(logical);
-                if (recipe == null || !SemuJson.textAt(recipe, "reference.path").contains("crt-guest-advanced-ntsc")) { continue; }
-                checked++;
-                double fields = GameBoySpecJson.number(recipe, "params.ntsc_fields");  // -1 when absent: Auto, which merges only at 3 phases
-                double phase = GameBoySpecJson.number(recipe, "params.ntsc_phase");
-                if (fields != 1.0 && !(fields == -1.0 && phase == 3.0)) { failures.push(systemId + " " + logical + f": ntsc_fields {fields}, ntsc_phase {phase}"); }
-            }
-        }
-        contract.expect(failures.isEmpty() && checked >= 4, f"every GDV-NTSC preset merges its fields, so a still picture is the same frame to frame ({checked} variants): " + failures.join("; "));
-    }
+	class void phases(Contract contract, Fixture fixture) {  // guest's NTSC passes flip the chroma phase every frame unless the fields merge (ntsc-pass1 mod(FrameCount, 2.0)): a 30 Hz shimmer on coloured edges and dithering
+		JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
+		Vector<string> failures = [];
+		int checked = 0;
+		for systemId in fixture.model.systemIds() {
+			JSONValue variants = fixture.systemOf(systemId).shaders.get("variants");
+			for (int index = 0; variants != null && variants.isArray() && index < variants.length; index++) {
+				string logical = SemuJson.textAt(variants.at(index), "screen");
+				JSONValue recipe = manifest.get("assets").get(logical);
+				if (recipe == null || !SemuJson.textAt(recipe, "reference.path").contains("crt-guest-advanced-ntsc")) { continue; }
+				checked++;
+				double fields = GameBoySpecJson.number(recipe, "params.ntsc_fields");  // -1 when absent: Auto, which merges only at 3 phases
+				double phase = GameBoySpecJson.number(recipe, "params.ntsc_phase");
+				if (fields != 1.0 && !(fields == -1.0 && phase == 3.0)) { failures.push(systemId + " " + logical + f": ntsc_fields {fields}, ntsc_phase {phase}"); }
+			}
+		}
+		contract.expect(failures.isEmpty() && checked >= 4, f"every GDV-NTSC preset merges its fields, so a still picture is the same frame to frame ({checked} variants): " + failures.join("; "));
+	}
 
-    class string shaderFunction(string source, string signature) {  // one function of compositor.frag, from its signature to the next top-level line
-        int start = Strings.find(source, signature, 0);
-        if (start < 0) { return ""; }
-        int end = Strings.find(source, "\n vec", start + signature.length);
-        return end < 0 ? source.substring(start, source.length - start) : source.substring(start, end - start);
-    }
+	class string shaderFunction(string source, string signature) {  // one function of compositor.frag, from its signature to the next top-level line
+		int start = Strings.find(source, signature, 0);
+		if (start < 0) { return ""; }
+		int end = Strings.find(source, "\n vec", start + signature.length);
+		return end < 0 ? source.substring(start, source.length - start) : source.substring(start, end - start);
+	}
 
-    class void reflections(Contract contract, Fixture fixture) {
-        string source = FileSystem.readText(PathTools.join(fixture.plan.configRoot, "render/compositor.frag"));
-        string mirror = FieldsReflectionsSpecChecks.shaderFunction(source, "vec3 mirrorFrom(");  // reflectAt and reflectEdge both mirror through it
-        bool sourcePixel = mirror.contains("vec2 cell=1.0/laneAxes(vec2(textureSize(raw,0)),rot);") && mirror.contains(",cell),1.0/rect.zw);");
-        bool fifths = mirror.contains("vec2 stride=box*0.2;") && mirror.contains("for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++)") && mirror.contains("vec2(float(x),float(y))*stride");
-        bool linear = mirror.contains("float lod=max(log2(max(max(reach.x,reach.y),1.0)),0.01);");
-        contract.expect(!mirror.isEmpty() && sourcePixel && fifths && linear && !source.contains("lightLod"),
-            "each mirrored point averages a box of at least one source pixel (and a screen pixel) with five taps a fifth of it apart, filtered linearly, never the shaded picture's power-of-two mip: " + mirror.substring(0, mirror.length < 160 ? mirror.length : 160));
-    }
+	class void reflections(Contract contract, Fixture fixture) {
+		string source = FileSystem.readText(PathTools.join(fixture.plan.configRoot, "render/compositor.frag"));
+		string mirror = FieldsReflectionsSpecChecks.shaderFunction(source, "vec3 mirrorFrom(");  // reflectAt and reflectEdge both mirror through it
+		bool sourcePixel = mirror.contains("vec2 cell=1.0/laneAxes(vec2(textureSize(raw,0)),rot);") && mirror.contains(",cell),1.0/rect.zw);");
+		bool fifths = mirror.contains("vec2 stride=box*0.2;") && mirror.contains("for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++)") && mirror.contains("vec2(float(x),float(y))*stride");
+		bool linear = mirror.contains("float lod=max(log2(max(max(reach.x,reach.y),1.0)),0.01);");
+		contract.expect(!mirror.isEmpty() && sourcePixel && fifths && linear && !source.contains("lightLod"), "each mirrored point averages a box of at least one source pixel (and a screen pixel) with five taps a fifth of it apart, filtered linearly, never the shaded picture's power-of-two mip: " + mirror.substring(0, mirror.length < 160 ? mirror.length : 160));
+	}
 }
 
 class FieldsReflectionsSpecContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("steam-deck");
-        FieldsReflectionsSpecChecks.fields(contract, fixture);
-        FieldsReflectionsSpecChecks.phases(contract, fixture);
-        FieldsReflectionsSpecChecks.reflections(contract, fixture);
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("steam-deck");
+		FieldsReflectionsSpecChecks.fields(contract, fixture);
+		FieldsReflectionsSpecChecks.phases(contract, fixture);
+		FieldsReflectionsSpecChecks.reflections(contract, fixture);
+	}
 }

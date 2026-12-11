@@ -3,6 +3,7 @@
 import Library.System.Terminal.Console;
 import Library.System.FileSystem;
 import Library.System.Platform;
+
 import Steam.SteamShortcuts;
 import ./support.btrc;
 import ../../src/lib/json.btrc;
@@ -58,6 +59,7 @@ import ./spec/controller_layouts.btrc;
 import ./spec/performance.btrc;
 import ./spec/build_flags.btrc;
 import ./spec/playlist.btrc;
+import ./spec/audit_fixes.btrc;
 import ./spec/content.btrc;
 import ./spec/harness.btrc;
 import ./spec/deck_harness.btrc;
@@ -93,1047 +95,1043 @@ import ./spec/emulator_osd.btrc;
 import ./spec/vulkan_passthrough.btrc;
 
 class ModelContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        contract.expect(fixture.diagnostics.ok(), "model loads without diagnostics: " + fixture.diagnostics.render());
-        contract.expect(fixture.model.systemIds().length == 17, "seventeen systems are declared");
-        contract.expect(fixture.model.target("steam-deck") != null, "steam-deck target exists");
-        contract.expect(fixture.model.target("linux-desktop") != null, "linux-desktop target exists");
-        contract.expect(SemuChecker.check(fixture.model, fixture.plan, fixture.diagnostics), "checker passes: " + fixture.diagnostics.render());
-        contract.expect(fixture.plan.systems.length == 17, "every system serves linux");
-        contract.expect(fixture.plan.emulators.contains("retroarch"), "retroarch is selected");
-        contract.expect(!fixture.plan.emulators.contains("ares"), "ares is macOS only and not selected");
-        contract.lacks(fixture.plan.romsRoot(), "/run/media/deck", "desktop ROM root is not the Deck SD card");
-        SemuPlan desktop = Fixture.resolved(fixture.model, "linux-desktop", PathTools.join(fixture.scratch, "plain-home"), "", "", SemuDiagnostics());
-        string library = PathTools.join(SemuPaths.home(), "Drive/media/Games/Emulation");
-        contract.expect(desktop.path("root") == library && desktop.romsRoot() == library + "/roms" && desktop.path("media") == library + "/media" && desktop.path("bios") == library + "/bios" && desktop.path("mods") == library + "/mods", "the desktop's games, art, firmware and mods are folders of one library root: " + desktop.romsRoot());
-        contract.expect(desktop.path("saves") == library + "/saves" && desktop.path("states") == library + "/states" && desktop.path("screenshots") == library + "/screenshots" && desktop.path("gamelists") == library + "/gamelists" && desktop.path("themes") == library + "/themes", "saves, states, screenshots, gamelists and themes are folders of the same root: " + desktop.path("saves"));
-        contract.expect(desktop.stateRoot() == PathTools.join(SemuPaths.home(), ".cache/semu") && desktop.path("esde_home") == desktop.stateRoot() + "/es-de", "emulator state and the generated ES-DE home are per machine and disposable, outside the library: " + desktop.path("esde_home"));
-        SemuPlan homeless = Fixture.resolved(fixture.model, "linux-desktop", "", "", "", SemuDiagnostics());
-        contract.expect(homeless.semuHome == library + "/settings/linux-desktop", "the user's settings live in the library, one folder per target: " + homeless.semuHome);
-        SemuPlan chosen = Fixture.resolved(fixture.model, "linux-desktop", PathTools.join(fixture.scratch, "plain-home"), "", "{\"paths\":{\"root\":\"/mnt/games\",\"mods\":\"\",\"roms\":\"/elsewhere/roms\"}}", SemuDiagnostics());
-        contract.expect(chosen.path("bios") == "/mnt/games/bios" && chosen.path("saves") == "/mnt/games/saves" && chosen.romsRoot() == "/elsewhere/roms" && chosen.path("mods").isEmpty(), "another root moves every folder with it; a path named on its own stays, and an empty paths.mods still turns mods off");
-        for emulatorId in fixture.model.emulatorIds() {
-            SemuEmulator? declared = fixture.model.emulator(emulatorId);
-            if (declared == null) { continue; }
-            for platformName in ["linux", "macos"] {
-                JSONValue state = SemuJson.get(declared.platform(platformName), "state");
-                string text = state == null || !state.isObject() ? "" : state.get("seeds") == null ? "" : state.get("seeds").stringify();
-                contract.expect(!text.contains("${emulation_root}") && !text.contains("${semu_home}") && !text.contains("${content_root}"), emulatorId + " " + platformName + " seeds its keys and firmware only from the library's bios folder");
-                JSONValue links = SemuJson.get(declared.platform(platformName), "state.links");
-                for (int index = 0; links != null && links.isArray() && index < links.length; index++) {
-                    string target = SemuJson.textAt(links.at(index), "target");
-                    string shelf = SemuJson.textAt(links.at(index), "library");
-                    contract.expect(!SemuJson.textAt(links.at(index), "purpose").isEmpty() && target.startsWith("${state_root}/") && !target.contains("..") && (shelf.startsWith("${saves}/" + emulatorId) || shelf.startsWith("${states}/" + emulatorId)), emulatorId + " " + platformName + " link " + target + " leads from its state into its own folder of the library's saves or states: " + shelf);
-                }
-            }
-        }
-        Fixture deck = Fixture("steam-deck");
-        SemuPlan card = Fixture.resolved(deck.model, "steam-deck", PathTools.join(deck.scratch, "plain-home"), "", "", SemuDiagnostics());
-        contract.expect(card.romsRoot() == library + "/roms" && card.path("saves") == library + "/saves", "the Deck's library is in the Drive too; which disk holds it is the Drive client's business: " + card.romsRoot());
-        contract.expect(deck.plan.input != null && deck.input().id == "steam-deck", "deck uses its own input definition");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		contract.expect(fixture.diagnostics.ok(), "model loads without diagnostics: " + fixture.diagnostics.render());
+		contract.expect(fixture.model.systemIds().length == 17, "seventeen systems are declared");
+		contract.expect(fixture.model.target("steam-deck") != null, "steam-deck target exists");
+		contract.expect(fixture.model.target("linux-desktop") != null, "linux-desktop target exists");
+		contract.expect(SemuChecker.check(fixture.model, fixture.plan, fixture.diagnostics), "checker passes: " + fixture.diagnostics.render());
+		contract.expect(fixture.plan.systems.length == 17, "every system serves linux");
+		contract.expect(fixture.plan.emulators.contains("retroarch"), "retroarch is selected");
+		contract.expect(!fixture.plan.emulators.contains("ares"), "ares is macOS only and not selected");
+		contract.lacks(fixture.plan.romsRoot(), "/run/media/deck", "desktop ROM root is not the Deck SD card");
+		SemuPlan desktop = Fixture.resolved(fixture.model, "linux-desktop", PathTools.join(fixture.scratch, "plain-home"), "", "", SemuDiagnostics());
+		string library = PathTools.join(SemuPaths.home(), "Games/Emulation");
+		contract.expect(desktop.path("root") == library && desktop.romsRoot() == library + "/roms" && desktop.path("media") == library + "/media" && desktop.path("bios") == library + "/bios" && desktop.path("mods") == library + "/mods", "the desktop's games, art, firmware and mods are folders of one library root: " + desktop.romsRoot());
+		contract.expect(desktop.path("saves") == library + "/saves" && desktop.path("states") == library + "/states" && desktop.path("screenshots") == library + "/screenshots" && desktop.path("gamelists") == library + "/gamelists" && desktop.path("themes") == library + "/themes", "saves, states, screenshots, gamelists and themes are folders of the same root: " + desktop.path("saves"));
+		contract.expect(desktop.stateRoot() == PathTools.join(SemuPaths.home(), ".cache/semu") && desktop.path("esde_home") == desktop.stateRoot() + "/es-de", "emulator state and the generated ES-DE home are per machine and disposable, outside the library: " + desktop.path("esde_home"));
+		SemuPlan homeless = Fixture.resolved(fixture.model, "linux-desktop", "", "", "", SemuDiagnostics());
+		contract.expect(homeless.semuHome == library + "/settings/linux-desktop", "the user's settings live in the library, one folder per target: " + homeless.semuHome);
+		SemuPlan chosen = Fixture.resolved(fixture.model, "linux-desktop", PathTools.join(fixture.scratch, "plain-home"), "", "{\"paths\":{\"root\":\"/mnt/games\",\"mods\":\"\",\"roms\":\"/elsewhere/roms\"}}", SemuDiagnostics());
+		contract.expect(chosen.path("bios") == "/mnt/games/bios" && chosen.path("saves") == "/mnt/games/saves" && chosen.romsRoot() == "/elsewhere/roms" && chosen.path("mods").isEmpty(), "another root moves every folder with it; a path named on its own stays, and an empty paths.mods still turns mods off");
+		for emulatorId in fixture.model.emulatorIds() {
+			SemuEmulator? declared = fixture.model.emulator(emulatorId);
+			if (declared == null) { continue; }
+			for platformName in ["linux", "macos"] {
+				JSONValue state = SemuJson.get(declared.platform(platformName), "state");
+				string text = state == null || !state.isObject() ? "" : state.get("seeds") == null ? "" : state.get("seeds").stringify();
+				contract.expect(!text.contains("${emulation_root}") && !text.contains("${semu_home}") && !text.contains("${content_root}"), emulatorId + " " + platformName + " seeds its keys and firmware only from the library's bios folder");
+				JSONValue links = SemuJson.get(declared.platform(platformName), "state.links");
+				for (int index = 0; links != null && links.isArray() && index < links.length; index++) {
+					string target = SemuJson.textAt(links.at(index), "target");
+					string shelf = SemuJson.textAt(links.at(index), "library");
+					contract.expect(!SemuJson.textAt(links.at(index), "purpose").isEmpty() && target.startsWith("${state_root}/") && !target.contains("..") && (shelf.startsWith("${saves}/" + emulatorId) || shelf.startsWith("${states}/" + emulatorId)), emulatorId + " " + platformName + " link " + target + " leads from its state into its own folder of the library's saves or states: " + shelf);
+				}
+			}
+		}
+		Fixture deck = Fixture("steam-deck");
+		SemuPlan card = Fixture.resolved(deck.model, "steam-deck", PathTools.join(deck.scratch, "plain-home"), "", "", SemuDiagnostics());
+		contract.expect(card.romsRoot() == library + "/roms" && card.path("saves") == library + "/saves", "the Deck's library is in the Drive too; which disk holds it is the Drive client's business: " + card.romsRoot());
+		contract.expect(deck.plan.input != null && deck.input().id == "steam-deck", "deck uses its own input definition");
+	}
 }
 
 class SettingsLadderContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string home = fixture.plan.semuHome;
-        FileSystem.mkdirp(PathTools.join(home, "overrides/visual"));
-        FileSystem.writeText(PathTools.join(home, "semu.json"), "{\"ui\":{\"theme\":\"linear-es-de\"},\"visual\":{\"bezels\":false}}");
-        FileSystem.writeText(PathTools.join(home, "overrides/visual/bezels.json"), "{\"visual\":{\"bezels\":true}}");
-        SemuDiagnostics diagnostics = SemuDiagnostics();
-        SemuPlan plan = Fixture.resolved(fixture.model, "linux-desktop", home, fixture.plan.assetRoot, "{\"ui\":{\"display_index\":2}}", diagnostics);
-        contract.expect(SemuJson.textAt(plan.settings, "ui.theme") == "linear-es-de", "semu.json overrides defaults");
-        contract.expect(SemuJson.boolAt(plan.settings, "visual.bezels", false), "overrides beat semu.json");
-        contract.expect(SemuJson.intAt(plan.settings, "ui.display_index", 0) == 2, "--settings-json beats everything");
-        contract.expect(SemuJson.boolAt(plan.settings, "visual.crt_shaders", false) && SemuJson.textAt(plan.settings, "visual.placement") == "bezel", "untouched defaults survive");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string home = fixture.plan.semuHome;
+		FileSystem.mkdirp(PathTools.join(home, "overrides/visual"));
+		FileSystem.writeText(PathTools.join(home, "semu.json"), "{\"ui\":{\"theme\":\"linear-es-de\"},\"visual\":{\"bezels\":false}}");
+		FileSystem.writeText(PathTools.join(home, "overrides/visual/bezels.json"), "{\"visual\":{\"bezels\":true}}");
+		SemuDiagnostics diagnostics = SemuDiagnostics();
+		SemuPlan plan = Fixture.resolved(fixture.model, "linux-desktop", home, fixture.plan.assetRoot, "{\"ui\":{\"display_index\":2}}", diagnostics);
+		contract.expect(SemuJson.textAt(plan.settings, "ui.theme") == "linear-es-de", "semu.json overrides defaults");
+		contract.expect(SemuJson.boolAt(plan.settings, "visual.bezels", false), "overrides beat semu.json");
+		contract.expect(SemuJson.intAt(plan.settings, "ui.display_index", 0) == 2, "--settings-json beats everything");
+		contract.expect(SemuJson.boolAt(plan.settings, "visual.crt_shaders", false) && SemuJson.textAt(plan.settings, "visual.placement") == "bezel", "untouched defaults survive");
+	}
 }
 
 class EsDeContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string systems = SemuEsDeDocuments.systems(fixture.model, fixture.plan, fixture.diagnostics);
-        contract.contains(systems, "<name>gb</name>", "es_systems declares gb");
-        contract.contains(systems, "<extension>.dmg .DMG .gb .GB .7z .7Z .zip .ZIP</extension>", "gb extensions in both cases, only those Gambatte declares");
-        contract.contains(systems, "<command label=\"Gambatte\">%EMULATOR_RETROARCH% --system gb --core gambatte --rom %ROM%</command>", "gb launches through the retroarch shim");
-        contract.contains(systems, "<command label=\"Dolphin\">%EMULATOR_DOLPHIN% --system gc --rom %ROM%</command>", "gc launches through the dolphin shim");
-        contract.contains(systems, "<command label=\"Dolphin (Standalone)\">%EMULATOR_DOLPHIN% --system gc --rom %ROM%</command>", "gamelist alias labels get their own command entry");
-        contract.contains(systems, "<command label=\"Azahar (Standalone)\">%EMULATOR_AZAHAR% --system n3ds --rom %ROM%</command>", "a 3DS gamelist pinned to the standalone Azahar still matches");
-        contract.contains(systems, "<platform>genesis, megadrive</platform>", "multiple ES-DE platforms are joined");
-        contract.lacks(systems, "${", "no unresolved tokens in es_systems");
-        contract.lacks(systems, "\n\n", "no blank lines between commands");
-        string rules = SemuEsDeDocuments.findRules(fixture.plan, fixture.diagnostics);
-        contract.contains(rules, "<emulator name=\"RETROARCH\">", "find rules name RETROARCH");
-        contract.contains(rules, "<entry>semu-retroarch</entry>", "find rules point at the semu shim");
-        contract.lacks(rules, "ARES", "no macOS-only emulator in linux find rules");
-        string settings = SemuEsDeDocuments.settings("", fixture.plan);
-        contract.contains(settings, "<string name=\"ROMDirectory\" value=\"" + fixture.plan.romsRoot() + "\" />", "es_settings ROM directory");
-        contract.contains(settings, "<bool name=\"CreatePlaceholderSystemDirectories\" value=\"false\" />", "no placeholder directories");
-        contract.contains(settings, "<string name=\"Theme\" value=\"horizon-es-de\" />", "default theme");
-        string merged = SemuEsDeDocuments.settings("<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"/old\" />\n<bool name=\"ShowHiddenFiles\" value=\"true\" />\n", fixture.plan);
-        contract.lacks(merged, "/old", "existing ROM directory is replaced");
-        contract.contains(merged, "<bool name=\"ShowHiddenFiles\" value=\"true\" />", "unrelated settings survive a merge");
-        string localTheme = PathTools.join(fixture.plan.path("themes"), "horizon-es-de");
-        string bundledTheme = PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/slate-es-de");
-        FileSystem.mkdirp(localTheme);
-        FileSystem.mkdirp(bundledTheme);
-        FileSystem.writeText(PathTools.join(localTheme, "theme.xml"), "<theme />");
-        FileSystem.writeText(PathTools.join(bundledTheme, "theme.xml"), "<theme />");
-        FileSystem.mkdirp(PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/download-incomplete"));
-        Vector<string> themes = SemuSettingsUi.themes(fixture.plan);
-        contract.expect(themes.contains("horizon-es-de") && themes.contains("slate-es-de") && themes.length == 2, "local themes remain selectable alongside bundled themes; incomplete directories are excluded");
-        string duplicate = PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/horizon-es-de");
-        FileSystem.mkdirp(duplicate);
-        FileSystem.writeText(PathTools.join(duplicate, "theme.xml"), "<theme />");
-        contract.expect(SemuSettingsUi.themes(fixture.plan).length == 2, "a local theme with the same name is listed once");
-        contract.expect(fixture.diagnostics.ok(), "ES-DE emit has no diagnostics: " + fixture.diagnostics.render());
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string systems = SemuEsDeDocuments.systems(fixture.model, fixture.plan, fixture.diagnostics);
+		contract.contains(systems, "<name>gb</name>", "es_systems declares gb");
+		contract.contains(systems, "<extension>.dmg .DMG .gb .GB .7z .7Z .zip .ZIP</extension>", "gb extensions in both cases, only those Gambatte declares");
+		contract.contains(systems, "<command label=\"Gambatte\">%EMULATOR_RETROARCH% --system gb --core gambatte --rom %ROM%</command>", "gb launches through the retroarch shim");
+		contract.contains(systems, "<command label=\"Dolphin\">%EMULATOR_DOLPHIN% --system gc --rom %ROM%</command>", "gc launches through the dolphin shim");
+		contract.contains(systems, "<command label=\"Dolphin (Standalone)\">%EMULATOR_DOLPHIN% --system gc --rom %ROM%</command>", "gamelist alias labels get their own command entry");
+		contract.contains(systems, "<command label=\"Azahar (Standalone)\">%EMULATOR_AZAHAR% --system n3ds --rom %ROM%</command>", "a 3DS gamelist pinned to the standalone Azahar still matches");
+		contract.contains(systems, "<platform>genesis, megadrive</platform>", "multiple ES-DE platforms are joined");
+		contract.lacks(systems, "${", "no unresolved tokens in es_systems");
+		contract.lacks(systems, "\n\n", "no blank lines between commands");
+		string rules = SemuEsDeDocuments.findRules(fixture.plan, fixture.diagnostics);
+		contract.contains(rules, "<emulator name=\"RETROARCH\">", "find rules name RETROARCH");
+		contract.contains(rules, "<entry>semu-retroarch</entry>", "find rules point at the semu shim");
+		contract.lacks(rules, "ARES", "no macOS-only emulator in linux find rules");
+		string settings = SemuEsDeDocuments.settings("", fixture.plan);
+		contract.contains(settings, "<string name=\"ROMDirectory\" value=\"" + fixture.plan.romsRoot() + "\" />", "es_settings ROM directory");
+		contract.contains(settings, "<bool name=\"CreatePlaceholderSystemDirectories\" value=\"false\" />", "no placeholder directories");
+		contract.contains(settings, "<string name=\"Theme\" value=\"horizon-es-de\" />", "default theme");
+		string merged = SemuEsDeDocuments.settings("<?xml version=\"1.0\"?>\n<string name=\"ROMDirectory\" value=\"/old\" />\n<bool name=\"ShowHiddenFiles\" value=\"true\" />\n", fixture.plan);
+		contract.lacks(merged, "/old", "existing ROM directory is replaced");
+		contract.contains(merged, "<bool name=\"ShowHiddenFiles\" value=\"true\" />", "unrelated settings survive a merge");
+		string localTheme = PathTools.join(fixture.plan.path("themes"), "horizon-es-de");
+		string bundledTheme = PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/slate-es-de");
+		FileSystem.mkdirp(localTheme);
+		FileSystem.mkdirp(bundledTheme);
+		FileSystem.writeText(PathTools.join(localTheme, "theme.xml"), "<theme />");
+		FileSystem.writeText(PathTools.join(bundledTheme, "theme.xml"), "<theme />");
+		FileSystem.mkdirp(PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/download-incomplete"));
+		Vector<string> themes = SemuSettingsUi.themes(fixture.plan);
+		contract.expect(themes.contains("horizon-es-de") && themes.contains("slate-es-de") && themes.length == 2, "local themes remain selectable alongside bundled themes; incomplete directories are excluded");
+		string duplicate = PathTools.join(fixture.plan.assetRoot, "share/es-de/themes/horizon-es-de");
+		FileSystem.mkdirp(duplicate);
+		FileSystem.writeText(PathTools.join(duplicate, "theme.xml"), "<theme />");
+		contract.expect(SemuSettingsUi.themes(fixture.plan).length == 2, "a local theme with the same name is listed once");
+		contract.expect(fixture.diagnostics.ok(), "ES-DE emit has no diagnostics: " + fixture.diagnostics.render());
+	}
 }
 
 class RetroArchProfileContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string cfg = fixture.profile("retroarch", "retroarch.cfg");
-        contract.expect(!cfg.isEmpty(), "retroarch.cfg renders");
-        contract.contains(cfg, "video_fullscreen = \"true\"", "fullscreen");
-        contract.contains(cfg, "input_driver = \"sdl2\"", "sdl2 input driver");
-        contract.contains(cfg, "input_joypad_driver = \"sdl2\"", "sdl2 joypad driver");
-        contract.contains(cfg, "input_player1_joypad_index = \"0\"", "player one is joypad 0");
-        contract.contains(cfg, "input_quit_gamepad_combo = \"0\"", "native quit combo disabled, semu owns Start+Select");
-        contract.contains(cfg, "notification_show_autoconfig = \"false\"", "autoconfig toast suppressed");
-        contract.contains(cfg, "network_cmd_enable = \"true\"", "network commands enabled");
-        contract.contains(cfg, "network_cmd_port = \"55355\"", "network command port");
-        contract.contains(cfg, "video_shader_enable = \"false\"", "native shaders disabled");
-        contract.contains(cfg, "global_core_options = \"true\"", "core options come from the generated global file");
-        contract.contains(cfg, "quit_press_twice = \"false\"", "a single QUIT command exits");
-        contract.contains(cfg, "desktop_menu_enable = \"false\"", "RetroArch does not build its Qt desktop menu at every start: nothing here opens it, and one of its pages can fill memory without end before the first frame");
-        contract.contains(cfg, "video_driver = \"glcore\"", "core-profile GL so hardware-rendered cores initialise");
-        contract.contains(cfg, "system_directory = \"" + PathTools.join(fixture.plan.stateRoot(), "retroarch/system") + "\"", "BIOS and core assets come from a state-root copy of the library's system directory, which cores may write");
-        contract.contains(cfg, "input_save_state = \"nul\"", "Linux: RetroArch's own save key is off, the supervisor saves over the command port");
-        contract.contains(cfg, "input_enable_hotkey_btn = \"nul\"", "RetroArch gamepad hotkeys are unbound: the supervisor owns Select chords");
-        contract.contains(cfg, "input_save_state_btn = \"nul\"", "save state is not a RetroArch pad hotkey");
-        contract.contains(cfg, "input_load_state_btn = \"nul\"", "load state is not a RetroArch pad hotkey");
-        contract.contains(cfg, "input_menu_toggle_btn = \"nul\"", "menu toggle is not a RetroArch pad hotkey");
-        contract.contains(cfg, "input_load_state = \"nul\"", "Linux: RetroArch's own load key is off");
-        contract.contains(cfg, "input_pause_toggle = \"nul\"", "Linux: RetroArch's own pause key is off, so a menu pause never toggles twice");
-        contract.contains(cfg, "input_exit_emulator = \"nul\"", "Linux: Esc no longer exits RetroArch behind the Semu menu");
-        contract.contains(cfg, "savefile_directory = \"" + fixture.plan.path("saves") + "/retroarch\"", "RetroArch's saves are a folder of the library's saves");
-        contract.contains(cfg, "savestate_directory = \"" + fixture.plan.path("states") + "/retroarch\"", "RetroArch's states are a folder of the library's states");
-        contract.contains(cfg, "joypad_autoconfig_dir = \"" + fixture.plan.assetRoot + "/share/libretro/autoconfig\"", "autoconfig from the bundle");
-        contract.lacks(cfg, "${", "no unresolved tokens");
-        contract.lacks(cfg, "/run/media/deck", "no Deck path on the desktop");
-        contract.expect(fixture.diagnostics.ok(), "retroarch profile has no diagnostics: " + fixture.diagnostics.render());
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string cfg = fixture.profile("retroarch", "retroarch.cfg");
+		contract.expect(!cfg.isEmpty(), "retroarch.cfg renders");
+		contract.contains(cfg, "video_fullscreen = \"true\"", "fullscreen");
+		contract.contains(cfg, "input_driver = \"sdl2\"", "sdl2 input driver");
+		contract.contains(cfg, "input_joypad_driver = \"sdl2\"", "sdl2 joypad driver");
+		contract.contains(cfg, "input_player1_joypad_index = \"0\"", "player one is joypad 0");
+		contract.contains(cfg, "input_quit_gamepad_combo = \"0\"", "native quit combo disabled, semu owns Start+Select");
+		contract.contains(cfg, "notification_show_autoconfig = \"false\"", "autoconfig toast suppressed");
+		contract.contains(cfg, "network_cmd_enable = \"true\"", "network commands enabled");
+		contract.contains(cfg, "network_cmd_port = \"55355\"", "network command port");
+		contract.contains(cfg, "video_shader_enable = \"false\"", "native shaders disabled");
+		contract.contains(cfg, "global_core_options = \"true\"", "core options come from the generated global file");
+		contract.contains(cfg, "quit_press_twice = \"false\"", "a single QUIT command exits");
+		contract.contains(cfg, "desktop_menu_enable = \"false\"", "RetroArch does not build its Qt desktop menu at every start: nothing here opens it, and one of its pages can fill memory without end before the first frame");
+		contract.contains(cfg, "video_driver = \"glcore\"", "core-profile GL so hardware-rendered cores initialise");
+		contract.contains(cfg, "system_directory = \"" + PathTools.join(fixture.plan.stateRoot(), "retroarch/system") + "\"", "BIOS and core assets come from a state-root copy of the library's system directory, which cores may write");
+		contract.contains(cfg, "input_save_state = \"nul\"", "Linux: RetroArch's own save key is off, the supervisor saves over the command port");
+		contract.contains(cfg, "input_enable_hotkey_btn = \"nul\"", "RetroArch gamepad hotkeys are unbound: the supervisor owns Select chords");
+		contract.contains(cfg, "input_save_state_btn = \"nul\"", "save state is not a RetroArch pad hotkey");
+		contract.contains(cfg, "input_load_state_btn = \"nul\"", "load state is not a RetroArch pad hotkey");
+		contract.contains(cfg, "input_menu_toggle_btn = \"nul\"", "menu toggle is not a RetroArch pad hotkey");
+		contract.contains(cfg, "input_load_state = \"nul\"", "Linux: RetroArch's own load key is off");
+		contract.contains(cfg, "input_pause_toggle = \"nul\"", "Linux: RetroArch's own pause key is off, so a menu pause never toggles twice");
+		contract.contains(cfg, "input_exit_emulator = \"nul\"", "Linux: Esc no longer exits RetroArch behind the Semu menu");
+		contract.contains(cfg, "savefile_directory = \"" + fixture.plan.path("saves") + "/retroarch\"", "RetroArch's saves are a folder of the library's saves");
+		contract.contains(cfg, "savestate_directory = \"" + fixture.plan.path("states") + "/retroarch\"", "RetroArch's states are a folder of the library's states");
+		contract.contains(cfg, "joypad_autoconfig_dir = \"" + fixture.plan.assetRoot + "/share/libretro/autoconfig\"", "autoconfig from the bundle");
+		contract.lacks(cfg, "${", "no unresolved tokens");
+		contract.lacks(cfg, "/run/media/deck", "no Deck path on the desktop");
+		contract.expect(fixture.diagnostics.ok(), "retroarch profile has no diagnostics: " + fixture.diagnostics.render());
+	}
 }
 
 class NativeProfilesContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string dolphin = fixture.profile("dolphin", "dolphin-user/Config/Hotkeys.ini");
-        contract.contains(dolphin, "Save State/Save to Selected Slot = @(Ctrl+S)", "dolphin save state chord saves the selected slot");
-        contract.contains(dolphin, "Load State/Load from Selected Slot = @(Ctrl+A)", "dolphin load state chord loads the selected slot");
-        string dolphinMain = fixture.profile("dolphin", "dolphin-user/Config/Dolphin.ini");
-        contract.contains(dolphinMain, "[Core]", "dolphin core section");
-        string pcsx2 = fixture.profile("pcsx2", "config/PCSX2/inis/PCSX2.ini");
-        contract.contains(pcsx2, "StartFullscreen = true", "pcsx2 starts fullscreen");
-        contract.contains(pcsx2, "Bios = " + fixture.plan.path("bios") + "/ps2", "pcsx2 BIOS directory is the library's ps2 firmware folder");
-        string ppsspp = fixture.profile("ppsspp", "config/ppsspp/PSP/SYSTEM/ppsspp.ini");
-        contract.expect(!ppsspp.isEmpty(), "ppsspp.ini renders");
-        string melonds = fixture.profile("melonds", "config/melonDS/melonDS.toml");
-        contract.expect(!melonds.isEmpty(), "melonDS.toml renders");
-        string cemu = fixture.profile("cemu", "config/Cemu/settings.xml");
-        contract.expect(!cemu.isEmpty(), "cemu settings.xml renders");
-        string flycast = fixture.profile("flycast", "config/flycast/emu.cfg");
-        contract.expect(!flycast.isEmpty(), "flycast emu.cfg renders");
-        string azahar = fixture.profile("azahar", "config/azahar-emu/qt-config.ini");
-        contract.expect(!azahar.isEmpty(), "azahar qt-config.ini renders");
-        string ryujinx = fixture.profile("ryujinx", "config/Ryujinx/Config.json");
-        contract.expect(!ryujinx.isEmpty(), "ryujinx Config.json renders");
-        contract.expect(fixture.diagnostics.ok(), "native profiles have no diagnostics: " + fixture.diagnostics.render());
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string dolphin = fixture.profile("dolphin", "dolphin-user/Config/Hotkeys.ini");
+		contract.contains(dolphin, "Save State/Save to Selected Slot = @(Ctrl+S)", "dolphin save state chord saves the selected slot");
+		contract.contains(dolphin, "Load State/Load from Selected Slot = @(Ctrl+A)", "dolphin load state chord loads the selected slot");
+		string dolphinMain = fixture.profile("dolphin", "dolphin-user/Config/Dolphin.ini");
+		contract.contains(dolphinMain, "[Core]", "dolphin core section");
+		string pcsx2 = fixture.profile("pcsx2", "config/PCSX2/inis/PCSX2.ini");
+		contract.contains(pcsx2, "StartFullscreen = true", "pcsx2 starts fullscreen");
+		contract.contains(pcsx2, "Bios = " + fixture.plan.path("bios") + "/ps2", "pcsx2 BIOS directory is the library's ps2 firmware folder");
+		string ppsspp = fixture.profile("ppsspp", "config/ppsspp/PSP/SYSTEM/ppsspp.ini");
+		contract.expect(!ppsspp.isEmpty(), "ppsspp.ini renders");
+		string melonds = fixture.profile("melonds", "config/melonDS/melonDS.toml");
+		contract.expect(!melonds.isEmpty(), "melonDS.toml renders");
+		string cemu = fixture.profile("cemu", "config/Cemu/settings.xml");
+		contract.expect(!cemu.isEmpty(), "cemu settings.xml renders");
+		string flycast = fixture.profile("flycast", "config/flycast/emu.cfg");
+		contract.expect(!flycast.isEmpty(), "flycast emu.cfg renders");
+		string azahar = fixture.profile("azahar", "config/azahar-emu/qt-config.ini");
+		contract.expect(!azahar.isEmpty(), "azahar qt-config.ini renders");
+		string ryujinx = fixture.profile("ryujinx", "config/Ryujinx/Config.json");
+		contract.expect(!ryujinx.isEmpty(), "ryujinx Config.json renders");
+		contract.expect(fixture.diagnostics.ok(), "native profiles have no diagnostics: " + fixture.diagnostics.render());
+	}
 }
 
 class LaunchPlanContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string assets = fixture.plan.assetRoot;
-        FileSystem.mkdirp(PathTools.join(assets, "lib/retroarch/cores"));
-        FileSystem.writeText(PathTools.join(assets, "bin/retroarch"), "#!/bin/sh\n");
-        FileSystem.writeText(PathTools.join(assets, "lib/retroarch/cores/gambatte_libretro.so"), "");
-        string roms = PathTools.join(fixture.scratch, "roms");
-        FileSystem.mkdirp(PathTools.join(roms, "gb"));
-        FileSystem.writeText(PathTools.join(roms, "gb/Tetris.zip"), "");
-        FileSystem.writeText(PathTools.join(fixture.scratch, "outside.zip"), "");
-        fixture.plan.tokens.put("roms", roms);
-        SemuLaunchPlan launch = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Tetris.zip", fixture.diagnostics);
-        contract.expect(launch.ok(), "launch plan resolves: " + launch.error);
-        contract.expect(launch.argv.length > 0 && launch.argv.get(0) == PathTools.join(assets, "bin/retroarch"), "argv starts with the bundled retroarch");
-        contract.expect(launch.argv.contains("-f"), "fullscreen flag");
-        contract.expect(launch.argv.contains("--config"), "explicit config file");
-        contract.expect(launch.argv.contains("-L"), "core loader flag");
-        contract.expect(launch.argv.contains(PathTools.join(assets, "lib/retroarch/cores/gambatte_libretro.so")), "core path");
-        contract.expect(launch.argv.last() == PathTools.join(roms, "gb/Tetris.zip"), "ROM is the last argument");
-        contract.expect(launch.core == "gambatte", "core comes from the system binding");
-        contract.expect(launch.chordWindowMs == 250, "quit chord window is 250 ms");
-        bool xdg = false;
-        for entry in launch.environment { if (entry.startsWith("XDG_CONFIG_HOME=" + fixture.plan.stateRoot())) { xdg = true; } }
-        contract.expect(xdg, "XDG config home lives under the state root");
-        string cfg = PathTools.join(fixture.plan.stateRoot(), "retroarch/retroarch.cfg");
-        contract.expect(FileSystem.isFile(cfg), "profile written into the state root before launch");
-        contract.expect(FileSystem.isFile(PathTools.join(fixture.plan.stateRoot(), "retroarch/retroarch-core-options.cfg")), "core options written next to the config");
-        FileSystem.writeText(PathTools.join(assets, "lib/retroarch/cores/ppsspp_libretro.so"), "");
-        FileSystem.mkdirp(PathTools.join(roms, "dreamcast"));
-        FileSystem.writeText(PathTools.join(roms, "dreamcast/Taxi.chd"), "");
-        FileSystem.writeText(PathTools.join(assets, "bin/flycast"), "");
-        SemuLaunchPlan flycast = SemuLauncher.plan(fixture.model, fixture.plan, "flycast", "dreamcast", "", "Taxi.chd", SemuDiagnostics());
-        contract.expect(flycast.ok(), "flycast launch plan resolves: " + flycast.error);
-        contract.expect(flycast.environment.contains("SEMU_RENDER_SYSTEM_ID=dreamcast") && flycast.environment.contains("SEMU_RENDER_ASPECT=4:3"), "render_preload emits the SEMU_RENDER_* environment for flycast");
-        FileSystem.mkdirp(PathTools.join(roms, "psp"));
-        FileSystem.writeText(PathTools.join(roms, "psp/Lumines.iso"), "");
-        SemuLaunchPlan psp = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "psp", "ppsspp", "Lumines.iso", SemuDiagnostics());
-        contract.expect(psp.ok(), "psp fallback core launches: " + psp.error);
-        contract.expect(FileSystem.isDir(PathTools.join(fixture.plan.path("saves"), "retroarch")) && FileSystem.isDir(PathTools.join(fixture.plan.path("states"), "retroarch")), "a launch makes the emulator's own save and state folders in a new library: RetroArch writes none into a folder that is not there");
-        contract.expect(psp.argv.contains("--appendconfig"), "per-core overrides are appended for ppsspp");
-        string overrides = FileSystem.readText(PathTools.join(fixture.plan.stateRoot(), "retroarch/core-ppsspp.cfg"));
-        contract.contains(overrides, "video_context_driver = \"x\"", "ppsspp gets a GLX context: its GLX-built GLEW has no draw context under EGL");
-        contract.lacks(overrides, "video_driver = ", "ppsspp stays on the glcore driver the tap lives in");
-        contract.expect(!launch.argv.contains("--appendconfig"), "gambatte has no overrides");
-        string cards = PathTools.join(fixture.plan.path("saves"), "dolphin/GC");
-        FileSystem.mkdirp(cards);
-        FileSystem.writeText(PathTools.join(cards, "MemoryCardA.USA.raw"), "card");
-        FileSystem.mkdirp(PathTools.join(roms, "gc"));
-        FileSystem.writeText(PathTools.join(roms, "gc/Monkey.rvz"), "");
-        FileSystem.writeText(PathTools.join(assets, "bin/dolphin-emu"), "#!/bin/sh\n");
-        SemuLaunchPlan gc = SemuLauncher.plan(fixture.model, fixture.plan, "dolphin", "gc", "", "Monkey.rvz", SemuDiagnostics());
-        contract.expect(gc.ok(), "dolphin launches: " + gc.error);
-        string cardLink = PathTools.join(fixture.plan.stateRoot(), "dolphin/dolphin-user/GC");
-        contract.expect(FileSystem.isSymlink(cardLink) && FileSystem.readLink(cardLink) == cards && FileSystem.isFile(PathTools.join(cardLink, "MemoryCardA.USA.raw")), "Dolphin's GameCube saves are the library's own folder, linked into its state: " + FileSystem.readLink(cardLink));
-        contract.expect(FileSystem.isSymlink(PathTools.join(fixture.plan.stateRoot(), "dolphin/dolphin-user/Wii")) && FileSystem.isDir(PathTools.join(fixture.plan.path("saves"), "dolphin/Wii")) && FileSystem.isDir(PathTools.join(fixture.plan.path("states"), "dolphin")), "the Wii NAND and the save states are linked the same way, their library folders made on the first launch");
-        FileSystem.writeText(PathTools.join(cardLink, "MemoryCardB.USA.raw"), "written by the emulator");
-        contract.expect(FileSystem.isFile(PathTools.join(cards, "MemoryCardB.USA.raw")) && SemuLauncher.plan(fixture.model, fixture.plan, "dolphin", "gc", "", "Monkey.rvz", SemuDiagnostics()).ok() && FileSystem.readLink(cardLink) == cards, "what the emulator writes lands in the library, and a second launch keeps the link");
-        string strayState = PathTools.join(fixture.plan.stateRoot(), "pcsx2/config/PCSX2/memcards");
-        FileSystem.mkdirp(strayState);
-        FileSystem.writeText(PathTools.join(strayState, "Mcd001.ps2"), "a card from before the library took the saves");
-        FileSystem.mkdirp(PathTools.join(roms, "ps2"));
-        FileSystem.writeText(PathTools.join(roms, "ps2/Game.iso"), "");
-        FileSystem.writeText(PathTools.join(assets, "bin/pcsx2-qt"), "#!/bin/sh\n");
-        SemuLaunchPlan refused = SemuLauncher.plan(fixture.model, fixture.plan, "pcsx2", "ps2", "", "Game.iso", SemuDiagnostics());
-        contract.expect(!refused.ok() && refused.error.contains("semu migrate") && FileSystem.readText(PathTools.join(strayState, "Mcd001.ps2")).contains("before the library") && !FileSystem.isSymlink(strayState), "a real folder holding saves at a link's place is never replaced: the launch stops and names semu migrate: " + refused.error);
-        contract.expect(FileSystem.isFile(PathTools.join(fixture.plan.stateRoot(), "dolphin/dolphin-user/Config/Dolphin.ini")), "dolphin profile lands in its user directory");
-        SemuLaunchPlan outside = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", PathTools.join(fixture.scratch, "outside.zip"), SemuDiagnostics());
-        contract.expect(!outside.ok(), "ROM outside the system directory is rejected");
-        FileSystem.mkdirp(PathTools.join(roms, "gb/Disks.m3u"));
-        FileSystem.writeText(PathTools.join(roms, "gb/Disks.m3u/Disks.m3u"), "Disk 1.chd\n");
-        SemuLaunchPlan folder = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Disks.m3u", SemuDiagnostics());
-        contract.expect(folder.ok() && folder.argv.last() == PathTools.join(roms, "gb/Disks.m3u/Disks.m3u"), "an ES-DE directory-as-file launches the same-named file inside: " + folder.error);
-        FileSystem.mkdirp(PathTools.join(roms, "gb/Empty.zip"));
-        contract.expect(!SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Empty.zip", SemuDiagnostics()).ok(), "a directory without its same-named file is rejected");
-        SemuLaunchPlan wrongCore = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "mgba", "Tetris.zip", SemuDiagnostics());
-        contract.expect(!wrongCore.ok(), "core that the system does not bind is rejected");
-        SemuLaunchPlan wrongEmulator = SemuLauncher.plan(fixture.model, fixture.plan, "dolphin", "gb", "", "Tetris.zip", SemuDiagnostics());
-        contract.expect(!wrongEmulator.ok(), "emulator that the system does not bind is rejected");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string assets = fixture.plan.assetRoot;
+		FileSystem.mkdirp(PathTools.join(assets, "lib/retroarch/cores"));
+		FileSystem.writeText(PathTools.join(assets, "bin/retroarch"), "#!/bin/sh\n");
+		FileSystem.writeText(PathTools.join(assets, "lib/retroarch/cores/gambatte_libretro.so"), "");
+		string roms = PathTools.join(fixture.scratch, "roms");
+		FileSystem.mkdirp(PathTools.join(roms, "gb"));
+		FileSystem.writeText(PathTools.join(roms, "gb/Tetris.zip"), "");
+		FileSystem.writeText(PathTools.join(fixture.scratch, "outside.zip"), "");
+		fixture.plan.tokens.put("roms", roms);
+		SemuLaunchPlan launch = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Tetris.zip", fixture.diagnostics);
+		contract.expect(launch.ok(), "launch plan resolves: " + launch.error);
+		contract.expect(launch.argv.length > 0 && launch.argv.get(0) == PathTools.join(assets, "bin/retroarch"), "argv starts with the bundled retroarch");
+		contract.expect(launch.argv.contains("-f"), "fullscreen flag");
+		contract.expect(launch.argv.contains("--config"), "explicit config file");
+		contract.expect(launch.argv.contains("-L"), "core loader flag");
+		contract.expect(launch.argv.contains(PathTools.join(assets, "lib/retroarch/cores/gambatte_libretro.so")), "core path");
+		contract.expect(launch.argv.last() == PathTools.join(roms, "gb/Tetris.zip"), "ROM is the last argument");
+		contract.expect(launch.core == "gambatte", "core comes from the system binding");
+		contract.expect(launch.chordWindowMs == 250, "quit chord window is 250 ms");
+		bool xdg = false;
+		for entry in launch.environment { if (entry.startsWith("XDG_CONFIG_HOME=" + fixture.plan.stateRoot())) { xdg = true; } }
+		contract.expect(xdg, "XDG config home lives under the state root");
+		string cfg = PathTools.join(fixture.plan.stateRoot(), "retroarch/retroarch.cfg");
+		contract.expect(FileSystem.isFile(cfg), "profile written into the state root before launch");
+		contract.expect(FileSystem.isFile(PathTools.join(fixture.plan.stateRoot(), "retroarch/retroarch-core-options.cfg")), "core options written next to the config");
+		FileSystem.writeText(PathTools.join(assets, "lib/retroarch/cores/ppsspp_libretro.so"), "");
+		FileSystem.mkdirp(PathTools.join(roms, "dreamcast"));
+		FileSystem.writeText(PathTools.join(roms, "dreamcast/Taxi.chd"), "");
+		FileSystem.writeText(PathTools.join(assets, "bin/flycast"), "");
+		SemuLaunchPlan flycast = SemuLauncher.plan(fixture.model, fixture.plan, "flycast", "dreamcast", "", "Taxi.chd", SemuDiagnostics());
+		contract.expect(flycast.ok(), "flycast launch plan resolves: " + flycast.error);
+		contract.expect(flycast.environment.contains("SEMU_RENDER_SYSTEM_ID=dreamcast") && flycast.environment.contains("SEMU_RENDER_ASPECT=4:3"), "render_preload emits the SEMU_RENDER_* environment for flycast");
+		FileSystem.mkdirp(PathTools.join(roms, "psp"));
+		FileSystem.writeText(PathTools.join(roms, "psp/Lumines.iso"), "");
+		SemuLaunchPlan psp = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "psp", "ppsspp", "Lumines.iso", SemuDiagnostics());
+		contract.expect(psp.ok(), "psp fallback core launches: " + psp.error);
+		contract.expect(FileSystem.isDir(PathTools.join(fixture.plan.path("saves"), "retroarch")) && FileSystem.isDir(PathTools.join(fixture.plan.path("states"), "retroarch")), "a launch makes the emulator's own save and state folders in a new library: RetroArch writes none into a folder that is not there");
+		contract.expect(psp.argv.contains("--appendconfig"), "per-core overrides are appended for ppsspp");
+		string overrides = FileSystem.readText(PathTools.join(fixture.plan.stateRoot(), "retroarch/core-ppsspp.cfg"));
+		contract.contains(overrides, "video_context_driver = \"x\"", "ppsspp gets a GLX context: its GLX-built GLEW has no draw context under EGL");
+		contract.lacks(overrides, "video_driver = ", "ppsspp stays on the glcore driver the tap lives in");
+		contract.expect(!launch.argv.contains("--appendconfig"), "gambatte has no overrides");
+		string cards = PathTools.join(fixture.plan.path("saves"), "dolphin/GC");
+		FileSystem.mkdirp(cards);
+		FileSystem.writeText(PathTools.join(cards, "MemoryCardA.USA.raw"), "card");
+		FileSystem.mkdirp(PathTools.join(roms, "gc"));
+		FileSystem.writeText(PathTools.join(roms, "gc/Monkey.rvz"), "");
+		FileSystem.writeText(PathTools.join(assets, "bin/dolphin-emu"), "#!/bin/sh\n");
+		SemuLaunchPlan gc = SemuLauncher.plan(fixture.model, fixture.plan, "dolphin", "gc", "", "Monkey.rvz", SemuDiagnostics());
+		contract.expect(gc.ok(), "dolphin launches: " + gc.error);
+		string cardLink = PathTools.join(fixture.plan.stateRoot(), "dolphin/dolphin-user/GC");
+		contract.expect(FileSystem.isSymlink(cardLink) && FileSystem.readLink(cardLink) == cards && FileSystem.isFile(PathTools.join(cardLink, "MemoryCardA.USA.raw")), "Dolphin's GameCube saves are the library's own folder, linked into its state: " + FileSystem.readLink(cardLink));
+		contract.expect(FileSystem.isSymlink(PathTools.join(fixture.plan.stateRoot(), "dolphin/dolphin-user/Wii")) && FileSystem.isDir(PathTools.join(fixture.plan.path("saves"), "dolphin/Wii")) && FileSystem.isDir(PathTools.join(fixture.plan.path("states"), "dolphin")), "the Wii NAND and the save states are linked the same way, their library folders made on the first launch");
+		FileSystem.writeText(PathTools.join(cardLink, "MemoryCardB.USA.raw"), "written by the emulator");
+		contract.expect(FileSystem.isFile(PathTools.join(cards, "MemoryCardB.USA.raw")) && SemuLauncher.plan(fixture.model, fixture.plan, "dolphin", "gc", "", "Monkey.rvz", SemuDiagnostics()).ok() && FileSystem.readLink(cardLink) == cards, "what the emulator writes lands in the library, and a second launch keeps the link");
+		string strayState = PathTools.join(fixture.plan.stateRoot(), "pcsx2/config/PCSX2/memcards");
+		FileSystem.mkdirp(strayState);
+		FileSystem.writeText(PathTools.join(strayState, "Mcd001.ps2"), "a card from before the library took the saves");
+		FileSystem.mkdirp(PathTools.join(roms, "ps2"));
+		FileSystem.writeText(PathTools.join(roms, "ps2/Game.iso"), "");
+		FileSystem.writeText(PathTools.join(assets, "bin/pcsx2-qt"), "#!/bin/sh\n");
+		SemuLaunchPlan refused = SemuLauncher.plan(fixture.model, fixture.plan, "pcsx2", "ps2", "", "Game.iso", SemuDiagnostics());
+		contract.expect(!refused.ok() && refused.error.contains("semu migrate") && FileSystem.readText(PathTools.join(strayState, "Mcd001.ps2")).contains("before the library") && !FileSystem.isSymlink(strayState), "a real folder holding saves at a link's place is never replaced: the launch stops and names semu migrate: " + refused.error);
+		contract.expect(FileSystem.isFile(PathTools.join(fixture.plan.stateRoot(), "dolphin/dolphin-user/Config/Dolphin.ini")), "dolphin profile lands in its user directory");
+		SemuLaunchPlan outside = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", PathTools.join(fixture.scratch, "outside.zip"), SemuDiagnostics());
+		contract.expect(!outside.ok(), "ROM outside the system directory is rejected");
+		FileSystem.mkdirp(PathTools.join(roms, "gb/Disks.m3u"));
+		FileSystem.writeText(PathTools.join(roms, "gb/Disks.m3u/Disks.m3u"), "Disk 1.chd\n");
+		SemuLaunchPlan folder = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Disks.m3u", SemuDiagnostics());
+		contract.expect(folder.ok() && folder.argv.last() == PathTools.join(roms, "gb/Disks.m3u/Disks.m3u"), "an ES-DE directory-as-file launches the same-named file inside: " + folder.error);
+		FileSystem.mkdirp(PathTools.join(roms, "gb/Empty.zip"));
+		contract.expect(!SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Empty.zip", SemuDiagnostics()).ok(), "a directory without its same-named file is rejected");
+		SemuLaunchPlan wrongCore = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "mgba", "Tetris.zip", SemuDiagnostics());
+		contract.expect(!wrongCore.ok(), "core that the system does not bind is rejected");
+		SemuLaunchPlan wrongEmulator = SemuLauncher.plan(fixture.model, fixture.plan, "dolphin", "gb", "", "Tetris.zip", SemuDiagnostics());
+		contract.expect(!wrongEmulator.ok(), "emulator that the system does not bind is rejected");
+	}
 }
 
 class RenderingContract {
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string assets = fixture.plan.assetRoot;
-        SemuSystem gb = fixture.systemOf("gb");
-        Vector<string> bare = SemuRenderEnvironment.compile(fixture.plan, gb, "retroarch", "/state/retroarch", fixture.diagnostics);
-        contract.expect(bare.contains("SEMU_RENDER_SYSTEM_ID=gb"), "renderer knows the system");
-        contract.expect(bare.contains("SEMU_RENDER_SURFACE_COUNT=1"), "gb has one surface");
-        contract.expect(bare.contains("SEMU_RENDER_SURFACE_0_NATIVE=160x144"), "gb native size");
-        contract.expect(bare.contains("SEMU_RENDER_ASPECT=10:9"), "gb aspect");
-        contract.expect(bare.contains("SEMU_RENDER_SHADERS=0"), "without a bundled preset the shader passes through");
-        FileSystem.mkdirp(PathTools.join(assets, "share/libretro/shaders/semu/gb"));
-        FileSystem.writeText(PathTools.join(assets, "share/libretro/shaders/semu/gb/screen.slangp"), "#reference x\n");
-        FileSystem.mkdirp(PathTools.join(assets, "share/semu/assets/bezels/gb"));
-        FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/gb/dmg-shell.png"), "png");
-        FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/gb/dmg-glass.png"), "png");
-        SemuSystem nes = fixture.systemOf("nes");
-        Vector<string> nesBare = SemuRenderEnvironment.compile(fixture.plan, nes, "retroarch", "/state/retroarch", fixture.diagnostics);
-        bool artFromRepository = false;
-        for entry in nesBare { if (entry.startsWith("SEMU_RENDER_ART=" + fixture.plan.configRoot)) { artFromRepository = true; } }
-        contract.expect(!artFromRepository && !FileSystem.isFile(PathTools.join(fixture.plan.configRoot, "assets/bezels/tv/soqueroeu/nes.png")), "the night-lit scene is baked into the bundle, never served from the repository");
-        FileSystem.mkdirp(PathTools.join(assets, "share/semu/assets/bezels/tv/soqueroeu"));
-        FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/tv/soqueroeu/nes.png"), "png");
-        FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/tv/tube-reflection.png"), "png");
-        Vector<string> nesTv = SemuRenderEnvironment.compile(fixture.plan, nes, "retroarch", "/state/retroarch", fixture.diagnostics);
-        contract.expect(nesTv.contains("SEMU_RENDER_BEZELS=1") && nesTv.contains("SEMU_RENDER_BEZEL_ID=tv-soqueroeu-nes") && nesTv.contains("SEMU_RENDER_LAYOUT=fixed"), "the NES default bezel is the living-room TV package");
-        bool nesLook = false;
-        bool nesTube = false;
-        for entry in nesTv {
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_LOOK=1,0.006")) { nesLook = true; }  // rounded tube, radius 8.9px of 1419
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0=0.242969,0.0939815,0.514323,0.656944")) { nesTube = true; }  // 933,203,1975,1419 of 3840x2160
-        }
-        contract.expect(nesLook && nesTube, "the measured NES tube and its look reach the compositor per screen");
-        bool nesImage = false;
-        bool nesRing = false;
-        bool nesReflect = false;
-        for entry in nesTv {
-            if (entry == "SEMU_RENDER_SCREEN_0_REFLECT=0.4,0.95,1") { nesReflect = true; }  // every mirror at the TVs' 0.4 (M15 item 8, edited over HSM_REFLECT_GLOBAL_AMOUNT 50); BLUR_MAX 95, FADE_AMOUNT 100
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_IMAGE=0.275781,0.123148,0.448437,0.597685")) { nesImage = true; }  // 1059,266,1722,1291: HSM_NON_INTEGER_SCALE 59.77 at 4:3, POSITION_Y 78
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_RING=0.273698,0.119444,0.452604,0.605093,0.246354,0.099537,0.507292,0.644907,") && entry.endsWith(",0.0901961,0.0941176,0.0980392,1,0")) { nesRing = true; }  // black edge to bezel edge, bezel color #171819, no lit chamfer (M16 item 10: it read as a light bar)
-        }
-        contract.expect(nesImage && nesRing, "the NES picture and bezel ring follow Soqueroeu's preset");
-        contract.expect(nesReflect, "the NES ring reflection is the TVs' 0.4, its blur and fade the preset's");
-        bool compositorDir = false;
-        for entry in nesTv { if (entry.startsWith("SEMU_RENDER_COMPOSITOR_DIR=") && entry.endsWith("/config/render")) { compositorDir = true; } }
-        contract.expect(compositorDir && FileSystem.isFile(PathTools.join(fixture.project, "config/render/compositor.frag")) && FileSystem.isFile(PathTools.join(fixture.project, "config/render/compositor.vert")), "the compositor shader is data under config/render and the launch points the renderer at it");
-        FileSystem.mkdirp(PathTools.join(assets, "share/libretro/shaders/semu/nes"));
-        FileSystem.writeText(PathTools.join(assets, "share/libretro/shaders/semu/nes/gdv-ntsc.slangp"), "#reference x\n");  // the default variant's screen (M16: GDV-NTSC)
-        Vector<string> nesFull = SemuRenderEnvironment.compile(fixture.plan, nes, "retroarch", "/state/retroarch", fixture.diagnostics);
-        contract.expect(nesFull.contains("SEMU_RENDER_SHADERS=1") && nesFull.contains("SEMU_RENDER_SHADER_PRESET=" + assets + "/share/libretro/shaders/semu/nes/gdv-ntsc.slangp"), "a shader manifest selects its default variant's screen preset");
-        Vector<string> full = SemuRenderEnvironment.compile(fixture.plan, gb, "retroarch", "/state/retroarch", fixture.diagnostics);
-        contract.expect(full.contains("SEMU_RENDER_SHADERS=1") && full.contains("SEMU_RENDER_BEZELS=1"), "assets present enables shaders and bezels");
-        contract.expect(full.contains("SEMU_RENDER_SHADER_PRESET=" + assets + "/share/libretro/shaders/semu/gb/screen.slangp"), "shader preset path");
-        contract.expect(full.contains("SEMU_RENDER_ART=" + assets + "/share/semu/assets/bezels/gb/dmg-shell.png"), "bezel art path");
-        bool dmgPlate = false;
-        for entry in full { if (entry.startsWith("SEMU_RENDER_BACKGROUND=")) { dmgPlate = true; } }
-        contract.expect(!dmgPlate && SemuJson.textAt(SemuBezelPackage.load(fixture.plan, "gb-dmg-shell"), "background").isEmpty(), "the DMG shell names no background plate: pure black around it");
-        bool screenGlass = false;
-        for entry in full { if (entry.startsWith("SEMU_RENDER_SCREEN_0_GLASS=")) { screenGlass = true; } }
-        contract.expect(!screenGlass, "the DMG lens is a layer, never the picture's glass texture, which would shrink the whole lens into the game");
-        bool hole = false;
-        bool surround = false;
-        for entry in full {
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0=0.1875,0.213737,0.625,0.268029")) { hole = true; }  // 645,1307,2150,1639 of 3440x6115
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_SURROUND=0.227451,0.227451,0.25098")) { surround = true; }  // #3a3a40: the plate under Duimon's tinted lens
-        }
-        contract.expect(hole, "the measured lens rectangle");
-        contract.expect(surround, "the DMG surround sampled under the lens");
-        bool dmgImage = false;
-        bool dmgRing = false;
-        for entry in full {
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_IMAGE=0.294186,0.247261,0.411628,0.208504")) { dmgImage = true; }  // 1012,1512,1416,1275 of 3440x6115: Duimon's 1.11 LCD placement
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_RING=0.294186,0.247261,0.411628,0.208504,0.28314,0.240883,0.433721,0.221259,") && entry.endsWith(",1,0")) { dmgRing = true; }  // black edge 0: the ring starts at the picture; a flat printed mask, no chamfer
-        }
-        contract.expect(dmgImage && dmgRing, "the DMG picture and its drawn bezel come from the upstream preset");
-        SemuDiagnostics diagnostics = SemuDiagnostics();
-        SemuPlan off = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"crt_shaders\":false,\"bezels\":false}}", diagnostics);
-        Vector<string> disabled = SemuRenderEnvironment.compile(off, gb, "retroarch", "/state/retroarch", diagnostics);
-        contract.expect(disabled.contains("SEMU_RENDER_SHADERS=0") && disabled.contains("SEMU_RENDER_BEZELS=0"), "settings can disable shaders and bezels");
-        SemuSystem nds = fixture.systemOf("nds");
-        Vector<string> dual = SemuRenderEnvironment.compile(fixture.plan, nds, "retroarch", "/state/retroarch", fixture.diagnostics);
-        contract.expect(dual.contains("SEMU_RENDER_SURFACE_COUNT=2"), "nds has two surfaces");
-        contract.expect(dual.contains("SEMU_RENDER_BEZELS=1") && dual.contains("SEMU_RENDER_LAYOUT=fixed") && dual.contains("SEMU_RENDER_BEZEL_ID=nds-shell"), "the DS default is the Duimon shell");
-        bool shellRing = false;
-        bool shellFrame = false;
-        for entry in dual {
-            if (entry.startsWith("SEMU_RENDER_SCREEN_0_RING=0.0333333,0.161111,0.442708,0.591667,0.0190104,0.137963,0.471354,0.637963,")) { shellRing = true; }  // Duimon's DS bezel around the left screen
-            if (entry.startsWith("SEMU_RENDER_FRAME=")) { shellFrame = true; }
-        }
-        contract.expect(shellRing && !shellFrame, "the shell draws Duimon's bezel ring, not a frame");
-        int layerCount = 0;
-        bool deviceBelow = false;
-        bool topAbove = false;
-        bool coverBackground = false;
-        for entry in dual {
-            if (entry.startsWith("SEMU_RENDER_LAYER_COUNT=")) { layerCount = Strings.toInt(entry.substring(24, entry.length - 24)); }
-            if (entry.startsWith("SEMU_RENDER_LAYER_") && entry.contains("/NDS.png|0,0,1,1|0|0|")) { deviceBelow = true; }
-            if (entry.startsWith("SEMU_RENDER_LAYER_") && entry.contains("/NDS_Top.png|0,0,1,1|1|0|")) { topAbove = true; }
-            if (entry.startsWith("SEMU_RENDER_LAYER_") && (entry.contains("Canvas_Background") || entry.contains("/background.jpg|"))) { coverBackground = true; }
-        }
-        if (layerCount > 0) {
-            contract.expect(deviceBelow && topAbove && !coverBackground, "the DS layer stack reaches the compositor: the face under the screens, the top plate over them, and no Duimon backdrop, so black shows around the shell");
-            contract.expect(dual.contains("SEMU_RENDER_CANVAS=3840,2160"), "the layer canvas is the DS face's own pixel grid");
-        } else { contract.skip("layer stack", "the upstream layers resolve nowhere (no bundle layers, no bezel tree)"); }
-        SemuPlan computed = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"main_right\"}}}}", diagnostics);
-        Vector<string> computedEnv = SemuRenderEnvironment.compile(computed, nds, "retroarch", "/state/retroarch", diagnostics);
-        contract.expect(computedEnv.contains("SEMU_RENDER_BEZELS=1") && computedEnv.contains("SEMU_RENDER_LAYOUT=main_right") && computedEnv.contains("SEMU_RENDER_BEZEL_ID=dual-main-right"), "the computed main-right layout is an alternate that needs no plate");
-        bool dressed = false;
-        for entry in computedEnv { if (entry.startsWith("SEMU_RENDER_FRAME=") || entry.startsWith("SEMU_RENDER_BACKGROUND=")) { dressed = true; } }  // the computed layouts draw plain square screens
-        contract.expect(!dressed, "computed layouts draw plain square screens on black: no rounded frame, no background plate");
-        Vector<string> rounded = [];
-        for packageId in SemuModel.sortedEntries(PathTools.join(fixture.plan.configRoot, "bezels")) {
-            JSONValue drawnFrame = SemuJson.get(SemuBezelPackage.load(fixture.plan, packageId), "frame");
-            if (drawnFrame.isObject() && drawnFrame.has("radius")) { rounded.push(packageId); }
-        }
-        contract.expect(rounded.isEmpty(), "no package gives its drawn frame a radius: nothing reads one, the frame rounds with its opening: " + Strings.join(rounded, ", "));
-        SemuPlan shell = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"shell\"}}}}", diagnostics);
-        Vector<string> shellEnv = SemuRenderEnvironment.compile(shell, nds, "retroarch", "/state/retroarch", diagnostics);
-        contract.expect(shellEnv.contains("SEMU_RENDER_BEZEL_ID=nds-shell") && shellEnv.contains("SEMU_RENDER_LAYOUT=fixed") && shellEnv.contains("SEMU_RENDER_SCREEN_1=0.509635,0.137963,0.471354,0.637963"), "the DS shell alternate is a fixed package with two computed openings");  // 1957,298,1810,1378: the right screen's bezel edge
-        contract.expect(fixture.diagnostics.ok(), "rendering emitter has no diagnostics: " + fixture.diagnostics.render());
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string assets = fixture.plan.assetRoot;
+		SemuSystem gb = fixture.systemOf("gb");
+		Vector<string> bare = SemuRenderEnvironment.compile(fixture.plan, gb, "retroarch", "/state/retroarch", fixture.diagnostics);
+		contract.expect(bare.contains("SEMU_RENDER_SYSTEM_ID=gb"), "renderer knows the system");
+		contract.expect(bare.contains("SEMU_RENDER_SURFACE_COUNT=1"), "gb has one surface");
+		contract.expect(bare.contains("SEMU_RENDER_SURFACE_0_NATIVE=160x144"), "gb native size");
+		contract.expect(bare.contains("SEMU_RENDER_ASPECT=10:9"), "gb aspect");
+		contract.expect(bare.contains("SEMU_RENDER_SHADERS=0"), "without a bundled preset the shader passes through");
+		FileSystem.mkdirp(PathTools.join(assets, "share/libretro/shaders/semu/gb"));
+		FileSystem.writeText(PathTools.join(assets, "share/libretro/shaders/semu/gb/screen.slangp"), "#reference x\n");
+		FileSystem.mkdirp(PathTools.join(assets, "share/semu/assets/bezels/gb"));
+		FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/gb/dmg-shell.png"), "png");
+		FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/gb/dmg-glass.png"), "png");
+		SemuSystem nes = fixture.systemOf("nes");
+		Vector<string> nesBare = SemuRenderEnvironment.compile(fixture.plan, nes, "retroarch", "/state/retroarch", fixture.diagnostics);
+		bool artFromRepository = false;
+		for entry in nesBare { if (entry.startsWith("SEMU_RENDER_ART=" + fixture.plan.configRoot)) { artFromRepository = true; } }
+		contract.expect(!artFromRepository && !FileSystem.isFile(PathTools.join(fixture.plan.configRoot, "assets/bezels/tv/soqueroeu/nes.png")), "the night-lit scene is baked into the bundle, never served from the repository");
+		FileSystem.mkdirp(PathTools.join(assets, "share/semu/assets/bezels/tv/soqueroeu"));
+		FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/tv/soqueroeu/nes.png"), "png");
+		FileSystem.writeText(PathTools.join(assets, "share/semu/assets/bezels/tv/tube-reflection.png"), "png");
+		Vector<string> nesTv = SemuRenderEnvironment.compile(fixture.plan, nes, "retroarch", "/state/retroarch", fixture.diagnostics);
+		contract.expect(nesTv.contains("SEMU_RENDER_BEZELS=1") && nesTv.contains("SEMU_RENDER_BEZEL_ID=tv-soqueroeu-nes") && nesTv.contains("SEMU_RENDER_LAYOUT=fixed"), "the NES default bezel is the living-room TV package");
+		bool nesLook = false;
+		bool nesTube = false;
+		for entry in nesTv {
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_LOOK=1,0.006")) { nesLook = true; }  // rounded tube, radius 8.9px of 1419
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0=0.242969,0.0939815,0.514323,0.656944")) { nesTube = true; }  // 933,203,1975,1419 of 3840x2160
+		}
+		contract.expect(nesLook && nesTube, "the measured NES tube and its look reach the compositor per screen");
+		bool nesImage = false;
+		bool nesRing = false;
+		bool nesReflect = false;
+		for entry in nesTv {
+			if (entry == "SEMU_RENDER_SCREEN_0_REFLECT=0.4,0.95,1") { nesReflect = true; }  // every mirror at the TVs' 0.4 (M15 item 8, edited over HSM_REFLECT_GLOBAL_AMOUNT 50); BLUR_MAX 95, FADE_AMOUNT 100
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_IMAGE=0.275781,0.123148,0.448437,0.597685")) { nesImage = true; }  // 1059,266,1722,1291: HSM_NON_INTEGER_SCALE 59.77 at 4:3, POSITION_Y 78
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_RING=0.273698,0.119444,0.452604,0.605093,0.246354,0.099537,0.507292,0.644907,") && entry.endsWith(",0.0901961,0.0941176,0.0980392,1,0")) { nesRing = true; }  // black edge to bezel edge, bezel color #171819, no lit chamfer (M16 item 10: it read as a light bar)
+		}
+		contract.expect(nesImage && nesRing, "the NES picture and bezel ring follow Soqueroeu's preset");
+		contract.expect(nesReflect, "the NES ring reflection is the TVs' 0.4, its blur and fade the preset's");
+		bool compositorDir = false;
+		for entry in nesTv { if (entry.startsWith("SEMU_RENDER_COMPOSITOR_DIR=") && entry.endsWith("/config/render")) { compositorDir = true; } }
+		contract.expect(compositorDir && FileSystem.isFile(PathTools.join(fixture.project, "config/render/compositor.frag")) && FileSystem.isFile(PathTools.join(fixture.project, "config/render/compositor.vert")), "the compositor shader is data under config/render and the launch points the renderer at it");
+		FileSystem.mkdirp(PathTools.join(assets, "share/libretro/shaders/semu/nes"));
+		FileSystem.writeText(PathTools.join(assets, "share/libretro/shaders/semu/nes/gdv-ntsc.slangp"), "#reference x\n");  // the default variant's screen (M16: GDV-NTSC)
+		Vector<string> nesFull = SemuRenderEnvironment.compile(fixture.plan, nes, "retroarch", "/state/retroarch", fixture.diagnostics);
+		contract.expect(nesFull.contains("SEMU_RENDER_SHADERS=1") && nesFull.contains("SEMU_RENDER_SHADER_PRESET=" + assets + "/share/libretro/shaders/semu/nes/gdv-ntsc.slangp"), "a shader manifest selects its default variant's screen preset");
+		Vector<string> full = SemuRenderEnvironment.compile(fixture.plan, gb, "retroarch", "/state/retroarch", fixture.diagnostics);
+		contract.expect(full.contains("SEMU_RENDER_SHADERS=1") && full.contains("SEMU_RENDER_BEZELS=1"), "assets present enables shaders and bezels");
+		contract.expect(full.contains("SEMU_RENDER_SHADER_PRESET=" + assets + "/share/libretro/shaders/semu/gb/screen.slangp"), "shader preset path");
+		contract.expect(full.contains("SEMU_RENDER_ART=" + assets + "/share/semu/assets/bezels/gb/dmg-shell.png"), "bezel art path");
+		bool dmgPlate = false;
+		for entry in full { if (entry.startsWith("SEMU_RENDER_BACKGROUND=")) { dmgPlate = true; } }
+		contract.expect(!dmgPlate && SemuJson.textAt(SemuBezelPackage.load(fixture.plan, "gb-dmg-shell"), "background").isEmpty(), "the DMG shell names no background plate: pure black around it");
+		bool screenGlass = false;
+		for entry in full { if (entry.startsWith("SEMU_RENDER_SCREEN_0_GLASS=")) { screenGlass = true; } }
+		contract.expect(!screenGlass, "the DMG lens is a layer, never the picture's glass texture, which would shrink the whole lens into the game");
+		bool hole = false;
+		bool surround = false;
+		for entry in full {
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0=0.1875,0.213737,0.625,0.268029")) { hole = true; }  // 645,1307,2150,1639 of 3440x6115
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_SURROUND=0.227451,0.227451,0.25098")) { surround = true; }  // #3a3a40: the plate under Duimon's tinted lens
+		}
+		contract.expect(hole, "the measured lens rectangle");
+		contract.expect(surround, "the DMG surround sampled under the lens");
+		bool dmgImage = false;
+		bool dmgRing = false;
+		for entry in full {
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_IMAGE=0.294186,0.247261,0.411628,0.208504")) { dmgImage = true; }  // 1012,1512,1416,1275 of 3440x6115: Duimon's 1.11 LCD placement
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_RING=0.294186,0.247261,0.411628,0.208504,0.28314,0.240883,0.433721,0.221259,") && entry.endsWith(",1,0")) { dmgRing = true; }  // black edge 0: the ring starts at the picture; a flat printed mask, no chamfer
+		}
+		contract.expect(dmgImage && dmgRing, "the DMG picture and its drawn bezel come from the upstream preset");
+		SemuDiagnostics diagnostics = SemuDiagnostics();
+		SemuPlan off = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"crt_shaders\":false,\"bezels\":false}}", diagnostics);
+		Vector<string> disabled = SemuRenderEnvironment.compile(off, gb, "retroarch", "/state/retroarch", diagnostics);
+		contract.expect(disabled.contains("SEMU_RENDER_SHADERS=0") && disabled.contains("SEMU_RENDER_BEZELS=0"), "settings can disable shaders and bezels");
+		SemuSystem nds = fixture.systemOf("nds");
+		Vector<string> dual = SemuRenderEnvironment.compile(fixture.plan, nds, "retroarch", "/state/retroarch", fixture.diagnostics);
+		contract.expect(dual.contains("SEMU_RENDER_SURFACE_COUNT=2"), "nds has two surfaces");
+		contract.expect(dual.contains("SEMU_RENDER_BEZELS=1") && dual.contains("SEMU_RENDER_LAYOUT=fixed") && dual.contains("SEMU_RENDER_BEZEL_ID=nds-shell"), "the DS default is the Duimon shell");
+		bool shellRing = false;
+		bool shellFrame = false;
+		for entry in dual {
+			if (entry.startsWith("SEMU_RENDER_SCREEN_0_RING=0.0333333,0.161111,0.442708,0.591667,0.0190104,0.137963,0.471354,0.637963,")) { shellRing = true; }  // Duimon's DS bezel around the left screen
+			if (entry.startsWith("SEMU_RENDER_FRAME=")) { shellFrame = true; }
+		}
+		contract.expect(shellRing && !shellFrame, "the shell draws Duimon's bezel ring, not a frame");
+		int layerCount = 0;
+		bool deviceBelow = false;
+		bool topAbove = false;
+		bool coverBackground = false;
+		for entry in dual {
+			if (entry.startsWith("SEMU_RENDER_LAYER_COUNT=")) { layerCount = Strings.toInt(entry.substring(24, entry.length - 24)); }
+			if (entry.startsWith("SEMU_RENDER_LAYER_") && entry.contains("/NDS.png|0,0,1,1|0|0|")) { deviceBelow = true; }
+			if (entry.startsWith("SEMU_RENDER_LAYER_") && entry.contains("/NDS_Top.png|0,0,1,1|1|0|")) { topAbove = true; }
+			if (entry.startsWith("SEMU_RENDER_LAYER_") && (entry.contains("Canvas_Background") || entry.contains("/background.jpg|"))) { coverBackground = true; }
+		}
+		if (layerCount > 0) {
+			contract.expect(deviceBelow && topAbove && !coverBackground, "the DS layer stack reaches the compositor: the face under the screens, the top plate over them, and no Duimon backdrop, so black shows around the shell");
+			contract.expect(dual.contains("SEMU_RENDER_CANVAS=3840,2160"), "the layer canvas is the DS face's own pixel grid");
+		} else { contract.skip("layer stack", "the upstream layers resolve nowhere (no bundle layers, no bezel tree)"); }
+		SemuPlan computed = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"main_right\"}}}}", diagnostics);
+		Vector<string> computedEnv = SemuRenderEnvironment.compile(computed, nds, "retroarch", "/state/retroarch", diagnostics);
+		contract.expect(computedEnv.contains("SEMU_RENDER_BEZELS=1") && computedEnv.contains("SEMU_RENDER_LAYOUT=main_right") && computedEnv.contains("SEMU_RENDER_BEZEL_ID=dual-main-right"), "the computed main-right layout is an alternate that needs no plate");
+		bool dressed = false;
+		for entry in computedEnv { if (entry.startsWith("SEMU_RENDER_FRAME=") || entry.startsWith("SEMU_RENDER_BACKGROUND=")) { dressed = true; } }  // the computed layouts draw plain square screens
+		contract.expect(!dressed, "computed layouts draw plain square screens on black: no rounded frame, no background plate");
+		Vector<string> rounded = [];
+		for packageId in SemuModel.sortedEntries(PathTools.join(fixture.plan.configRoot, "bezels")) {
+			JSONValue drawnFrame = SemuJson.get(SemuBezelPackage.load(fixture.plan, packageId), "frame");
+			if (drawnFrame.isObject() && drawnFrame.has("radius")) { rounded.push(packageId); }
+		}
+		contract.expect(rounded.isEmpty(), "no package gives its drawn frame a radius: nothing reads one, the frame rounds with its opening: " + Strings.join(rounded, ", "));
+		SemuPlan shell = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"nds\":{\"bezel_variant\":\"shell\"}}}}", diagnostics);
+		Vector<string> shellEnv = SemuRenderEnvironment.compile(shell, nds, "retroarch", "/state/retroarch", diagnostics);
+		contract.expect(shellEnv.contains("SEMU_RENDER_BEZEL_ID=nds-shell") && shellEnv.contains("SEMU_RENDER_LAYOUT=fixed") && shellEnv.contains("SEMU_RENDER_SCREEN_1=0.509635,0.137963,0.471354,0.637963"), "the DS shell alternate is a fixed package with two computed openings");  // 1957,298,1810,1378: the right screen's bezel edge
+		contract.expect(fixture.diagnostics.ok(), "rendering emitter has no diagnostics: " + fixture.diagnostics.render());
+	}
 }
 
 class ShaderPipelineContract {  // screen presets: native-size passes before the last, text matching its pin
-    class string pipelineText(JSONValue manifest, string logical) {  // byte for byte what shaders.nix emitPipeline writes
-        JSONValue recipe = manifest.get("assets").get(logical);
-        string relative = "semu/" + logical.substring(15, logical.length - 15);
-        string climb = "";
-        for (int index = 0; index < relative.length; index++) { if (relative.charAt(index) == '/') { climb = climb + "../"; } }
-        JSONValue passes = recipe.get("passes");
-        string text = f"shaders = \"{passes.length}\"\n\n";
-        for (int index = 0; index < passes.length; index++) {
-            JSONValue pass = passes.at(index);
-            string stage = SemuJson.textAt(manifest, "trees." + SemuJson.textAt(pass, "tree") + ".stage");
-            text = text + f"shader{index} = \"{climb}{stage}/{SemuJson.textAt(pass, "path")}\"\n";
-            text = text + f"filter_linear{index} = \"{SemuJson.boolAt(pass, "filter_linear", false) ? "true" : "false"}\"\n";
-            if (pass.has("scale_type")) { text = text + f"scale_type{index} = \"{SemuJson.textAt(pass, "scale_type")}\"\n"; }
-            if (pass.has("scale")) { text = text + f"scale{index} = \"{SemuRenderEnvironment.number(pass.get("scale"))}\"\n"; }
-        }
-        text = text + "\n";
-        JSONValue parameters = recipe.get("params");
-        if (parameters != null && parameters.isObject()) {
-            for name in parameters.keys().sorted() { text = text + name + " = \"" + SemuRenderEnvironment.number(parameters.get(name)) + "\"\n"; }
-        }
-        return text;
-    }
+	class string pipelineText(JSONValue manifest, string logical) {  // byte for byte what shaders.nix emitPipeline writes
+		JSONValue recipe = manifest.get("assets").get(logical);
+		string relative = "semu/" + logical.substring(15, logical.length - 15);
+		string climb = "";
+		for (int index = 0; index < relative.length; index++) { if (relative.charAt(index) == '/') { climb = climb + "../"; } }
+		JSONValue passes = recipe.get("passes");
+		string text = f"shaders = \"{passes.length}\"\n\n";
+		for (int index = 0; index < passes.length; index++) {
+			JSONValue pass = passes.at(index);
+			string stage = SemuJson.textAt(manifest, "trees." + SemuJson.textAt(pass, "tree") + ".stage");
+			text = text + f"shader{index} = \"{climb}{stage}/{SemuJson.textAt(pass, "path")}\"\n";
+			text = text + f"filter_linear{index} = \"{SemuJson.boolAt(pass, "filter_linear", false) ? "true" : "false"}\"\n";
+			if (pass.has("scale_type")) { text = text + f"scale_type{index} = \"{SemuJson.textAt(pass, "scale_type")}\"\n"; }
+			if (pass.has("scale")) { text = text + f"scale{index} = \"{SemuRenderEnvironment.number(pass.get("scale"))}\"\n"; }
+		}
+		text = text + "\n";
+		JSONValue parameters = recipe.get("params");
+		if (parameters != null && parameters.isObject()) {
+			for name in parameters.keys().sorted() { text = text + name + " = \"" + SemuRenderEnvironment.number(parameters.get(name)) + "\"\n"; }
+		}
+		return text;
+	}
 
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("steam-deck");
-        JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
-        JSONValue assets = manifest.get("assets");
-        string path = PathTools.join(fixture.scratch, "preset.slangp");
-        int pipelines = 0;
-        for logical in assets.keys().sorted() {
-            JSONValue recipe = assets.get(logical);
-            string type = SemuJson.textAt(recipe, "type");
-            if (type != "slang_pipeline" && type != "slang_wrapper") { continue; }
-            if (type == "slang_pipeline") {
-                pipelines++;
-                JSONValue passes = recipe.get("passes");
-                for (int index = 0; index + 1 < passes.length; index++) {  // lcd-grid-v2 takes its LCD cell from SourceSize
-                    JSONValue pass = passes.at(index);
-                    contract.expect(SemuJson.textAt(pass, "scale_type") == "source" && SemuJson.intAt(pass, "scale", 0) == 1 && !SemuJson.boolAt(pass, "filter_linear", true), logical + f": pass {index} stays at the native surface, unfiltered, so the last pass sees game pixels");
-                }
-            }
-            string text = type == "slang_pipeline" ? ShaderPipelineContract.pipelineText(manifest, logical) : GameBoySpecFiles.wrapperText(manifest, logical);
-            contract.expect(FileSystem.writeText(path, text) && GameBoySpecFiles.sha256(path) == SemuJson.textAt(recipe, "output.sha256"), logical + ": the emitted preset text hashes to its pinned output");
-        }
-        contract.expect(pipelines > 0, f"the multi-pass screen presets were checked: {pipelines}");
-        JSONValue pspPasses = SemuJson.get(assets.get("assets/shaders/psp/screen.slangp"), "passes");
-        bool oneSided = pspPasses.isArray() && pspPasses.length > 0 && SemuJson.textAt(pspPasses.at(pspPasses.length - 1), "path") == "handheld/shaders/lcd3x.slang";
-        contract.expect(oneSided, "the PSP grid ends in lcd3x: lcd1x_psp's quarter-pixel phase samples sine zeros at 2x and draws no grid");
-        contract.expect(GameBoySpecJson.number(assets.get("assets/shaders/nds/top.slangp"), "params.BRIGHTEN_LCD") >= 12.0, "the DS grid stays shallow: the shell fits both screens at a fractional scale, where a deep grid beats into bands");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("steam-deck");
+		JSONValue manifest = SemuJson.readFile(PathTools.join(fixture.project, "config/assets/shaders.json"));
+		JSONValue assets = manifest.get("assets");
+		string path = PathTools.join(fixture.scratch, "preset.slangp");
+		int pipelines = 0;
+		for logical in assets.keys().sorted() {
+			JSONValue recipe = assets.get(logical);
+			string type = SemuJson.textAt(recipe, "type");
+			if (type != "slang_pipeline" && type != "slang_wrapper") { continue; }
+			if (type == "slang_pipeline") {
+				pipelines++;
+				JSONValue passes = recipe.get("passes");
+				for (int index = 0; index + 1 < passes.length; index++) {  // lcd-grid-v2 takes its LCD cell from SourceSize
+					JSONValue pass = passes.at(index);
+					contract.expect(SemuJson.textAt(pass, "scale_type") == "source" && SemuJson.intAt(pass, "scale", 0) == 1 && !SemuJson.boolAt(pass, "filter_linear", true), logical + f": pass {index} stays at the native surface, unfiltered, so the last pass sees game pixels");
+				}
+			}
+			string text = type == "slang_pipeline" ? ShaderPipelineContract.pipelineText(manifest, logical) : GameBoySpecFiles.wrapperText(manifest, logical);
+			contract.expect(FileSystem.writeText(path, text) && GameBoySpecFiles.sha256(path) == SemuJson.textAt(recipe, "output.sha256"), logical + ": the emitted preset text hashes to its pinned output");
+		}
+		contract.expect(pipelines > 0, f"the multi-pass screen presets were checked: {pipelines}");
+		JSONValue pspPasses = SemuJson.get(assets.get("assets/shaders/psp/screen.slangp"), "passes");
+		bool oneSided = pspPasses.isArray() && pspPasses.length > 0 && SemuJson.textAt(pspPasses.at(pspPasses.length - 1), "path") == "handheld/shaders/lcd3x.slang";
+		contract.expect(oneSided, "the PSP grid ends in lcd3x: lcd1x_psp's quarter-pixel phase samples sine zeros at 2x and draws no grid");
+		contract.expect(GameBoySpecJson.number(assets.get("assets/shaders/nds/top.slangp"), "params.BRIGHTEN_LCD") >= 12.0, "the DS grid stays shallow: the shell fits both screens at a fractional scale, where a deep grid beats into bands");
+	}
 }
 
 class BezelPackageContract {  // every calibrated package: the picture sits inside its opening at the system's aspect
-    class double aspectOf(JSONValue rect) {
-        double w = SemuJson.intAt(rect, "w", 0);
-        double h = SemuJson.intAt(rect, "h", 0);
-        return h > 0.0 ? w / h : 0.0;
-    }
+	class double aspectOf(JSONValue rect) {
+		double w = SemuJson.intAt(rect, "w", 0);
+		double h = SemuJson.intAt(rect, "h", 0);
+		return h > 0.0 ? w / h : 0.0;
+	}
 
-    class bool inside(JSONValue image, JSONValue tube) {
-        int ix = SemuJson.intAt(image, "x", -1);
-        int iy = SemuJson.intAt(image, "y", -1);
-        int tx = SemuJson.intAt(tube, "x", 0);
-        int ty = SemuJson.intAt(tube, "y", 0);
-        return ix >= tx && iy >= ty && ix + SemuJson.intAt(image, "w", 0) <= tx + SemuJson.intAt(tube, "w", 0) && iy + SemuJson.intAt(image, "h", 0) <= ty + SemuJson.intAt(tube, "h", 0);
-    }
+	class bool inside(JSONValue image, JSONValue tube) {
+		int ix = SemuJson.intAt(image, "x", -1);
+		int iy = SemuJson.intAt(image, "y", -1);
+		int tx = SemuJson.intAt(tube, "x", 0);
+		int ty = SemuJson.intAt(tube, "y", 0);
+		return ix >= tx && iy >= ty && ix + SemuJson.intAt(image, "w", 0) <= tx + SemuJson.intAt(tube, "w", 0) && iy + SemuJson.intAt(image, "h", 0) <= ty + SemuJson.intAt(tube, "h", 0);
+	}
 
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        int calibrated = 0;
-        for id in fixture.model.systemIds() {
-            SemuSystem system = fixture.systemOf(id);
-            JSONValue? variants = system.bezels == null ? null : system.bezels.get("variants");
-            if (variants == null || !variants.isArray()) { continue; }
-            JSONValue display = system.definition.get("display");
-            JSONValue screens = display.get("screens");
-            for (int index = 0; index < variants.length; index++) {
-                JSONValue variant = variants.at(index);
-                JSONValue package = SemuBezelPackage.load(fixture.plan, SemuJson.textAt(variant, "bezel"));
-                if (!package.isObject()) { continue; }
-                for (int screenIndex = 0; screenIndex < screens.length; screenIndex++) {
-                    JSONValue native = screens.at(screenIndex).get("native");
-                    JSONValue screen = SemuBezelPackage.screen(package, screens.length == 1 ? "main" : SemuJson.textAt(screens.at(screenIndex), "id"));
-                    JSONValue? image = screen.isObject() ? screen.get("image") : null;
-                    string where = SemuJson.textAt(package, "id") + "/" + SemuJson.textAt(screen, "id");
-                    bool derived = package.has("upstream") || !SemuJson.textAt(package, "geometry_from").isEmpty();
-                    if (image == null || !image.isObject()) { contract.expect(!derived, where + ": an upstream or recolour package carries a picture rectangle"); continue; }
-                    calibrated++;
-                    contract.expect(BezelPackageContract.inside(screen.get("image"), screen.get("tube")), where + ": the picture sits inside the opening");
-                    double declared = BezelPackageContract.aspectOf(native);
-                    if (screens.length == 1) {
-                        JSONValue aspect = display.get("aspect");
-                        if (aspect != null && aspect.isObject()) { declared = BezelPackageContract.aspectOf(aspect); }
-                        double drawn = BezelPreview.outputAspect(system.definition, SemuJson.textAt(variant, "output"));  // a variant drawn for a second output: that output's shape
-                        if (drawn > 0.0) { declared = drawn; }
-                    }
-                    double actual = BezelPackageContract.aspectOf(screen.get("image"));
-                    double mismatch = declared > 0.0 && actual > 0.0 ? (actual > declared ? actual / declared : declared / actual) - 1.0 : 1.0;
-                    contract.expect(mismatch <= 0.01, where + ": the picture aspect is within 1% of the system's");
-                }
-            }
-        }
-        contract.expect(calibrated > 0, f"the picture rectangles were checked: {calibrated} screens");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		int calibrated = 0;
+		for id in fixture.model.systemIds() {
+			SemuSystem system = fixture.systemOf(id);
+			JSONValue? variants = system.bezels == null ? null : system.bezels.get("variants");
+			if (variants == null || !variants.isArray()) { continue; }
+			JSONValue display = system.definition.get("display");
+			JSONValue screens = display.get("screens");
+			for (int index = 0; index < variants.length; index++) {
+				JSONValue variant = variants.at(index);
+				JSONValue package = SemuBezelPackage.load(fixture.plan, SemuJson.textAt(variant, "bezel"));
+				if (!package.isObject()) { continue; }
+				for (int screenIndex = 0; screenIndex < screens.length; screenIndex++) {
+					JSONValue native = screens.at(screenIndex).get("native");
+					JSONValue screen = SemuBezelPackage.screen(package, screens.length == 1 ? "main" : SemuJson.textAt(screens.at(screenIndex), "id"));
+					JSONValue? image = screen.isObject() ? screen.get("image") : null;
+					string where = SemuJson.textAt(package, "id") + "/" + SemuJson.textAt(screen, "id");
+					bool derived = package.has("upstream") || !SemuJson.textAt(package, "geometry_from").isEmpty();
+					if (image == null || !image.isObject()) { contract.expect(!derived, where + ": an upstream or recolour package carries a picture rectangle"); continue; }
+					calibrated++;
+					contract.expect(BezelPackageContract.inside(screen.get("image"), screen.get("tube")), where + ": the picture sits inside the opening");
+					double declared = BezelPackageContract.aspectOf(native);
+					if (screens.length == 1) {
+						JSONValue aspect = display.get("aspect");
+						if (aspect != null && aspect.isObject()) { declared = BezelPackageContract.aspectOf(aspect); }
+						double drawn = BezelPreview.outputAspect(system.definition, SemuJson.textAt(variant, "output"));  // a variant drawn for a second output: that output's shape
+						if (drawn > 0.0) { declared = drawn; }
+					}
+					double actual = BezelPackageContract.aspectOf(screen.get("image"));
+					double mismatch = declared > 0.0 && actual > 0.0 ? (actual > declared ? actual / declared : declared / actual) - 1.0 : 1.0;
+					contract.expect(mismatch <= 0.01, where + ": the picture aspect is within 1% of the system's");
+				}
+			}
+		}
+		contract.expect(calibrated > 0, f"the picture rectangles were checked: {calibrated} screens");
+	}
 }
 
 class LayerLookContract {  // recolour tints and the night plate reach the compositor from bundled layers
-    class void bundle(string assets, string packageId, string layer) {
-        string directory = PathTools.join(assets, "share/semu/assets/bezels/layers/" + packageId);
-        FileSystem.mkdirp(directory);
-        FileSystem.writeText(PathTools.join(directory, layer), "png");
-    }
+	class void bundle(string assets, string packageId, string layer) {
+		string directory = PathTools.join(assets, "share/semu/assets/bezels/layers/" + packageId);
+		FileSystem.mkdirp(directory);
+		FileSystem.writeText(PathTools.join(directory, layer), "png");
+	}
 
-    class string layerWith(Vector<string> env, string needle) {
-        for entry in env { if (entry.startsWith("SEMU_RENDER_LAYER_") && entry.contains(needle)) { return entry; } }
-        return "";
-    }
+	class string layerWith(Vector<string> env, string needle) {
+		for entry in env { if (entry.startsWith("SEMU_RENDER_LAYER_") && entry.contains(needle)) { return entry; } }
+		return "";
+	}
 
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string assets = fixture.plan.assetRoot;
-        for layer in ["background.jpg", "led.png", "decal.png", "device.png", "device_led.png", "glass.png", "top.png"] { LayerLookContract.bundle(assets, "gba-shell", layer); LayerLookContract.bundle(assets, "gba-arctic", layer); }
-        for layer in ["background.png", "led.png", "ambient.png"] { LayerLookContract.bundle(assets, "tv-soqueroeu-nes", layer); }
-        SemuDiagnostics diagnostics = SemuDiagnostics();
-        SemuPlan arctic = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"gba\":{\"bezel_variant\":\"arctic\"}}}}", diagnostics);
-        Vector<string> arcticEnv = SemuRenderEnvironment.compile(arctic, fixture.systemOf("gba"), "retroarch", "/state/retroarch", diagnostics);
-        Vector<string> shellEnv = SemuRenderEnvironment.compile(fixture.plan, fixture.systemOf("gba"), "retroarch", "/state/retroarch", diagnostics);
-        string tinted = LayerLookContract.layerWith(arcticEnv, "/layers/gba-arctic/device.png|");
-        contract.expect(tinted.endsWith("|0.933333,0.945098,0.956863,1.9|0"), "the arctic variant tints its device layer: " + tinted);
-        contract.expect(LayerLookContract.layerWith(arcticEnv, "/layers/gba-arctic/decal.png|").endsWith("|-|0"), "layers the recolour does not name stay untinted");
-        contract.expect(LayerLookContract.layerWith(shellEnv, "/layers/gba-shell/device.png|").endsWith("|-|0"), "the default GBA shell is untinted, so the two variants differ");
-        Vector<string> nesEnv = SemuRenderEnvironment.compile(fixture.plan, fixture.systemOf("nes"), "retroarch", "/state/retroarch", diagnostics);
-        string night = LayerLookContract.layerWith(nesEnv, "/layers/tv-soqueroeu-nes/ambient.png|");
-        contract.expect(night.endsWith("|0|2|1|-|0.2|1"), "the TV scene multiplies the night plate, lifted by one minus its opacity, and carries it on past the canvas with the room: " + night);
-        contract.expect(nesEnv.contains("SEMU_RENDER_LAYER_COUNT=3"), "background, night plate and LED make the NES stack");
-        SemuPlan off = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"gba\":{\"bezel_variant\":\"none\",\"shader_variant\":\"none\"}}}}", diagnostics);
-        Vector<string> offEnv = SemuRenderEnvironment.compile(off, fixture.systemOf("gba"), "retroarch", "/state/retroarch", diagnostics);
-        contract.expect(offEnv.contains("SEMU_RENDER_BEZELS=0") && offEnv.contains("SEMU_RENDER_SHADERS=0"), "bezel and shader variant none turn this system's look off");
-        contract.expect(diagnostics.ok(), "the layer stacks compile without diagnostics: " + diagnostics.render());
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string assets = fixture.plan.assetRoot;
+		for layer in ["background.jpg", "led.png", "decal.png", "device.png", "device_led.png", "glass.png", "top.png"] { LayerLookContract.bundle(assets, "gba-shell", layer); LayerLookContract.bundle(assets, "gba-arctic", layer); }
+		for layer in ["background.png", "led.png", "ambient.png"] { LayerLookContract.bundle(assets, "tv-soqueroeu-nes", layer); }
+		SemuDiagnostics diagnostics = SemuDiagnostics();
+		SemuPlan arctic = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"gba\":{\"bezel_variant\":\"arctic\"}}}}", diagnostics);
+		Vector<string> arcticEnv = SemuRenderEnvironment.compile(arctic, fixture.systemOf("gba"), "retroarch", "/state/retroarch", diagnostics);
+		Vector<string> shellEnv = SemuRenderEnvironment.compile(fixture.plan, fixture.systemOf("gba"), "retroarch", "/state/retroarch", diagnostics);
+		string tinted = LayerLookContract.layerWith(arcticEnv, "/layers/gba-arctic/device.png|");
+		contract.expect(tinted.endsWith("|0.933333,0.945098,0.956863,1.9|0"), "the arctic variant tints its device layer: " + tinted);
+		contract.expect(LayerLookContract.layerWith(arcticEnv, "/layers/gba-arctic/decal.png|").endsWith("|-|0"), "layers the recolour does not name stay untinted");
+		contract.expect(LayerLookContract.layerWith(shellEnv, "/layers/gba-shell/device.png|").endsWith("|-|0"), "the default GBA shell is untinted, so the two variants differ");
+		Vector<string> nesEnv = SemuRenderEnvironment.compile(fixture.plan, fixture.systemOf("nes"), "retroarch", "/state/retroarch", diagnostics);
+		string night = LayerLookContract.layerWith(nesEnv, "/layers/tv-soqueroeu-nes/ambient.png|");
+		contract.expect(night.endsWith("|0|2|1|-|0.2|1"), "the TV scene multiplies the night plate, lifted by one minus its opacity, and carries it on past the canvas with the room: " + night);
+		contract.expect(nesEnv.contains("SEMU_RENDER_LAYER_COUNT=3"), "background, night plate and LED make the NES stack");
+		SemuPlan off = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, assets, "{\"visual\":{\"systems\":{\"gba\":{\"bezel_variant\":\"none\",\"shader_variant\":\"none\"}}}}", diagnostics);
+		Vector<string> offEnv = SemuRenderEnvironment.compile(off, fixture.systemOf("gba"), "retroarch", "/state/retroarch", diagnostics);
+		contract.expect(offEnv.contains("SEMU_RENDER_BEZELS=0") && offEnv.contains("SEMU_RENDER_SHADERS=0"), "bezel and shader variant none turn this system's look off");
+		contract.expect(diagnostics.ok(), "the layer stacks compile without diagnostics: " + diagnostics.render());
+	}
 }
 
 class SteamInputInstallContract {  // one Steam root holds the templates, icons and each user's default profile
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("steam-deck");
-        string steam = PathTools.join(fixture.scratch, "steam");
-        FileSystem.mkdirp(PathTools.join(steam, "userdata/12345/config"));
-        string configs = PathTools.join(steam, "steamapps/common/Steam Controller Configs/12345/config");
-        FileSystem.mkdirp(PathTools.join(configs, "semu-x86_64appimage"));
-        FileSystem.writeText(PathTools.join(configs, "semu-x86_64appimage/controller_neptune.vdf"), "stale");
-        FileSystem.writeText(PathTools.join(configs, "semu-x86_64appimage/notes.txt"), "the user's");
-        contract.expect(SteamInputTemplates.install(fixture.plan, steam, true) == 0, "steam input installs into a Steam root");
-        contract.expect(FileSystem.isFile(PathTools.join(steam, "controller_base/templates/neptune-full.vdf")) && FileSystem.isFile(PathTools.join(steam, "tenfoot/resource/images/library/controller/binding_icons/semu-save.png")), "templates and icons land in Steam's own directories");
-        string profile = PathTools.join(configs, "semu/controller_neptune.vdf");
-        contract.expect(FileSystem.isFile(profile) && FileSystem.readText(profile).contains("controller_mappings") && FileSystem.readText(profile).contains("Semu Full Radial"), "each Steam user gets the default FULL template as the Semu profile");
-        contract.expect(!FileSystem.isFile(PathTools.join(configs, "semu-x86_64appimage/controller_neptune.vdf")) && FileSystem.isFile(PathTools.join(configs, "semu-x86_64appimage/notes.txt")), "a retired id loses only Semu's own profile");
-        string icon = PathTools.join(fixture.scratch, "store-icon.png");  // a Nix bundle links each icon into the store
-        FileSystem.writeText(icon, "\x89PNG linked");
-        string linked = PathTools.join(fixture.scratch, "linked-icon.png");
-        FileSystem.symlink(icon, linked);
-        string copied = PathTools.join(fixture.scratch, "copied-icon.png");
-        contract.expect(SteamInputTemplates.copyBytes(linked, copied) && FileSystem.readText(copied) == FileSystem.readText(icon), "an icon the bundle links into the store still copies");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("steam-deck");
+		string steam = PathTools.join(fixture.scratch, "steam");
+		FileSystem.mkdirp(PathTools.join(steam, "userdata/12345/config"));
+		string configs = PathTools.join(steam, "steamapps/common/Steam Controller Configs/12345/config");
+		FileSystem.mkdirp(PathTools.join(configs, "semu-x86_64appimage"));
+		FileSystem.writeText(PathTools.join(configs, "semu-x86_64appimage/controller_neptune.vdf"), "stale");
+		FileSystem.writeText(PathTools.join(configs, "semu-x86_64appimage/notes.txt"), "the user's");
+		contract.expect(SteamInputTemplates.install(fixture.plan, steam, true) == 0, "steam input installs into a Steam root");
+		contract.expect(FileSystem.isFile(PathTools.join(steam, "controller_base/templates/neptune-full.vdf")) && FileSystem.isFile(PathTools.join(steam, "tenfoot/resource/images/library/controller/binding_icons/semu-save.png")), "templates and icons land in Steam's own directories");
+		string profile = PathTools.join(configs, "semu/controller_neptune.vdf");
+		contract.expect(FileSystem.isFile(profile) && FileSystem.readText(profile).contains("controller_mappings") && FileSystem.readText(profile).contains("Semu Full Radial"), "each Steam user gets the default FULL template as the Semu profile");
+		contract.expect(!FileSystem.isFile(PathTools.join(configs, "semu-x86_64appimage/controller_neptune.vdf")) && FileSystem.isFile(PathTools.join(configs, "semu-x86_64appimage/notes.txt")), "a retired id loses only Semu's own profile");
+		string icon = PathTools.join(fixture.scratch, "store-icon.png");  // a Nix bundle links each icon into the store
+		FileSystem.writeText(icon, "\x89PNG linked");
+		string linked = PathTools.join(fixture.scratch, "linked-icon.png");
+		FileSystem.symlink(icon, linked);
+		string copied = PathTools.join(fixture.scratch, "copied-icon.png");
+		contract.expect(SteamInputTemplates.copyBytes(linked, copied) && FileSystem.readText(copied) == FileSystem.readText(icon), "an icon the bundle links into the store still copies");
+	}
 }
 
 class LibrarySettingsContract {  // the ROM folder is chosen from ES-DE, and a link to an external drive is fine
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string external = PathTools.join(fixture.scratch, "external-drive/roms");
-        FileSystem.mkdirp(external);
-        string link = PathTools.join(fixture.scratch, "roms-link");
-        FileSystem.symlink(external, link);
-        SemuDiagnostics diagnostics = SemuDiagnostics();
-        SemuPlan plan = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, fixture.plan.assetRoot, "{\"paths\":{\"roms\":\"" + link + "\"}}", diagnostics);
-        JSONValue document = SemuSettingsUi.document(fixture.model, plan);
-        bool offered = false;
-        JSONValue sections = document.get("sections");
-        for (int index = 0; index < sections.length; index++) {
-            JSONValue fields = sections.at(index).get("fields");
-            for (int field = 0; fields != null && fields.isArray() && field < fields.length; field++) {
-                if (SemuJson.textAt(fields.at(field), "key") == "paths.roms" && SemuJson.textAt(fields.at(field), "type") == "path" && SemuJson.textAt(fields.at(field), "value") == link) { offered = true; }
-            }
-        }
-        contract.expect(offered, "SEMU SETTINGS offers the ROM folder as a path, showing the one in use");
-        contract.contains(SemuEsDeDocuments.settings("", plan), link, "a ROM folder that is a link to an external drive reaches ES-DE as chosen");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string external = PathTools.join(fixture.scratch, "external-drive/roms");
+		FileSystem.mkdirp(external);
+		string link = PathTools.join(fixture.scratch, "roms-link");
+		FileSystem.symlink(external, link);
+		SemuDiagnostics diagnostics = SemuDiagnostics();
+		SemuPlan plan = Fixture.resolved(fixture.model, "linux-desktop", fixture.plan.semuHome, fixture.plan.assetRoot, "{\"paths\":{\"roms\":\"" + link + "\"}}", diagnostics);
+		JSONValue document = SemuSettingsUi.document(fixture.model, plan);
+		bool offered = false;
+		JSONValue sections = document.get("sections");
+		for (int index = 0; index < sections.length; index++) {
+			JSONValue fields = sections.at(index).get("fields");
+			for (int field = 0; fields != null && fields.isArray() && field < fields.length; field++) {
+				if (SemuJson.textAt(fields.at(field), "key") == "paths.roms" && SemuJson.textAt(fields.at(field), "type") == "path" && SemuJson.textAt(fields.at(field), "value") == link) { offered = true; }
+			}
+		}
+		contract.expect(offered, "SEMU SETTINGS offers the ROM folder as a path, showing the one in use");
+		contract.contains(SemuEsDeDocuments.settings("", plan), link, "a ROM folder that is a link to an external drive reaches ES-DE as chosen");
+	}
 }
 
 class InheritedDefinitionContract {  // "extends": a definition refines another; targets and input files share their common parts
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string base = PathTools.join(fixture.scratch, "inherited/base.json");
-        string refined = PathTools.join(fixture.scratch, "inherited/refined.json");
-        FileSystem.mkdirp(PathTools.dirname(base));
-        FileSystem.writeText(base, "{\"a\": {\"x\": 1, \"y\": 2}, \"b\": 1, \"c\": 3, \"list\": [1, 2]}");
-        FileSystem.writeText(refined, "{\"extends\": \"base.json\", \"a\": {\"y\": 5}, \"c\": null, \"d\": 4, \"list\": [9]}");
-        JSONValue value = SemuModel.readObject(refined, SemuDiagnostics());
-        contract.expect(SemuJson.intAt(value, "a.x", 0) == 1 && SemuJson.intAt(value, "a.y", 0) == 5, "extends merges objects key by key");
-        contract.expect(SemuJson.intAt(value, "b", 0) == 1 && SemuJson.intAt(value, "d", 0) == 4 && !value.has("c") && !value.has("extends"), "extends keeps the base, adds new keys, and a null removes an inherited one");
-        contract.expect(value.get("list").length == 1, "extends replaces arrays whole");
-        contract.expect(fixture.inputOf("macos").definition.stringify() == fixture.inputOf("linux-desktop").definition.stringify(), "macOS input is the desktop's, inherited");
-        contract.expect(SemuJson.textAt(fixture.inputOf("steam-deck").definition, "device") == "steam-deck" && SemuJson.textAt(fixture.inputOf("steam-deck").definition, "device_identities.retroarch_input_driver") == "sdl2", "the Deck input refines the desktop's device and pad identities and keeps the rest");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string base = PathTools.join(fixture.scratch, "inherited/base.json");
+		string refined = PathTools.join(fixture.scratch, "inherited/refined.json");
+		FileSystem.mkdirp(PathTools.dirname(base));
+		FileSystem.writeText(base, "{\"a\": {\"x\": 1, \"y\": 2}, \"b\": 1, \"c\": 3, \"list\": [1, 2]}");
+		FileSystem.writeText(refined, "{\"extends\": \"base.json\", \"a\": {\"y\": 5}, \"c\": null, \"d\": 4, \"list\": [9]}");
+		JSONValue value = SemuModel.readObject(refined, SemuDiagnostics());
+		contract.expect(SemuJson.intAt(value, "a.x", 0) == 1 && SemuJson.intAt(value, "a.y", 0) == 5, "extends merges objects key by key");
+		contract.expect(SemuJson.intAt(value, "b", 0) == 1 && SemuJson.intAt(value, "d", 0) == 4 && !value.has("c") && !value.has("extends"), "extends keeps the base, adds new keys, and a null removes an inherited one");
+		contract.expect(value.get("list").length == 1, "extends replaces arrays whole");
+		contract.expect(SemuJson.textAt(fixture.inputOf("macos").definition, "device_identities.dolphin_pointer") == "Quartz/0/Keyboard & Mouse" && SemuJson.textAt(fixture.inputOf("macos").definition, "device_identities.retroarch_input_driver") == "cocoa" && SemuJson.textAt(fixture.inputOf("macos").definition, "actions.ui.menu.chord") == SemuJson.textAt(fixture.inputOf("linux-desktop").definition, "actions.ui.menu.chord"), "macOS input inherits the desktop actions and overrides macOS Quartz/Cocoa device identities");
+		contract.expect(SemuJson.textAt(fixture.inputOf("steam-deck").definition, "device") == "steam-deck" && SemuJson.textAt(fixture.inputOf("steam-deck").definition, "device_identities.retroarch_input_driver") == "sdl2", "the Deck input refines the desktop's device and pad identities and keeps the rest");
+	}
 }
 
 class MacTargetContract {  // the macOS target: RetroArch with Cocoa input, HID pads and Core Audio; Linux keeps SDL2 and Pulse
-    class void run(Contract contract) {
-        Fixture mac = Fixture("macos");
-        Fixture desktop = Fixture("linux-desktop");
-        contract.expect(mac.diagnostics.ok() && mac.plan.platform == "macos", "the macos target resolves: " + mac.diagnostics.render());
-        string macProfile = mac.profile("retroarch", "retroarch.cfg");
-        contract.contains(mac.profile("azahar", "config/azahar-emu/qt-config.ini"), "graphics_api=2\n", "macOS Azahar uses Vulkan: Apple builds have no OpenGL renderer");
-        contract.contains(desktop.profile("azahar", "config/azahar-emu/qt-config.ini"), "graphics_api=2\n", "Linux Azahar runs Vulkan, composed by VK_LAYER_SEMU_compositor");
-        contract.contains(mac.profile("dolphin", "dolphin-user/Config/Dolphin.ini"), "GFXBackend = Vulkan\n", "macOS Dolphin runs Vulkan through MoltenVK and Semu's stand-in");
-        contract.contains(desktop.profile("dolphin", "dolphin-user/Config/Dolphin.ini"), "GFXBackend = OGL\n", "Linux Dolphin stays on OpenGL with libsemupreload");
-        contract.contains(macProfile, "video_gpu_screenshot = \"false\"", "screenshots are the core frame: a GPU capture at 6K made the PNG encoder stall the task queue, so SAVE_STATE and QUIT waited");
-        contract.contains(macProfile, "history_list_enable = \"false\"", "RetroArch keeps no history in ~/Documents on macOS");
-        contract.contains(macProfile, "pause_nonactive = \"false\"", "RetroArch keeps running without focus: on ES-DE's Space macOS may not make it the active app, and it paused on a black first frame");
-        contract.contains(mac.profile("ryujinx", "config/Ryujinx/Config.json"), "\"use_hypervisor\": true", "macOS Ryujinx runs on Apple's hypervisor: its launcher is signed with the entitlement (ryujinx_semu.nix)");
-        contract.contains(desktop.profile("ryujinx", "config/Ryujinx/Config.json"), "\"use_hypervisor\": true", "Linux keeps Ryujinx's setting, a JSON boolean");
-        contract.contains(mac.emulatorOf("ryujinx").platform("macos").stringify(), "${saves}/ryujinx/bis", "macOS Ryujinx keeps the Switch system and its saves in the library");
-        contract.contains(macProfile, "input_joypad_driver = \"hid\"", "macOS RetroArch reads pads through HID");
-        contract.contains(macProfile, "audio_driver = \"coreaudio\"", "macOS RetroArch plays through Core Audio");
-        contract.contains(macProfile, "input_driver = \"cocoa\"", "macOS RetroArch takes Cocoa keyboard input");
-        string linuxProfile = desktop.profile("retroarch", "retroarch.cfg");
-        contract.contains(linuxProfile, "input_joypad_driver = \"sdl2\"", "Linux RetroArch keeps SDL2 pads");
-        contract.contains(linuxProfile, "audio_driver = \"pulse\"", "Linux RetroArch keeps Pulse");
-        contract.expect(mac.plan.systems.contains("gb") && mac.plan.systems.contains("n64"), "the RetroArch systems serve macOS");
-        for systemId in mac.model.systemIds() {  // a macOS binding needs a core flake that builds for darwin
-            JSONValue bindings = mac.systemOf(systemId).definition.get("emulators");
-            for (int index = 0; bindings != null && index < bindings.length; index++) {
-                JSONValue binding = bindings.at(index);
-                if (SemuJson.textAt(binding, "emulator") != "retroarch" || !SemuJson.strings(binding.get("platforms")).contains("macos")) { continue; }
-                string flake = FileSystem.readText(PathTools.join(mac.project, "config/emulators/retroarch/cores/" + SemuJson.textAt(binding, "core") + "/flake.nix"));
-                contract.expect(flake.contains("macos = true"), systemId + ": the " + SemuJson.textAt(binding, "core") + " core builds for macOS");
-            }
-        }
-        for systemId in mac.model.systemIds() {  // shader timing follows the console, not a 60 Hz guess
-            double refresh = atof(SemuRenderEnvironment.numberOr(SemuJson.get(mac.systemOf(systemId).definition, "display"), "refresh_hz", "0"));
-            contract.expect(refresh > 45.0 && refresh < 75.0, systemId + " declares its display refresh rate (display.refresh_hz)");
-        }
-        for systemId in mac.model.systemIds() {  // a game window appears on ES-DE's Space, never a small window sliding to a black fullscreen Space
-            JSONValue bindings = mac.systemOf(systemId).definition.get("emulators");
-            for (int index = 0; bindings != null && index < bindings.length; index++) {
-                string emulatorId = SemuJson.textAt(bindings.at(index), "emulator");
-                Vector<string> platforms = SemuJson.strings(bindings.at(index).get("platforms"));
-                if (emulatorId == "retroarch" || !mac.emulatorOf(emulatorId).supports("macos") || (!platforms.isEmpty() && !platforms.contains("macos"))) { continue; }
-                contract.expect(SemuJson.boolAt(mac.emulatorOf(emulatorId).platform("macos"), "window_shim", false), systemId + ": macOS " + emulatorId + " launches through libsemuwindow");
-            }
-        }
-        for platformId in ["linux", "macos"] {  // every standalone draws inside Semu's bezel: a hook, the GL preload or the Vulkan composition
-            Fixture target = platformId == "macos" ? mac : desktop;
-            for emulatorId in target.model.emulatorIds() {
-                JSONValue platform = target.emulatorOf(emulatorId).platform(platformId);
-                if (emulatorId == "retroarch" || !platform.isObject()) { continue; }
-                bool composed = SemuJson.boolAt(platform, "render_hook", false) || SemuJson.boolAt(platform, "render_preload", false)
-                    || SemuJson.boolAt(platform, "render_vulkan", false);
-                if (emulatorId == "melonds" && platformId == "linux") {
-                    contract.expect(!composed, "linux melonDS stays uncomposed: it never reaches a swap Semu can hook, and DS runs on RetroArch's melonDS core");
-                    continue;
-                }
-                contract.expect(composed, platformId + " " + emulatorId + " is composed by Semu (render_hook, render_preload or render_vulkan)");
-            }
-        }
-        contract.expect(!SemuJson.boolAt(mac.emulatorOf("retroarch").platform("macos"), "window_shim", false)
-            && FileSystem.readText(PathTools.join(mac.project, "config/emulators/retroarch/darwin.nix")).contains("retroarch_darwin_fullscreen.patch"),
-            "macOS RetroArch goes fullscreen on ES-DE's Space through its own patch, not the shim");
-        string macAssets = mac.plan.assetRoot;
-        string macRoms = PathTools.join(mac.scratch, "roms");
-        FileSystem.mkdirp(PathTools.join(macAssets, "Applications/Dolphin.app/Contents/MacOS"));
-        FileSystem.mkdirp(PathTools.join(macAssets, "lib/semu-vulkan"));
-        FileSystem.mkdirp(PathTools.join(macRoms, "gc"));
-        FileSystem.writeText(PathTools.join(macAssets, "Applications/Dolphin.app/Contents/MacOS/Dolphin"), "");
-        FileSystem.writeText(PathTools.join(macAssets, "lib/libsemuwindow.dylib"), "");
-        FileSystem.writeText(PathTools.join(macAssets, "lib/semu-vulkan/libvulkan.dylib"), "");
-        FileSystem.writeText(PathTools.join(macRoms, "gc/Monkey.rvz"), "");
-        mac.plan.tokens.put("roms", macRoms);
-        SemuLaunchPlan macDolphin = SemuLauncher.plan(mac.model, mac.plan, "dolphin", "gc", "", "Monkey.rvz", SemuDiagnostics());
-        contract.expect(macDolphin.ok(), "macOS dolphin launch plan resolves: " + macDolphin.error);
-        string standIn = PathTools.join(macAssets, "lib/semu-vulkan");
-        string library = PathTools.join(standIn, "libvulkan.dylib");
-        contract.expect(macDolphin.environment.contains("DYLD_LIBRARY_PATH=" + standIn), "macOS dolphin exposes Semu's MoltenVK stand-in on DYLD_LIBRARY_PATH");
-        contract.expect(macDolphin.environment.contains("LIBVULKAN_PATH=" + library), "macOS dolphin points LIBVULKAN_PATH at Semu's MoltenVK stand-in");
-        contract.expect(macDolphin.environment.contains("DYLD_INSERT_LIBRARIES=" + PathTools.join(macAssets, "lib/libsemuwindow.dylib")), "macOS dolphin loads the window shim");
-        contract.expect(!macDolphin.environment.contains("SEMU_WINDOW_COMPOSE=1"), "macOS dolphin composes through Vulkan, not the OpenGL flush hook");
-    }
+	class void run(Contract contract) {
+		Fixture mac = Fixture("macos");
+		Fixture desktop = Fixture("linux-desktop");
+		contract.expect(mac.diagnostics.ok() && mac.plan.platform == "macos", "the macos target resolves: " + mac.diagnostics.render());
+		string macProfile = mac.profile("retroarch", "retroarch.cfg");
+		contract.contains(mac.profile("azahar", "config/azahar-emu/qt-config.ini"), "graphics_api=2\n", "macOS Azahar uses Vulkan: Apple builds have no OpenGL renderer");
+		contract.contains(desktop.profile("azahar", "config/azahar-emu/qt-config.ini"), "graphics_api=2\n", "Linux Azahar runs Vulkan, composed by VK_LAYER_SEMU_compositor");
+		contract.contains(mac.profile("dolphin", "dolphin-user/Config/Dolphin.ini"), "GFXBackend = Vulkan\n", "macOS Dolphin runs Vulkan through MoltenVK and Semu's stand-in");
+		contract.contains(desktop.profile("dolphin", "dolphin-user/Config/Dolphin.ini"), "GFXBackend = OGL\n", "Linux Dolphin stays on OpenGL with libsemupreload");
+		contract.contains(macProfile, "video_gpu_screenshot = \"false\"", "screenshots are the core frame: a GPU capture at 6K made the PNG encoder stall the task queue, so SAVE_STATE and QUIT waited");
+		contract.contains(macProfile, "history_list_enable = \"false\"", "RetroArch keeps no history in ~/Documents on macOS");
+		contract.contains(macProfile, "pause_nonactive = \"false\"", "RetroArch keeps running without focus: on ES-DE's Space macOS may not make it the active app, and it paused on a black first frame");
+		contract.contains(mac.profile("ryujinx", "config/Ryujinx/Config.json"), "\"use_hypervisor\": true", "macOS Ryujinx runs on Apple's hypervisor: its launcher is signed with the entitlement (ryujinx_semu.nix)");
+		contract.contains(desktop.profile("ryujinx", "config/Ryujinx/Config.json"), "\"use_hypervisor\": true", "Linux keeps Ryujinx's setting, a JSON boolean");
+		contract.contains(mac.emulatorOf("ryujinx").platform("macos").stringify(), "${saves}/ryujinx/bis", "macOS Ryujinx keeps the Switch system and its saves in the library");
+		contract.contains(macProfile, "input_joypad_driver = \"mfi\"", "macOS RetroArch reads pads through MFi");
+		contract.contains(macProfile, "audio_driver = \"coreaudio\"", "macOS RetroArch plays through Core Audio");
+		contract.contains(macProfile, "input_driver = \"cocoa\"", "macOS RetroArch takes Cocoa keyboard input");
+		string linuxProfile = desktop.profile("retroarch", "retroarch.cfg");
+		contract.contains(linuxProfile, "input_joypad_driver = \"sdl2\"", "Linux RetroArch keeps SDL2 pads");
+		contract.contains(linuxProfile, "audio_driver = \"pulse\"", "Linux RetroArch keeps Pulse");
+		contract.expect(mac.plan.systems.contains("gb") && mac.plan.systems.contains("n64"), "the RetroArch systems serve macOS");
+		for systemId in mac.model.systemIds() {  // a macOS binding needs a core flake that builds for darwin
+			JSONValue bindings = mac.systemOf(systemId).definition.get("emulators");
+			for (int index = 0; bindings != null && index < bindings.length; index++) {
+				JSONValue binding = bindings.at(index);
+				if (SemuJson.textAt(binding, "emulator") != "retroarch" || !SemuJson.strings(binding.get("platforms")).contains("macos")) { continue; }
+				string flake = FileSystem.readText(PathTools.join(mac.project, "config/emulators/retroarch/cores/" + SemuJson.textAt(binding, "core") + "/flake.nix"));
+				contract.expect(flake.contains("macos = true"), systemId + ": the " + SemuJson.textAt(binding, "core") + " core builds for macOS");
+			}
+		}
+		for systemId in mac.model.systemIds() {  // shader timing follows the console, not a 60 Hz guess
+			double refresh = atof(SemuRenderEnvironment.numberOr(SemuJson.get(mac.systemOf(systemId).definition, "display"), "refresh_hz", "0"));
+			contract.expect(refresh > 45.0 && refresh < 75.0, systemId + " declares its display refresh rate (display.refresh_hz)");
+		}
+		for systemId in mac.model.systemIds() {  // a game window appears on ES-DE's Space, never a small window sliding to a black fullscreen Space
+			JSONValue bindings = mac.systemOf(systemId).definition.get("emulators");
+			for (int index = 0; bindings != null && index < bindings.length; index++) {
+				string emulatorId = SemuJson.textAt(bindings.at(index), "emulator");
+				Vector<string> platforms = SemuJson.strings(bindings.at(index).get("platforms"));
+				if (emulatorId == "retroarch" || !mac.emulatorOf(emulatorId).supports("macos") || (!platforms.isEmpty() && !platforms.contains("macos"))) { continue; }
+				contract.expect(SemuJson.boolAt(mac.emulatorOf(emulatorId).platform("macos"), "window_shim", false), systemId + ": macOS " + emulatorId + " launches through libsemuwindow");
+			}
+		}
+		for platformId in ["linux", "macos"] {  // every standalone draws inside Semu's bezel: a hook, the GL preload or the Vulkan composition
+			Fixture target = platformId == "macos" ? mac : desktop;
+			for emulatorId in target.model.emulatorIds() {
+				JSONValue platform = target.emulatorOf(emulatorId).platform(platformId);
+				if (emulatorId == "retroarch" || !platform.isObject()) { continue; }
+				bool composed = SemuJson.boolAt(platform, "render_hook", false) || SemuJson.boolAt(platform, "render_preload", false) || SemuJson.boolAt(platform, "render_vulkan", false);
+				if (emulatorId == "melonds" && platformId == "linux") {
+					contract.expect(!composed, "linux melonDS stays uncomposed: it never reaches a swap Semu can hook, and DS runs on RetroArch's melonDS core");
+					continue;
+				}
+				contract.expect(composed, platformId + " " + emulatorId + " is composed by Semu (render_hook, render_preload or render_vulkan)");
+			}
+		}
+		contract.expect(!SemuJson.boolAt(mac.emulatorOf("retroarch").platform("macos"), "window_shim", false) && FileSystem.readText(PathTools.join(mac.project, "config/emulators/retroarch/darwin.nix")).contains("retroarch_darwin_fullscreen.patch"), "macOS RetroArch goes fullscreen on ES-DE's Space through its own patch, not the shim");
+		string macAssets = mac.plan.assetRoot;
+		string macRoms = PathTools.join(mac.scratch, "roms");
+		FileSystem.mkdirp(PathTools.join(macAssets, "Applications/Dolphin.app/Contents/MacOS"));
+		FileSystem.mkdirp(PathTools.join(macAssets, "lib/semu-vulkan"));
+		FileSystem.mkdirp(PathTools.join(macRoms, "gc"));
+		FileSystem.writeText(PathTools.join(macAssets, "Applications/Dolphin.app/Contents/MacOS/Dolphin"), "");
+		FileSystem.writeText(PathTools.join(macAssets, "lib/libsemuwindow.dylib"), "");
+		FileSystem.writeText(PathTools.join(macAssets, "lib/semu-vulkan/libvulkan.dylib"), "");
+		FileSystem.writeText(PathTools.join(macRoms, "gc/Monkey.rvz"), "");
+		mac.plan.tokens.put("roms", macRoms);
+		SemuLaunchPlan macDolphin = SemuLauncher.plan(mac.model, mac.plan, "dolphin", "gc", "", "Monkey.rvz", SemuDiagnostics());
+		contract.expect(macDolphin.ok(), "macOS dolphin launch plan resolves: " + macDolphin.error);
+		string standIn = PathTools.join(macAssets, "lib/semu-vulkan");
+		string library = PathTools.join(standIn, "libvulkan.dylib");
+		contract.expect(macDolphin.environment.contains("DYLD_LIBRARY_PATH=" + standIn), "macOS dolphin exposes Semu's MoltenVK stand-in on DYLD_LIBRARY_PATH");
+		contract.expect(macDolphin.environment.contains("LIBVULKAN_PATH=" + library), "macOS dolphin points LIBVULKAN_PATH at Semu's MoltenVK stand-in");
+		contract.expect(macDolphin.environment.contains("DYLD_INSERT_LIBRARIES=" + PathTools.join(macAssets, "lib/libsemuwindow.dylib")), "macOS dolphin loads the window shim");
+		contract.expect(!macDolphin.environment.contains("SEMU_WINDOW_COMPOSE=1"), "macOS dolphin composes through Vulkan, not the OpenGL flush hook");
+	}
 }
 
 class RenderResolutionContract {  // the upscaling 3D cores render at the system's render scale (M16 item 2): native unless chosen, the PSP at 2x; a frame past the screen is never offered
-    class string options(Fixture fixture, string overlay, string core, string systemId) {
-        SemuDiagnostics diagnostics = SemuDiagnostics();
-        SemuPlan plan = Fixture.resolved(fixture.model, fixture.plan.target.id, fixture.plan.semuHome, fixture.plan.assetRoot, overlay, diagnostics);
-        return SemuLauncher.coreOptions(plan, fixture.emulatorOf("retroarch").platform("linux"), core, fixture.systemOf(systemId));
-    }
+	class string options(Fixture fixture, string overlay, string core, string systemId) {
+		SemuDiagnostics diagnostics = SemuDiagnostics();
+		SemuPlan plan = Fixture.resolved(fixture.model, fixture.plan.target.id, fixture.plan.semuHome, fixture.plan.assetRoot, overlay, diagnostics);
+		return SemuLauncher.coreOptions(plan, fixture.emulatorOf("retroarch").platform("linux"), core, fixture.systemOf(systemId));
+	}
 
-    class string scaled(string systemId, string scale) { return "{\"visual\":{\"systems\":{\"" + systemId + "\":{\"render_scale\":\"" + scale + "\"}}}}"; }
+	class string scaled(string systemId, string scale) { return "{\"visual\":{\"systems\":{\"" + systemId + "\":{\"render_scale\":\"" + scale + "\"}}}}"; }
 
-    class void run(Contract contract) {
-        Fixture desktop = Fixture("linux-desktop");
-        Fixture deck = Fixture("steam-deck");
-        contract.contains(RenderResolutionContract.options(deck, "{}", "ppsspp", "psp"), "ppsspp_internal_resolution = \"960x544\"", "the PSP renders at its default 2x, the Deck's old whole step");
-        contract.contains(RenderResolutionContract.options(desktop, RenderResolutionContract.scaled("psp", "1x"), "ppsspp", "psp"), "ppsspp_internal_resolution = \"480x272\"", "1x keeps the native size");
-        contract.contains(RenderResolutionContract.options(desktop, RenderResolutionContract.scaled("psp", "3x"), "ppsspp", "psp"), "ppsspp_internal_resolution = \"1440x816\"", "3x where the screen holds the frame");
-        contract.contains(RenderResolutionContract.options(deck, RenderResolutionContract.scaled("psp", "3x"), "ppsspp", "psp"), "ppsspp_internal_resolution = \"960x544\"", "the Deck's 800 lines cannot hold a 3x PSP frame (816): the saved 3x falls back to the default 2x");
-        for fixture in [desktop, deck] {  // GLideN64 at native factor 1 hands 320x240, the frame Semu's whole steps and CRT shaders read
-            string mupen = RenderResolutionContract.options(fixture, "{}", "mupen64plus_next", "n64");
-            contract.expect(mupen.contains("mupen64plus-43screensize = \"320x240\"") && mupen.contains("mupen64plus-EnableNativeResFactor = \"1\"") && mupen.contains("mupen64plus-rdp-plugin = \"gliden64\""),
-                fixture.plan.target.id + ": the N64 renders GLideN64 at its native 320x240 by default: " + mupen);
-            contract.lacks(mupen, "169screensize", "the widescreen size stays unset for 4:3 play");
-            for scale in ["2", "3"] {
-                string higher = RenderResolutionContract.options(fixture, RenderResolutionContract.scaled("n64", scale + "x"), "mupen64plus_next", "n64");
-                string size = scale == "2" ? "640x480" : "960x720";
-                contract.expect(higher.contains("mupen64plus-43screensize = \"" + size + "\"") && higher.contains("mupen64plus-EnableNativeResFactor = \"" + scale + "\""), fixture.plan.target.id + " " + scale + "x: GLideN64 renders and hands over the frame at " + size + ": " + higher);
-            }
-        }
-        string beetle = RenderResolutionContract.options(deck, "{}", "mednafen_psx", "psx");
-        contract.expect(beetle.contains("beetle_psx_internal_resolution = \"1x(native)\"") && RenderResolutionContract.options(deck, RenderResolutionContract.scaled("psx", "2x"), "mednafen_psx", "psx").contains("beetle_psx_internal_resolution = \"2x\""), "Beetle PSX's software renderer at native, and at 2x when chosen");
-        string melon = RenderResolutionContract.options(deck, "{}", "melonds", "nds");
-        string melonScaled = RenderResolutionContract.options(deck, RenderResolutionContract.scaled("nds", "2x"), "melonds", "nds");
-        contract.expect(melon.contains("melonds_opengl_renderer = \"disabled\"") && melonScaled.contains("melonds_opengl_renderer = \"enabled\"") && melonScaled.contains("melonds_opengl_resolution = \"2x native (512x384)\""), "melonDS keeps its software renderer at native and takes its OpenGL renderer at 2x: " + melonScaled);
-        contract.expect(RenderResolutionContract.options(deck, "{}", "azahar", "n3ds").contains("citra_resolution_factor = \"1\"") && RenderResolutionContract.options(deck, "{}", "citra", "n3ds").contains("citra_resolution_factor = \"1x\""), "the Azahar core reads its factor as a number, the Citra core as 1x");
-        contract.contains(RenderResolutionContract.options(deck, RenderResolutionContract.scaled("n3ds", "2x"), "azahar", "n3ds"), "citra_resolution_factor = \"1\"", "the Deck cannot hold the 3DS core's 2x frame (800x960): native");
-        contract.contains(RenderResolutionContract.options(desktop, RenderResolutionContract.scaled("dreamcast", "2x"), "flycast", "dreamcast"), "reicast_internal_resolution = \"1280x960\"", "the Flycast core at 2x on a screen that holds 960 lines");
-        contract.contains(RenderResolutionContract.options(deck, RenderResolutionContract.scaled("dreamcast", "2x"), "flycast", "dreamcast"), "reicast_internal_resolution = \"640x480\"", "and native on the Deck's 800");
-        SemuDiagnostics diagnostics = SemuDiagnostics();
-        SemuPlan fitted = Fixture.resolved(deck.model, "steam-deck", deck.plan.semuHome, deck.plan.assetRoot, "{\"visual\":{\"systems\":{\"gb\":{\"placement\":\"bezel_fractional\"},\"nes\":{\"placement\":\"fit\"}}}}", diagnostics);
-        contract.expect(SemuRenderEnvironment.compile(deck.plan, deck.systemOf("gb"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=game") && SemuRenderEnvironment.compile(deck.plan, deck.systemOf("nes"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=bezel"), "handhelds default to integer game, TVs to integer bezel");
-        contract.expect(SemuRenderEnvironment.compile(fitted, deck.systemOf("gb"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=bezel_fractional") && SemuRenderEnvironment.compile(fitted, deck.systemOf("nes"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=bezel"), "a per-system Fit state overrides the system's default, and a saved fit (retired) reads as integer bezel");
-    }
+	class void run(Contract contract) {
+		Fixture desktop = Fixture("linux-desktop");
+		Fixture deck = Fixture("steam-deck");
+		contract.contains(RenderResolutionContract.options(deck, "{}", "ppsspp", "psp"), "ppsspp_internal_resolution = \"960x544\"", "the PSP renders at its default 2x, the Deck's old whole step");
+		contract.contains(RenderResolutionContract.options(desktop, RenderResolutionContract.scaled("psp", "1x"), "ppsspp", "psp"), "ppsspp_internal_resolution = \"480x272\"", "1x keeps the native size");
+		contract.contains(RenderResolutionContract.options(desktop, RenderResolutionContract.scaled("psp", "3x"), "ppsspp", "psp"), "ppsspp_internal_resolution = \"1440x816\"", "3x where the screen holds the frame");
+		contract.contains(RenderResolutionContract.options(deck, RenderResolutionContract.scaled("psp", "3x"), "ppsspp", "psp"), "ppsspp_internal_resolution = \"960x544\"", "the Deck's 800 lines cannot hold a 3x PSP frame (816): the saved 3x falls back to the default 2x");
+		for fixture in [desktop, deck] {  // GLideN64 at native factor 1 hands 320x240, the frame Semu's whole steps and CRT shaders read
+			string mupen = RenderResolutionContract.options(fixture, "{}", "mupen64plus_next", "n64");
+			contract.expect(mupen.contains("mupen64plus-43screensize = \"320x240\"") && mupen.contains("mupen64plus-EnableNativeResFactor = \"1\"") && mupen.contains("mupen64plus-rdp-plugin = \"gliden64\""), fixture.plan.target.id + ": the N64 renders GLideN64 at its native 320x240 by default: " + mupen);
+			contract.lacks(mupen, "169screensize", "the widescreen size stays unset for 4:3 play");
+			for scale in ["2", "3"] {
+				string higher = RenderResolutionContract.options(fixture, RenderResolutionContract.scaled("n64", scale + "x"), "mupen64plus_next", "n64");
+				string size = scale == "2" ? "640x480" : "960x720";
+				contract.expect(higher.contains("mupen64plus-43screensize = \"" + size + "\"") && higher.contains("mupen64plus-EnableNativeResFactor = \"" + scale + "\""), fixture.plan.target.id + " " + scale + "x: GLideN64 renders and hands over the frame at " + size + ": " + higher);
+			}
+		}
+		string beetle = RenderResolutionContract.options(deck, "{}", "mednafen_psx", "psx");
+		contract.expect(beetle.contains("beetle_psx_internal_resolution = \"1x(native)\"") && RenderResolutionContract.options(deck, RenderResolutionContract.scaled("psx", "2x"), "mednafen_psx", "psx").contains("beetle_psx_internal_resolution = \"2x\""), "Beetle PSX's software renderer at native, and at 2x when chosen");
+		string melon = RenderResolutionContract.options(deck, "{}", "melonds", "nds");
+		string melonScaled = RenderResolutionContract.options(deck, RenderResolutionContract.scaled("nds", "2x"), "melonds", "nds");
+		contract.expect(melon.contains("melonds_opengl_renderer = \"disabled\"") && melonScaled.contains("melonds_opengl_renderer = \"enabled\"") && melonScaled.contains("melonds_opengl_resolution = \"2x native (512x384)\""), "melonDS keeps its software renderer at native and takes its OpenGL renderer at 2x: " + melonScaled);
+		contract.expect(RenderResolutionContract.options(deck, "{}", "azahar", "n3ds").contains("citra_resolution_factor = \"1\"") && RenderResolutionContract.options(deck, "{}", "citra", "n3ds").contains("citra_resolution_factor = \"1x\""), "the Azahar core reads its factor as a number, the Citra core as 1x");
+		contract.contains(RenderResolutionContract.options(deck, RenderResolutionContract.scaled("n3ds", "2x"), "azahar", "n3ds"), "citra_resolution_factor = \"1\"", "the Deck cannot hold the 3DS core's 2x frame (800x960): native");
+		contract.contains(RenderResolutionContract.options(desktop, RenderResolutionContract.scaled("dreamcast", "2x"), "flycast", "dreamcast"), "reicast_internal_resolution = \"1280x960\"", "the Flycast core at 2x on a screen that holds 960 lines");
+		contract.contains(RenderResolutionContract.options(deck, RenderResolutionContract.scaled("dreamcast", "2x"), "flycast", "dreamcast"), "reicast_internal_resolution = \"640x480\"", "and native on the Deck's 800");
+		SemuDiagnostics diagnostics = SemuDiagnostics();
+		SemuPlan fitted = Fixture.resolved(deck.model, "steam-deck", deck.plan.semuHome, deck.plan.assetRoot, "{\"visual\":{\"systems\":{\"gb\":{\"placement\":\"bezel_fractional\"},\"nes\":{\"placement\":\"fit\"}}}}", diagnostics);
+		contract.expect(SemuRenderEnvironment.compile(deck.plan, deck.systemOf("gb"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=game") && SemuRenderEnvironment.compile(deck.plan, deck.systemOf("nes"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=bezel"), "handhelds default to integer game, TVs to integer bezel");
+		contract.expect(SemuRenderEnvironment.compile(fitted, deck.systemOf("gb"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=bezel_fractional") && SemuRenderEnvironment.compile(fitted, deck.systemOf("nes"), "retroarch", "/state", diagnostics).contains("SEMU_RENDER_PLACEMENT=bezel"), "a per-system Fit state overrides the system's default, and a saved fit (retired) reads as integer bezel");
+	}
 }
 
 class HelpContract {  // help on any command prints usage and writes nothing
-    class bool quiet(string flag) {  // prepare with a help flag, into a home that must stay absent
-        return SemuCli(CLIArgs.from(["prepare", flag, "--es-de-home", "/tmp/semu-help-contract-es-de-home", "--project"], "semu")).run() == 0 && !FileSystem.exists("/tmp/semu-help-contract-es-de-home");
-    }
+	class bool quiet(string flag) {  // prepare with a help flag, into a home that must stay absent
+		return SemuCli(CLIArgs.from(["prepare", flag, "--es-de-home", "/tmp/semu-help-contract-es-de-home", "--project"], "semu")).run() == 0 && !FileSystem.exists("/tmp/semu-help-contract-es-de-home");
+	}
 
-    class void run(Contract contract) {
-        contract.expect(HelpContract.quiet("--help"), "prepare --help prints usage and prepares nothing");
-        contract.expect(HelpContract.quiet("-h"), "prepare -h prints usage and prepares nothing");
-    }
+	class void run(Contract contract) {
+		contract.expect(HelpContract.quiet("--help"), "prepare --help prints usage and prepares nothing");
+		contract.expect(HelpContract.quiet("-h"), "prepare -h prints usage and prepares nothing");
+	}
 }
 
 class OwnedPathsContract {  // what Semu may write: owned roots after normalizing, never the checkout's src or config except one bezel file
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        string root = PathTools.join(fixture.scratch, "owned");
-        contract.expect(!SemuPaths.inside(root, root + "/../escape"), "a .. that climbs out of the root is outside it");
-        contract.expect(SemuPaths.inside(root, root + "/a/../b"), "a .. that stays inside is inside");
-        contract.expect(!SemuPaths.writeOwned(root, root + "/../escape.json", "{}"), "writeOwned refuses a path that climbs out");
-        contract.expect(SemuPaths.writeOwned(root, root + "/deep/file.json", "{}") && FileSystem.readText(root + "/deep/file.json") == "{}" && !FileSystem.isFile(root + "/deep/file.json.semu-tmp"), "writeOwned writes through a temporary and leaves none behind");
-        string project = fixture.project;
-        contract.expect(!SemuPaths.writeOwned(project, PathTools.join(project, "src/owned-test.txt"), "x") && !FileSystem.isFile(PathTools.join(project, "src/owned-test.txt")), "writeOwned never writes into the checkout's src");
-        contract.expect(!SemuPaths.writeOwned(project, PathTools.join(project, "config/systems/owned-test.json"), "x"), "writeOwned never writes into the checkout's config");
-        string configRoot = fixture.plan.configRoot;
-        contract.expect(!SemuPaths.writeSource(configRoot, PathTools.join(configRoot, "systems/gb/system.json"), "x"), "writeSource refuses anything but a bezel package");
-        contract.expect(!SemuPaths.writeSource(configRoot, PathTools.join(configRoot, "bezels/../systems/gb/bezel.json"), "x"), "writeSource refuses a bezel path that climbs out");
-        contract.expect(!SemuPaths.writeSource(configRoot, PathTools.join(configRoot, "bezels/gb-dmg-shell/extra/bezel.json"), "x"), "writeSource takes only config/bezels/<id>/bezel.json");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		string root = PathTools.join(fixture.scratch, "owned");
+		contract.expect(!SemuPaths.inside(root, root + "/../escape"), "a .. that climbs out of the root is outside it");
+		contract.expect(SemuPaths.inside(root, root + "/a/../b"), "a .. that stays inside is inside");
+		contract.expect(!SemuPaths.writeOwned(root, root + "/../escape.json", "{}"), "writeOwned refuses a path that climbs out");
+		contract.expect(SemuPaths.writeOwned(root, root + "/deep/file.json", "{}") && FileSystem.readText(root + "/deep/file.json") == "{}" && !FileSystem.isFile(root + "/deep/file.json.semu-tmp"), "writeOwned writes through a temporary and leaves none behind");
+		string project = fixture.project;
+		contract.expect(!SemuPaths.writeOwned(project, PathTools.join(project, "src/owned-test.txt"), "x") && !FileSystem.isFile(PathTools.join(project, "src/owned-test.txt")), "writeOwned never writes into the checkout's src");
+		contract.expect(!SemuPaths.writeOwned(project, PathTools.join(project, "config/systems/owned-test.json"), "x"), "writeOwned never writes into the checkout's config");
+		string configRoot = fixture.plan.configRoot;
+		contract.expect(!SemuPaths.writeSource(configRoot, PathTools.join(configRoot, "systems/gb/system.json"), "x"), "writeSource refuses anything but a bezel package");
+		contract.expect(!SemuPaths.writeSource(configRoot, PathTools.join(configRoot, "bezels/../systems/gb/bezel.json"), "x"), "writeSource refuses a bezel path that climbs out");
+		contract.expect(!SemuPaths.writeSource(configRoot, PathTools.join(configRoot, "bezels/gb-dmg-shell/extra/bezel.json"), "x"), "writeSource takes only config/bezels/<id>/bezel.json");
+	}
 }
 
 class BezelPlacementContract {  // the Mega Bezel port against the last render-based captures (2026-09-19, 3840x2160): every edge within 2 px
-    class void check(Contract contract, MegaBezelTree tree, string preset, int coreWidth, int coreHeight, double zoom, double x0, double y0, double x1, double y1, string label) {
-        MegaBezelPlacement placement = MegaBezelPlacement(MegaBezelParams(MegaBezelPreset(tree.presetPath(preset.startsWith("Presets/") ? "duimon_mega_bezel" : "soqueroeu_tv", preset)), tree.defaults), coreWidth, coreHeight, 3840, 2160);
-        BezelRect shown = placement.toScreen(placement.screen(1).picture, zoom).scaled(3840.0, 2160.0);
-        double worst = BezelNumber.absDouble(shown.x - x0);
-        for delta in [BezelNumber.absDouble(shown.y - y0), BezelNumber.absDouble(shown.x + shown.w - x1), BezelNumber.absDouble(shown.y + shown.h - y1)] { if (delta > worst) { worst = delta; } }
-        contract.expect(worst <= 2.0, label + ": the computed picture matches the capture within 2 px (worst " + SemuNumberText.text(worst) + ")");
-    }
+	class void check(Contract contract, MegaBezelTree tree, string preset, int coreWidth, int coreHeight, double zoom, double x0, double y0, double x1, double y1, string label) {
+		MegaBezelPlacement placement = MegaBezelPlacement(MegaBezelParams(MegaBezelPreset(tree.presetPath(preset.startsWith("Presets/") ? "duimon_mega_bezel" : "soqueroeu_tv", preset)), tree.defaults), coreWidth, coreHeight, 3840, 2160);
+		BezelRect shown = placement.toScreen(placement.screen(1).picture, zoom).scaled(3840.0, 2160.0);
+		double worst = BezelNumber.absDouble(shown.x - x0);
+		for delta in [BezelNumber.absDouble(shown.y - y0), BezelNumber.absDouble(shown.x + shown.w - x1), BezelNumber.absDouble(shown.y + shown.h - y1)] { if (delta > worst) { worst = delta; } }
+		contract.expect(worst <= 2.0, label + ": the computed picture matches the capture within 2 px (worst " + SemuNumberText.text(worst) + ")");
+	}
 
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        MegaBezelTree tree = MegaBezelTree(fixture.plan.configRoot, MegaBezelTree.locate(fixture.plan.configRoot, ""));
-        if (!tree.ready) { contract.skip("bezel placement", tree.failure); return; }
-        BezelPlacementContract.check(contract, tree, "presets/TV-Console/Nintendo_NES.slangp", 256, 240, 1.0, 1059.0, 266.0, 2780.0, 1557.0, "nes");
-        BezelPlacementContract.check(contract, tree, "presets/TV-Console/Sega_Genesis.slangp", 320, 224, 1.0, 1030.0, 279.0, 2809.0, 1613.0, "genesis");
-        BezelPlacementContract.check(contract, tree, "presets/TV-Console/Nintendo_GameCube-[FLAT].slangp", 640, 480, 1.0, 993.0, 292.0, 2847.0, 1682.0, "gc");
-        BezelPlacementContract.check(contract, tree, "presets/TV-Console/Sega_Dreamcast-[FLAT].slangp", 640, 480, 1.0, 993.0, 264.0, 2847.0, 1654.0, "dreamcast");
-        BezelPlacementContract.check(contract, tree, "Presets/Standard/Nintendo_Game_Boy/Gameboy_DMG01-[STD]-[LCD-GRID].slangp", 160, 144, 0.4, 1638.0, 752.0, 2202.0, 1260.0, "gb");
-        BezelPlacementContract.check(contract, tree, "Presets/Standard/Nintendo_Game_Boy_Color/GBC-[STD]-[LCD-GRID].slangp", 160, 144, 0.4, 1637.0, 715.0, 2202.0, 1224.0, "gbc");
-        BezelPlacementContract.check(contract, tree, "Presets/Standard/Nintendo_GBA/GBA-[STD]-[LCD-GRID].slangp", 240, 160, 0.4, 1547.0, 832.0, 2293.0, 1328.0, "gba");
-        MegaBezelPreset gamecube = MegaBezelPreset(tree.presetPath("soqueroeu_tv", "presets/TV-Console/Nintendo_GameCube-[FLAT].slangp"));
-        contract.expect(gamecube.value("HSM_NON_INTEGER_SCALE") == "64.370285", "a key assigned twice in one preset keeps its first value, as RetroArch's config_file does");
-        MegaBezelPreset dmg = MegaBezelPreset(tree.presetPath("duimon_mega_bezel", "Presets/Standard/Nintendo_Game_Boy/Gameboy_DMG01-[STD]-[LCD-GRID].slangp"));
-        contract.expect(dmg.value("HSM_ASPECT_RATIO_MODE") == "1.000000" && dmg.value("HSM_ASPECT_RATIO_EXPLICIT") == "1.110000", "a referencing preset overrides the base it references");
-        contract.expect(dmg.missing.length == 0 && dmg.textures.has("DeviceImage") && dmg.textures.has("CabinetGlassImage"), "every texture the DMG preset draws resolves to a file");
-        BezelRepository repository = BezelRepository(fixture.plan.configRoot);
-        JSONValue? dmgPackage = repository.package("gb-dmg-shell");
-        if (dmgPackage == null) { contract.expect(false, "gb-dmg-shell is in the repository"); return; }
-        BezelGeometry geometry = BezelGeometry(tree, "gb-dmg-shell", dmgPackage, repository.system("gb"));
-        contract.expect(geometry.failure.isEmpty() && geometry.canvasLayerId() == "device" && geometry.canvasWidth() == 3440 && geometry.canvasHeight() == 6115, "the DMG device layer is the canvas at its own 3440x6115");
-        BezelLayer? topPlate = geometry.layer("top");
-        BezelLayer? cutouts = geometry.layer("cutouts");
-        contract.expect(geometry.layers.length == 7 && cutouts != null && topPlate != null && topPlate.order > cutouts.order, "the DMG stack has seven layers with the top plate above the cutouts");
-        contract.expect(geometry.plateRect(geometry.screens[0].picture).rounded().stringify() == "{\"x\":1012,\"y\":1512,\"w\":1416,\"h\":1275}", "the DMG picture lands at Duimon's placement in device pixels");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		MegaBezelTree tree = MegaBezelTree(fixture.plan.configRoot, MegaBezelTree.locate(fixture.plan.configRoot, ""));
+		if (!tree.ready) { contract.skip("bezel placement", tree.failure); return; }
+		BezelPlacementContract.check(contract, tree, "presets/TV-Console/Nintendo_NES.slangp", 256, 240, 1.0, 1059.0, 266.0, 2780.0, 1557.0, "nes");
+		BezelPlacementContract.check(contract, tree, "presets/TV-Console/Sega_Genesis.slangp", 320, 224, 1.0, 1030.0, 279.0, 2809.0, 1613.0, "genesis");
+		BezelPlacementContract.check(contract, tree, "presets/TV-Console/Nintendo_GameCube-[FLAT].slangp", 640, 480, 1.0, 993.0, 292.0, 2847.0, 1682.0, "gc");
+		BezelPlacementContract.check(contract, tree, "presets/TV-Console/Sega_Dreamcast-[FLAT].slangp", 640, 480, 1.0, 993.0, 264.0, 2847.0, 1654.0, "dreamcast");
+		BezelPlacementContract.check(contract, tree, "Presets/Standard/Nintendo_Game_Boy/Gameboy_DMG01-[STD]-[LCD-GRID].slangp", 160, 144, 0.4, 1638.0, 752.0, 2202.0, 1260.0, "gb");
+		BezelPlacementContract.check(contract, tree, "Presets/Standard/Nintendo_Game_Boy_Color/GBC-[STD]-[LCD-GRID].slangp", 160, 144, 0.4, 1637.0, 715.0, 2202.0, 1224.0, "gbc");
+		BezelPlacementContract.check(contract, tree, "Presets/Standard/Nintendo_GBA/GBA-[STD]-[LCD-GRID].slangp", 240, 160, 0.4, 1547.0, 832.0, 2293.0, 1328.0, "gba");
+		MegaBezelPreset gamecube = MegaBezelPreset(tree.presetPath("soqueroeu_tv", "presets/TV-Console/Nintendo_GameCube-[FLAT].slangp"));
+		contract.expect(gamecube.value("HSM_NON_INTEGER_SCALE") == "64.370285", "a key assigned twice in one preset keeps its first value, as RetroArch's config_file does");
+		MegaBezelPreset dmg = MegaBezelPreset(tree.presetPath("duimon_mega_bezel", "Presets/Standard/Nintendo_Game_Boy/Gameboy_DMG01-[STD]-[LCD-GRID].slangp"));
+		contract.expect(dmg.value("HSM_ASPECT_RATIO_MODE") == "1.000000" && dmg.value("HSM_ASPECT_RATIO_EXPLICIT") == "1.110000", "a referencing preset overrides the base it references");
+		contract.expect(dmg.missing.length == 0 && dmg.textures.has("DeviceImage") && dmg.textures.has("CabinetGlassImage"), "every texture the DMG preset draws resolves to a file");
+		BezelRepository repository = BezelRepository(fixture.plan.configRoot);
+		JSONValue? dmgPackage = repository.package("gb-dmg-shell");
+		if (dmgPackage == null) { contract.expect(false, "gb-dmg-shell is in the repository"); return; }
+		BezelGeometry geometry = BezelGeometry(tree, "gb-dmg-shell", dmgPackage, repository.system("gb"));
+		contract.expect(geometry.failure.isEmpty() && geometry.canvasLayerId() == "device" && geometry.canvasWidth() == 3440 && geometry.canvasHeight() == 6115, "the DMG device layer is the canvas at its own 3440x6115");
+		BezelLayer? topPlate = geometry.layer("top");
+		BezelLayer? cutouts = geometry.layer("cutouts");
+		contract.expect(geometry.layers.length == 7 && cutouts != null && topPlate != null && topPlate.order > cutouts.order, "the DMG stack has seven layers with the top plate above the cutouts");
+		contract.expect(geometry.plateRect(geometry.screens[0].picture).rounded().stringify() == "{\"x\":1012,\"y\":1512,\"w\":1416,\"h\":1275}", "the DMG picture lands at Duimon's placement in device pixels");
+	}
 }
 
 class SettingsWriteContract {
-    class void run(Contract contract) {
-        JSONValue current = JSONValue.parse("{\"visual\":{\"bezels\":true},\"ui\":{\"theme\":\"slate-es-de\"}}");
-        JSONValue updated = SemuSettingsStore.withPath(current, ["visual", "systems", "gb", "bezel_variant"], 0, JSONValue.makeString("dmg"));
-        contract.expect(SemuJson.textAt(updated, "visual.systems.gb.bezel_variant") == "dmg", "deep put creates intermediate objects");
-        contract.expect(SemuJson.boolAt(updated, "visual.bezels", false), "deep put keeps sibling keys");
-        contract.expect(SemuJson.textAt(updated, "ui.theme") == "slate-es-de", "deep put keeps unrelated sections");
-        JSONValue replaced = SemuSettingsStore.withPath(updated, ["visual", "bezels"], 0, JSONValue.makeBool(false));
-        contract.expect(!SemuJson.boolAt(replaced, "visual.bezels", true), "deep put overwrites a leaf");
-    }
+	class void run(Contract contract) {
+		JSONValue current = JSONValue.parse("{\"visual\":{\"bezels\":true},\"ui\":{\"theme\":\"slate-es-de\"}}");
+		JSONValue updated = SemuSettingsStore.withPath(current, ["visual", "systems", "gb", "bezel_variant"], 0, JSONValue.makeString("dmg"));
+		contract.expect(SemuJson.textAt(updated, "visual.systems.gb.bezel_variant") == "dmg", "deep put creates intermediate objects");
+		contract.expect(SemuJson.boolAt(updated, "visual.bezels", false), "deep put keeps sibling keys");
+		contract.expect(SemuJson.textAt(updated, "ui.theme") == "slate-es-de", "deep put keeps unrelated sections");
+		JSONValue replaced = SemuSettingsStore.withPath(updated, ["visual", "bezels"], 0, JSONValue.makeBool(false));
+		contract.expect(!SemuJson.boolAt(replaced, "visual.bezels", true), "deep put overwrites a leaf");
+	}
 }
 
 class SettingsUiContract {  // the document ES-DE's SEMU SETTINGS menu validates before rendering
-    class bool validKey(string key) {
-        if (key.isEmpty() || key.startsWith(".") || key.endsWith(".") || key.contains("..")) { return false; }
-        for (int index = 0; index < key.length; index++) {
-            char character = key.charAt(index);
-            bool ok = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_' || character == '.';
-            if (!ok) { return false; }
-        }
-        return true;
-    }
+	class bool validKey(string key) {
+		if (key.isEmpty() || key.startsWith(".") || key.endsWith(".") || key.contains("..")) { return false; }
+		for (int index = 0; index < key.length; index++) {
+			char character = key.charAt(index);
+			bool ok = (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_' || character == '.';
+			if (!ok) { return false; }
+		}
+		return true;
+	}
 
-    class void page(Contract contract, JSONValue page, Vector<string> keys, Vector<string> commands) {
-        contract.expect(page.get("fields").isArray() && page.get("fields").length > 0, "page " + SemuJson.textAt(page, "id") + " has fields");
-        contract.expect(page.length == (page.has("commands") ? 5 : 4), "page " + SemuJson.textAt(page, "id") + " has exact members");
-        JSONValue fields = page.get("fields");
-        for (int index = 0; index < fields.length; index++) {
-            JSONValue field = fields.at(index);
-            string key = SemuJson.textAt(field, "key");
-            string type = SemuJson.textAt(field, "type");
-            contract.expect(SettingsUiContract.validKey(key) && !keys.contains(key), "field key is valid and unique: " + key);
-            keys.push(key);
-            contract.expect(field.length == (type == "choice" ? 5 : 4), "field has exact members: " + key);
-            if (type == "boolean") { contract.expect(field.get("value").isBool(), "boolean value: " + key); }
-            if (type == "integer") { contract.expect(field.get("value").isNumber(), "integer value: " + key); }
-            if (type == "choice") {
-                contract.expect(SemuJson.strings(field.get("choices")).contains(SemuJson.text(field.get("value"))), "choice value is declared: " + key);
-                if (key.endsWith(".bezel_variant") || key.endsWith(".shader_variant")) { contract.expect(SemuJson.strings(field.get("choices")).contains("none"), "a system's look can be turned off on its own page: " + key); }
-            }
-        }
-        if (!page.has("commands")) { return; }
-        JSONValue declared = page.get("commands");
-        for (int index = 0; index < declared.length; index++) {
-            string id = SemuJson.textAt(declared.at(index), "id");
-            contract.expect(!commands.contains(id), "command placed once: " + id);
-            commands.push(id);
-        }
-    }
+	class void page(Contract contract, JSONValue page, Vector<string> keys, Vector<string> commands) {
+		contract.expect(page.get("fields").isArray() && page.get("fields").length > 0, "page " + SemuJson.textAt(page, "id") + " has fields");
+		contract.expect(page.length == (page.has("commands") ? 5 : 4), "page " + SemuJson.textAt(page, "id") + " has exact members");
+		JSONValue fields = page.get("fields");
+		for (int index = 0; index < fields.length; index++) {
+			JSONValue field = fields.at(index);
+			string key = SemuJson.textAt(field, "key");
+			string type = SemuJson.textAt(field, "type");
+			contract.expect(SettingsUiContract.validKey(key) && !keys.contains(key), "field key is valid and unique: " + key);
+			keys.push(key);
+			contract.expect(field.length == (type == "choice" ? 5 : 4), "field has exact members: " + key);
+			if (type == "boolean") { contract.expect(field.get("value").isBool(), "boolean value: " + key); }
+			if (type == "integer") { contract.expect(field.get("value").isNumber(), "integer value: " + key); }
+			if (type == "choice") {
+				contract.expect(SemuJson.strings(field.get("choices")).contains(SemuJson.text(field.get("value"))), "choice value is declared: " + key);
+				if (key.endsWith(".bezel_variant") || key.endsWith(".shader_variant")) { contract.expect(SemuJson.strings(field.get("choices")).contains("none"), "a system's look can be turned off on its own page: " + key); }
+			}
+		}
+		if (!page.has("commands")) { return; }
+		JSONValue declared = page.get("commands");
+		for (int index = 0; index < declared.length; index++) {
+			string id = SemuJson.textAt(declared.at(index), "id");
+			contract.expect(!commands.contains(id), "command placed once: " + id);
+			commands.push(id);
+		}
+	}
 
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("linux-desktop");
-        JSONValue document = SemuSettingsUi.document(fixture.model, fixture.plan);
-        contract.expect(document.length == 7, "settings ui document has exactly seven members");
-        contract.expect(SemuJson.textAt(document, "protocol") == "semu-settings-v2", "settings ui protocol");
-        contract.expect(SemuJson.textAt(document, "title") == SemuSettingsUi.title(), "settings ui title matches the manifest label");
-        contract.expect(SemuJson.textAt(document, "save.strategy") == "apply_last_changed_write" && SemuJson.textAt(document, "save.apply_flag") == "--apply", "save protocol");
-        Vector<string> keys = [];
-        Vector<string> placed = [];
-        JSONValue sections = document.get("sections");
-        contract.expect(sections.isArray() && sections.length >= 3, "settings ui has visuals, per-system and interface sections");
-        for (int index = 0; index < sections.length; index++) {
-            JSONValue section = sections.at(index);
-            if (SemuJson.textAt(section, "kind") == "page") {
-                SettingsUiContract.page(contract, section, keys, placed);
-                continue;
-            }
-            contract.expect(section.length == 4 && section.get("sections").isArray() && section.get("sections").length > 0, "menu " + SemuJson.textAt(section, "id") + " has pages");
-            JSONValue pages = section.get("sections");
-            for (int page = 0; page < pages.length; page++) { SettingsUiContract.page(contract, pages.at(page), keys, placed); }
-        }
-        contract.expect(keys.contains("visual.bezels") && keys.contains("visual.systems.gb.bezel_variant") && keys.contains("ui.theme"), "settings ui exposes bezels, the gb variant and the theme");
-        string fitLabel = "";
-        string fitChoices = "";
-        bool integerSwitch = false;
-        JSONValue visuals = sections.at(0).get("fields");
-        for (int index = 0; index < visuals.length; index++) {
-            if (SemuJson.textAt(visuals.at(index), "key") == "visual.placement") { fitLabel = SemuJson.textAt(visuals.at(index), "label"); fitChoices = visuals.at(index).get("choices").stringify(); }
-            if (SemuJson.textAt(visuals.at(index), "key") == "visual.integer_scaling") { integerSwitch = true; }
-        }
-        contract.expect(fitLabel == "FIT (UNLESS A SYSTEM CHOOSES)" && fitChoices == "[\"game\",\"bezel\",\"game_fractional\",\"bezel_fractional\"]" && !integerSwitch,
-            "the settings offer Fit's four states as the radial cycles them, and no separate integer switch: with the bezel off the Fit state's whole step or not decides (M16 item 7); label " + fitLabel + ", choices " + fitChoices);
-        contract.expect(placed.length == document.get("commands").length && placed.contains("reset-settings"), "every declared command is placed exactly once");
-        JSONValue manifest = SemuSettingsUi.manifest("/nix/store/x-semu/bin/semu");
-        contract.expect(manifest.length == 2 && manifest.get("entry").length == 5 && manifest.get("entry").get("actions").length == 3, "manifest has the exact member counts ES-DE checks");
-        contract.expect(SemuJson.textAt(manifest, "entry.label") == SemuJson.textAt(document, "title"), "manifest label equals the document title");
-        contract.expect(SemuSettingsUi.upper("Nintendo Game Boy") == "NINTENDO GAME BOY", "labels are uppercased");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("linux-desktop");
+		JSONValue document = SemuSettingsUi.document(fixture.model, fixture.plan);
+		contract.expect(document.length == 7, "settings ui document has exactly seven members");
+		contract.expect(SemuJson.textAt(document, "protocol") == "semu-settings-v2", "settings ui protocol");
+		contract.expect(SemuJson.textAt(document, "title") == SemuSettingsUi.title(), "settings ui title matches the manifest label");
+		contract.expect(SemuJson.textAt(document, "save.strategy") == "apply_last_changed_write" && SemuJson.textAt(document, "save.apply_flag") == "--apply", "save protocol");
+		Vector<string> keys = [];
+		Vector<string> placed = [];
+		JSONValue sections = document.get("sections");
+		contract.expect(sections.isArray() && sections.length >= 3, "settings ui has visuals, per-system and interface sections");
+		for (int index = 0; index < sections.length; index++) {
+			JSONValue section = sections.at(index);
+			if (SemuJson.textAt(section, "kind") == "page") {
+				SettingsUiContract.page(contract, section, keys, placed);
+				continue;
+			}
+			contract.expect(section.length == 4 && section.get("sections").isArray() && section.get("sections").length > 0, "menu " + SemuJson.textAt(section, "id") + " has pages");
+			JSONValue pages = section.get("sections");
+			for (int page = 0; page < pages.length; page++) { SettingsUiContract.page(contract, pages.at(page), keys, placed); }
+		}
+		contract.expect(keys.contains("visual.bezels") && keys.contains("visual.systems.gb.bezel_variant") && keys.contains("ui.theme"), "settings ui exposes bezels, the gb variant and the theme");
+		string fitLabel = "";
+		string fitChoices = "";
+		bool integerSwitch = false;
+		JSONValue visuals = sections.at(0).get("fields");
+		for (int index = 0; index < visuals.length; index++) {
+			if (SemuJson.textAt(visuals.at(index), "key") == "visual.placement") { fitLabel = SemuJson.textAt(visuals.at(index), "label"); fitChoices = visuals.at(index).get("choices").stringify(); }
+			if (SemuJson.textAt(visuals.at(index), "key") == "visual.integer_scaling") { integerSwitch = true; }
+		}
+		contract.expect(fitLabel == "FIT (UNLESS A SYSTEM CHOOSES)" && fitChoices == "[\"game\",\"bezel\",\"game_fractional\",\"bezel_fractional\"]" && !integerSwitch, "the settings offer Fit's four states as the radial cycles them, and no separate integer switch: with the bezel off the Fit state's whole step or not decides (M16 item 7); label " + fitLabel + ", choices " + fitChoices);
+		contract.expect(placed.length == document.get("commands").length && placed.contains("reset-settings"), "every declared command is placed exactly once");
+		JSONValue manifest = SemuSettingsUi.manifest("/nix/store/x-semu/bin/semu");
+		contract.expect(manifest.length == 2 && manifest.get("entry").length == 5 && manifest.get("entry").get("actions").length == 3, "manifest has the exact member counts ES-DE checks");
+		contract.expect(SemuJson.textAt(manifest, "entry.label") == SemuJson.textAt(document, "title"), "manifest label equals the document title");
+		contract.expect(SemuSettingsUi.upper("Nintendo Game Boy") == "NINTENDO GAME BOY", "labels are uppercased");
+	}
 }
 
 class SteamContract {  // Semu's entry in the file Library.Steam reads and writes: ours exact, everything else kept
-    class void run(Contract contract) {
-        contract.expect(SteamShortcut.idOf("Semu", "/x/semu-es-de") == 4175107067LL, "non-Steam appid matches Steam's crc32 seed");
-        Fixture fixture = Fixture("linux-desktop");
-        string root = PathTools.join(fixture.scratch, "steam");
-        string file = PathTools.join(root, "userdata/1234/config/shortcuts.vdf");
-        SemuPaths.removeFile(file);
-        SteamShortcuts seeded = SteamShortcuts.read(file);
-        seeded.ensure("Other Game", "/opt/other/run", "/opt/other");
-        seeded.ensure("Semu", "/an/older/semu", "/home/u");
-        seeded.write(file);
-        Bytes other = seeded.entries.get(0).body();
-        contract.expect(SemuShortcut.files(root).length == 1 && SemuShortcut.files(root).get(0) == file, "profile discovery finds userdata/<id>/config");
-        string launcher = SemuShortcut.launcher(fixture.plan);
-        contract.expect(launcher == "/run/current-system/sw/bin/semu-es-de", "desktop target names the stable launcher");
-        contract.expect(SemuShortcut.install(fixture.plan, root, false) == 0, "semu shortcut installed beside another");
-        SteamShortcuts parsed = SteamShortcuts.read(file);
-        contract.expect(parsed.entries.length == 2, f"the stale Semu entry is replaced, not kept beside the new one ({parsed.entries.length})");
-        contract.expect(parsed.entries.get(0).body() == other, "foreign entry preserved byte for byte");
-        SteamShortcut ours = parsed.entries.get(1);
-        contract.expect(ours.name == "Semu" && ours.runs(launcher) && ours.startDirectory == SteamShortcut.quoted(SemuShortcut.startDir(fixture.plan)), "semu entry parsed back");
-        contract.expect(ours.id == SteamShortcut.idOf("Semu", launcher, Platform.hostname()) && ours.launchUrl().startsWith("steam://rungameid/"), "its number is this machine's own");
-        Bytes once = FileSystem.readBytes(file);
-        contract.expect(SemuShortcut.install(fixture.plan, root, false) == 0 && FileSystem.readBytes(file) == once, "a second install changes nothing");
-        contract.expect(SemuShortcut.status(fixture.plan, root) == 0, "status finds the shortcut");
-        FileSystem.writeBytes(file, once.slice(0, once.length - 3));
-        contract.expect(SemuShortcut.install(fixture.plan, root, false) == 1 && FileSystem.readBytes(file).length == once.length - 3, "a file that cannot be walked is refused and left alone");
-        Fixture deck = Fixture("steam-deck");
-        contract.expect(SemuShortcut.launcher(deck.plan).endsWith("/Applications/Semu/bin/semu-deck"), "deck target names the installed launcher");
-    }
+	class void run(Contract contract) {
+		contract.expect(SteamShortcut.idOf("Semu", "/x/semu-es-de") == 4175107067LL, "non-Steam appid matches Steam's crc32 seed");
+		Fixture fixture = Fixture("linux-desktop");
+		string root = PathTools.join(fixture.scratch, "steam");
+		string file = PathTools.join(root, "userdata/1234/config/shortcuts.vdf");
+		SemuPaths.removeFile(file);
+		SteamShortcuts seeded = SteamShortcuts.read(file);
+		seeded.ensure("Other Game", "/opt/other/run", "/opt/other");
+		seeded.ensure("Semu", "/an/older/semu", "/home/u");
+		seeded.write(file);
+		Bytes other = seeded.entries.get(0).body();
+		contract.expect(SemuShortcut.files(root).length == 1 && SemuShortcut.files(root).get(0) == file, "profile discovery finds userdata/<id>/config");
+		string launcher = SemuShortcut.launcher(fixture.plan);
+		contract.expect(launcher == "/run/current-system/sw/bin/semu-es-de", "desktop target names the stable launcher");
+		contract.expect(SemuShortcut.install(fixture.plan, root, false) == 0, "semu shortcut installed beside another");
+		SteamShortcuts parsed = SteamShortcuts.read(file);
+		contract.expect(parsed.entries.length == 2, f"the stale Semu entry is replaced, not kept beside the new one ({parsed.entries.length})");
+		contract.expect(parsed.entries.get(0).body() == other, "foreign entry preserved byte for byte");
+		SteamShortcut ours = parsed.entries.get(1);
+		contract.expect(ours.name == "Semu" && ours.runs(launcher) && ours.startDirectory == SteamShortcut.quoted(SemuShortcut.startDir(fixture.plan)), "semu entry parsed back");
+		contract.expect(ours.id == SteamShortcut.idOf("Semu", launcher, Platform.hostname()) && ours.launchUrl().startsWith("steam://rungameid/"), "its number is this machine's own");
+		Bytes once = FileSystem.readBytes(file);
+		contract.expect(SemuShortcut.install(fixture.plan, root, false) == 0 && FileSystem.readBytes(file) == once, "a second install changes nothing");
+		contract.expect(SemuShortcut.status(fixture.plan, root) == 0, "status finds the shortcut");
+		FileSystem.writeBytes(file, once.slice(0, once.length - 3));
+		contract.expect(SemuShortcut.install(fixture.plan, root, false) == 1 && FileSystem.readBytes(file).length == once.length - 3, "a file that cannot be walked is refused and left alone");
+		Fixture deck = Fixture("steam-deck");
+		contract.expect(SemuShortcut.launcher(deck.plan).endsWith("/Applications/Semu/bin/semu-deck"), "deck target names the installed launcher");
+	}
 }
 
 class UnifiedInputContract {  // one action vocabulary: chords parse, routes are explicit, the menu reaches both the renderer and the supervisor
-    class void run(Contract contract) {
-        Vector<int> save = SemuKeyNames.chord("Ctrl+S");
-        contract.expect(save.length == 2 && save.get(0) == KEY_LEFTCTRL && save.get(1) == KEY_S, "Ctrl+S parses to left control then S");
-        Vector<int> wii = SemuKeyNames.chord("Ctrl+Shift+F9");
-        contract.expect(wii.length == 3 && wii.get(2) == KEY_F9, "Ctrl+Shift+F9 parses with two modifiers");
-        contract.expect(SemuKeyNames.chord("Ctrl++").length == 2 && SemuKeyNames.chord("Ctrl+Bogus").isEmpty(), "plus is a key and unknown keys reject the chord");
-        contract.expect(SemuKeyNames.button("north") == BTN_NORTH && SemuKeyNames.button("select") == BTN_SELECT && SemuKeyNames.button("dpad_left") == BTN_DPAD_LEFT, "gamepad button names map to evdev codes");
-        contract.expect(SemuActionRouter.route("state.save", true, true) == "udp:SAVE_STATE_SLOT", "RetroArch actions go through the command port even from a keyboard chord, saves naming Semu's slot");
-        contract.expect(SemuActionRouter.route("state.save", false, false) == "inject", "native emulators get the chord typed for a gamepad chord");
-        contract.expect(SemuActionRouter.route("state.save", false, true) == "none", "a keyboard chord already reached a native emulator");
-        contract.expect(SemuActionRouter.route("ui.menu", false, false) == "semu" && SemuActionRouter.route("visual.bezels.toggle", true, true) == "semu", "menu and visual toggles are Semu's own");
-        contract.expect(SemuActions.code("visual.bezels.toggle") == SemuActions.bezelsToggle() && SemuActions.id(SemuActions.shadersToggle()) == "visual.shaders.toggle", "visual toggles have journal codes");
-        Fixture fixture = Fixture("linux-desktop");
-        string assets = fixture.plan.assetRoot;
-        string roms = PathTools.join(fixture.scratch, "roms");
-        FileSystem.mkdirp(PathTools.join(roms, "gb"));
-        FileSystem.writeText(PathTools.join(roms, "gb/Tetris.zip"), "");
-        FileSystem.mkdirp(PathTools.join(assets, "bin"));
-        FileSystem.writeText(PathTools.join(assets, "bin/retroarch"), "#!/bin/sh\n");
-        FileSystem.mkdirp(PathTools.join(assets, "lib/retroarch/cores"));
-        FileSystem.writeText(PathTools.join(assets, "lib/retroarch/cores/gambatte_libretro.so"), "");
-        fixture.plan.tokens.put("roms", roms);
-        SemuLaunchPlan launch = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Tetris.zip", fixture.diagnostics);
-        contract.expect(launch.ok(), "launch plan for the input contract resolves: " + launch.error);
-        contract.expect(launch.menuLabels.length == 9 && launch.menuActions.get(0) == "ui.menu.back" && launch.menuActions.get(6) == "visual.placement.next" && launch.menuActions.get(7) == "system.reset" && launch.menuActions.get(8) == "app.quit" && !launch.menuActions.contains("visual.output.next"), "menu items reach the supervisor in order: gb shows FIT (a bezel to place) and no ASPECT (one output)");
-        contract.expect(launch.environment.contains("SEMU_MENU_ITEMS=" + launch.menuLabels.join("|")), "menu labels reach the renderer");
-        contract.expect(launch.chordModifier == "select" && launch.chordButtons.contains("north") && launch.chordActions.get(launch.chordButtons.indexOf("north")) == "ui.menu", "Select+Y opens the Semu menu");
-        contract.expect(launch.actionChords.contains("state.save=Ctrl+S") && launch.pauseAction == "ui.pause", "action chords and the pause action are carried");
-        contract.expect(launch.retroarchPort == 55355 && launch.stateDir.endsWith("/retroarch"), "RetroArch launches know the command port and the journal directory");
-    }
+	class void run(Contract contract) {
+		Vector<int> save = SemuKeyNames.chord("Ctrl+S");
+		contract.expect(save.length == 2 && save.get(0) == KEY_LEFTCTRL && save.get(1) == KEY_S, "Ctrl+S parses to left control then S");
+		Vector<int> wii = SemuKeyNames.chord("Ctrl+Shift+F9");
+		contract.expect(wii.length == 3 && wii.get(2) == KEY_F9, "Ctrl+Shift+F9 parses with two modifiers");
+		contract.expect(SemuKeyNames.chord("Ctrl++").length == 2 && SemuKeyNames.chord("Ctrl+Bogus").isEmpty(), "plus is a key and unknown keys reject the chord");
+		contract.expect(SemuKeyNames.button("north") == BTN_NORTH && SemuKeyNames.button("select") == BTN_SELECT && SemuKeyNames.button("dpad_left") == BTN_DPAD_LEFT, "gamepad button names map to evdev codes");
+		contract.expect(SemuActionRouter.route("state.save", true, true) == "udp:SAVE_STATE_SLOT", "RetroArch actions go through the command port even from a keyboard chord, saves naming Semu's slot");
+		contract.expect(SemuActionRouter.route("state.save", false, false) == "inject", "native emulators get the chord typed for a gamepad chord");
+		contract.expect(SemuActionRouter.route("state.save", false, true) == "none", "a keyboard chord already reached a native emulator");
+		contract.expect(SemuActionRouter.route("ui.menu", false, false) == "semu" && SemuActionRouter.route("visual.bezels.toggle", true, true) == "semu", "menu and visual toggles are Semu's own");
+		contract.expect(SemuActions.code("visual.bezels.toggle") == SemuActions.bezelsToggle() && SemuActions.id(SemuActions.shadersToggle()) == "visual.shaders.toggle", "visual toggles have journal codes");
+		Fixture fixture = Fixture("linux-desktop");
+		string assets = fixture.plan.assetRoot;
+		string roms = PathTools.join(fixture.scratch, "roms");
+		FileSystem.mkdirp(PathTools.join(roms, "gb"));
+		FileSystem.writeText(PathTools.join(roms, "gb/Tetris.zip"), "");
+		FileSystem.mkdirp(PathTools.join(assets, "bin"));
+		FileSystem.writeText(PathTools.join(assets, "bin/retroarch"), "#!/bin/sh\n");
+		FileSystem.mkdirp(PathTools.join(assets, "lib/retroarch/cores"));
+		FileSystem.writeText(PathTools.join(assets, "lib/retroarch/cores/gambatte_libretro.so"), "");
+		fixture.plan.tokens.put("roms", roms);
+		SemuLaunchPlan launch = SemuLauncher.plan(fixture.model, fixture.plan, "retroarch", "gb", "", "Tetris.zip", fixture.diagnostics);
+		contract.expect(launch.ok(), "launch plan for the input contract resolves: " + launch.error);
+		contract.expect(launch.menuLabels.length == 9 && launch.menuActions.get(0) == "ui.menu.back" && launch.menuActions.get(6) == "visual.placement.next" && launch.menuActions.get(7) == "system.reset" && launch.menuActions.get(8) == "app.quit" && !launch.menuActions.contains("visual.output.next"), "menu items reach the supervisor in order: gb shows FIT (a bezel to place) and no ASPECT (one output)");
+		contract.expect(launch.environment.contains("SEMU_MENU_ITEMS=" + launch.menuLabels.join("|")), "menu labels reach the renderer");
+		contract.expect(launch.chordModifier == "select" && launch.chordButtons.contains("north") && launch.chordActions.get(launch.chordButtons.indexOf("north")) == "ui.menu", "Select+Y opens the Semu menu");
+		contract.expect(launch.actionChords.contains("state.save=Ctrl+S") && launch.pauseAction == "ui.pause", "action chords and the pause action are carried");
+		contract.expect(launch.retroarchPort == 55355 && launch.stateDir.endsWith("/retroarch"), "RetroArch launches know the command port and the journal directory");
+	}
 }
 
 class SteamInputContract {  // the Deck template Steam loads: radials carry the semantic icons and the action chords
-    class void run(Contract contract) {
-        Fixture fixture = Fixture("steam-deck");
-        JSONValue root = SemuJson.readFile(SteamInputTemplates.source(fixture.plan));
-        contract.expect(!root.isError(), "steam-deck target has a Steam Input definition");
-        SteamInputDocument document = SteamInputDocument(root);
-        JSONValue template = root.get("templates").at(1);
-        string vdf = SteamInputVdf.render(document, template);
-        contract.contains(vdf, "\"controller_type\"\t\t\"controller_neptune\"", "template targets the Deck controller");
-        contract.contains(vdf, "\"mode\" \"radial_menu\"", "the left trackpad hosts a radial menu");
-        contract.contains(vdf, "key_press LEFT_CONTROL, Save State, semu-save.png, #232323 #FFFFFF", "save state slot presses the Ctrl chord with its icon");
-        contract.contains(vdf, "key_press S, Save State, semu-save.png, #232323 #FFFFFF", "save state chord ends in S");
-        contract.contains(vdf, "key_press UP_ARROW, Menu Up", "menu radial navigates the native menu");
-        contract.contains(vdf, "xinput_button START, Quit Emulator", "quit carries the Start+Select gamepad fallback");
-        contract.contains(vdf, "\"touch_menu_show_labels\" \"0\"", "radials show icons, not labels");
-        string out = PathTools.join(fixture.scratch, "steam-templates");
-        contract.expect(SteamInputTemplates.publish(fixture.plan, out, PathTools.join(out, "icons")) == 0, "templates publish into a directory");
-        contract.expect(FileSystem.isFile(PathTools.join(out, "neptune-full.vdf")) && FileSystem.isFile(PathTools.join(out, "icons/semu-save.png")), "the full template and its icons are written");
-    }
+	class void run(Contract contract) {
+		Fixture fixture = Fixture("steam-deck");
+		JSONValue root = SemuJson.readFile(SteamInputTemplates.source(fixture.plan));
+		contract.expect(!root.isError(), "steam-deck target has a Steam Input definition");
+		SteamInputDocument document = SteamInputDocument(root);
+		JSONValue template = root.get("templates").at(1);
+		string vdf = SteamInputVdf.render(document, template);
+		contract.contains(vdf, "\"controller_type\"\t\t\"controller_neptune\"", "template targets the Deck controller");
+		contract.contains(vdf, "\"mode\" \"radial_menu\"", "the left trackpad hosts a radial menu");
+		contract.contains(vdf, "key_press LEFT_CONTROL, Save State, semu-save.png, #232323 #FFFFFF", "save state slot presses the Ctrl chord with its icon");
+		contract.contains(vdf, "key_press S, Save State, semu-save.png, #232323 #FFFFFF", "save state chord ends in S");
+		contract.contains(vdf, "key_press UP_ARROW, Menu Up", "menu radial navigates the native menu");
+		contract.contains(vdf, "xinput_button START, Quit Emulator", "quit carries the Start+Select gamepad fallback");
+		contract.contains(vdf, "\"touch_menu_show_labels\" \"0\"", "radials show icons, not labels");
+		string out = PathTools.join(fixture.scratch, "steam-templates");
+		contract.expect(SteamInputTemplates.publish(fixture.plan, out, PathTools.join(out, "icons")) == 0, "templates publish into a directory");
+		contract.expect(FileSystem.isFile(PathTools.join(out, "neptune-full.vdf")) && FileSystem.isFile(PathTools.join(out, "icons/semu-save.png")), "the full template and its icons are written");
+	}
 }
 
 int main() {
-    setenv("SEMU_PAD_ROSTER", "off", 1);  // launches in the contracts deal synthetic rosters, never this host's pads
-    Contract contract = Contract();
-    InheritedDefinitionContract.run(contract);
-    SettingsWriteContract.run(contract);
-    SettingsUiContract.run(contract);
-    SteamContract.run(contract);
-    UnifiedInputContract.run(contract);
-    SteamInputContract.run(contract);
-    RenderingContract.run(contract);
-    ShaderPipelineContract.run(contract);
-    CoreColourSpecContract.run(contract);
-    BezelPackageContract.run(contract);
-    BezelPlacementContract.run(contract);
-    LayerLookContract.run(contract);
-    OwnedPathsContract.run(contract);
-    HelpContract.run(contract);
-    RenderResolutionContract.run(contract);
-    SteamInputInstallContract.run(contract);
-    LibrarySettingsContract.run(contract);
-    MacTargetContract.run(contract);
-    FrameLayoutSpecContract.run(contract);
-    RetroArchSpecContract.run(contract);
-    EmulatorRuntimeSpecContract.run(contract);
-    StandaloneSpecContract.run(contract);
-    PlaylistSpecContract.run(contract);
-    ContentSpecContract.run(contract);
-    HarnessSpecContract.run(contract);
-    DeckHarnessSpecContract.run(contract);
-    CemuSpecContract.run(contract);
-    SteamInputSpecContract.run(contract);
-    SteamConfigsetSpecContract.run(contract);
-    SteamControllerSpecContract.run(contract);
-    EsDeSpecContract.run(contract);
-    GameBoySpecContract.run(contract);
-    TouchSpecContract.run(contract);
-    RightTrackpadSpecContract.run(contract);
-    WiiPointerSpecContract.run(contract);
-    LaunchSpecContract.run(contract);
-    InputDeliverySpecContract.run(contract);
-    MenuModalSpecContract.run(contract);
-    InputDevicesSpecContract.run(contract);
-    RetroArchKeyboardSpecContract.run(contract);
-    EmulatorHotkeySpecContract.run(contract);
-    EmulatorKeyboardSpecContract.run(contract);
-    SaveSlotSpecContract.run(contract);
-    RenderVariantSpecContract.run(contract);
-    VisualCycleSpecContract.run(contract);
-    LiveVariantSpecContract.run(contract);
-    RenderEnvSpecContract.run(contract);
-    DualLayoutSpecContract.run(contract);
-    DualFitSpecContract.run(contract);
-    EditorDualSpecContract.run(contract);
-    EditorSpecContract.run(contract);
-    BezelEmitSpecContract.run(contract);
-    PlacementSpecContract.run(contract);
-    SceneFillSpecContract.run(contract);
-    GameBoyFitSpecContract.run(contract);
-    TvRoomSpecContract.run(contract);
-    ShaderEdgeSpecContract.run(contract);
-    FieldsReflectionsSpecContract.run(contract);
-    ReflectionAuditSpecContract.run(contract);
-    AuditPackagesSpecContract.run(contract);
-    CrtGdvSpecContract.run(contract);
-    RadialChoicesSpecContract.run(contract);
-    RadialRenderSpecContract.run(contract);
-    PlayersSpecContract.run(contract);
-    ControllerLayoutsSpecContract.run(contract);
-    PerformanceSpecContract.run(contract);
-    BuildFlagsSpecContract.run(contract);
-    ModsSpecContract.run(contract);
-    AudioSpecContract.run(contract);
-    Ps2PictureSpecContract.run(contract);
-    M15DeckSpecContract.run(contract);
-    RenderScaleSpecContract.run(contract);
-    BootResizeSpecContract.run(contract);
-    FitStatesSpecContract.run(contract);
-    TvCutoutSpecContract.run(contract);
-    RenderScaleWiringSpecContract.run(contract);
-    FitMigrationSpecContract.run(contract);
-    ToastLabelsSpecContract.run(contract);
-    FlycastKeysSpecContract.run(contract);
-    LayoutMigrateSpecContract.run(contract);
-    FlycastPacingSpecContract.run(contract);
-    PictureEdgesSpecContract.run(contract);
-    M16ReviewSpecContract.run(contract);
-    NominalFrameSpecContract.run(contract);
-    RetroArchPacingSpecContract.run(contract);
-    EmulatorOsdSpecContract.run(contract);
-    VulkanPassthroughSpec.run(contract, Fixture("steam-deck"));
-    ModelContract.run(contract);
-    SettingsLadderContract.run(contract);
-    EsDeContract.run(contract);
-    RetroArchProfileContract.run(contract);
-    NativeProfilesContract.run(contract);
-    LaunchPlanContract.run(contract);
-    if (contract.failures > 0) {
-        Console.error(f"FAILED: {contract.failures} of {contract.checks} checks");
-        return 1;
-    }
-    Console.log(f"PASS: {contract.checks} checks");
-    return 0;
+	setenv("SEMU_PAD_ROSTER", "off", 1);  // launches in the contracts deal synthetic rosters, never this host's pads
+	Contract contract = Contract();
+	InheritedDefinitionContract.run(contract);
+	SettingsWriteContract.run(contract);
+	SettingsUiContract.run(contract);
+	SteamContract.run(contract);
+	UnifiedInputContract.run(contract);
+	SteamInputContract.run(contract);
+	RenderingContract.run(contract);
+	ShaderPipelineContract.run(contract);
+	CoreColourSpecContract.run(contract);
+	BezelPackageContract.run(contract);
+	BezelPlacementContract.run(contract);
+	LayerLookContract.run(contract);
+	OwnedPathsContract.run(contract);
+	HelpContract.run(contract);
+	RenderResolutionContract.run(contract);
+	SteamInputInstallContract.run(contract);
+	LibrarySettingsContract.run(contract);
+	MacTargetContract.run(contract);
+	FrameLayoutSpecContract.run(contract);
+	RetroArchSpecContract.run(contract);
+	EmulatorRuntimeSpecContract.run(contract);
+	StandaloneSpecContract.run(contract);
+	PlaylistSpecContract.run(contract);
+	ContentSpecContract.run(contract);
+	HarnessSpecContract.run(contract);
+	DeckHarnessSpecContract.run(contract);
+	CemuSpecContract.run(contract);
+	SteamInputSpecContract.run(contract);
+	SteamConfigsetSpecContract.run(contract);
+	SteamControllerSpecContract.run(contract);
+	EsDeSpecContract.run(contract);
+	GameBoySpecContract.run(contract);
+	TouchSpecContract.run(contract);
+	RightTrackpadSpecContract.run(contract);
+	WiiPointerSpecContract.run(contract);
+	LaunchSpecContract.run(contract);
+	InputDeliverySpecContract.run(contract);
+	MenuModalSpecContract.run(contract);
+	InputDevicesSpecContract.run(contract);
+	RetroArchKeyboardSpecContract.run(contract);
+	EmulatorHotkeySpecContract.run(contract);
+	EmulatorKeyboardSpecContract.run(contract);
+	SaveSlotSpecContract.run(contract);
+	RenderVariantSpecContract.run(contract);
+	VisualCycleSpecContract.run(contract);
+	LiveVariantSpecContract.run(contract);
+	RenderEnvSpecContract.run(contract);
+	DualLayoutSpecContract.run(contract);
+	DualFitSpecContract.run(contract);
+	EditorDualSpecContract.run(contract);
+	EditorSpecContract.run(contract);
+	BezelEmitSpecContract.run(contract);
+	PlacementSpecContract.run(contract);
+	SceneFillSpecContract.run(contract);
+	GameBoyFitSpecContract.run(contract);
+	TvRoomSpecContract.run(contract);
+	ShaderEdgeSpecContract.run(contract);
+	FieldsReflectionsSpecContract.run(contract);
+	ReflectionAuditSpecContract.run(contract);
+	AuditPackagesSpecContract.run(contract);
+	CrtGdvSpecContract.run(contract);
+	RadialChoicesSpecContract.run(contract);
+	RadialRenderSpecContract.run(contract);
+	PlayersSpecContract.run(contract);
+	ControllerLayoutsSpecContract.run(contract);
+	PerformanceSpecContract.run(contract);
+	BuildFlagsSpecContract.run(contract);
+	ModsSpecContract.run(contract);
+	AudioSpecContract.run(contract);
+	Ps2PictureSpecContract.run(contract);
+	M15DeckSpecContract.run(contract);
+	RenderScaleSpecContract.run(contract);
+	BootResizeSpecContract.run(contract);
+	FitStatesSpecContract.run(contract);
+	TvCutoutSpecContract.run(contract);
+	RenderScaleWiringSpecContract.run(contract);
+	FitMigrationSpecContract.run(contract);
+	ToastLabelsSpecContract.run(contract);
+	FlycastKeysSpecContract.run(contract);
+	LayoutMigrateSpecContract.run(contract);
+	FlycastPacingSpecContract.run(contract);
+	PictureEdgesSpecContract.run(contract);
+	M16ReviewSpecContract.run(contract);
+	NominalFrameSpecContract.run(contract);
+	RetroArchPacingSpecContract.run(contract);
+	EmulatorOsdSpecContract.run(contract);
+	VulkanPassthroughSpec.run(contract, Fixture("steam-deck"));
+	ModelContract.run(contract);
+	SettingsLadderContract.run(contract);
+	EsDeContract.run(contract);
+	RetroArchProfileContract.run(contract);
+	NativeProfilesContract.run(contract);
+	LaunchPlanContract.run(contract);
+	AuditFixesSpecContract.run(contract);
+	if (contract.failures > 0) {
+		Console.error(f"FAILED: {contract.failures} of {contract.checks} checks");
+		return 1;
+	}
+	Console.log(f"PASS: {contract.checks} checks");
+	return 0;
 }

@@ -5,6 +5,7 @@
 // manifest lists are ever removed.
 
 import Library.System.FileSystem;
+
 import ../lib/paths.btrc;
 import ../model.btrc;
 import ../resolve.btrc;
@@ -17,112 +18,112 @@ import ./title_settings.btrc;
 import ./updates.btrc;
 
 class SemuModInstaller {
-    class SemuModInstallReport install(SemuPlan plan, SemuEmulator emulator, SemuSystem system) {  // the caller has bound state_root to this emulator
-        SemuModInstallReport report = SemuModInstallReport();
-        string stateRoot = plan.path("state_root");
-        SemuModManifest manifest = SemuModManifest.read(stateRoot);
-        Vector<SemuModKind> kinds = SemuModKind.declared(plan, emulator);
-        bool off = !SemuModLibrary.configured(plan);
-        if (!kinds.isEmpty() && !off && !SemuModLibrary.available(plan)) {
-            report.add("mods: library absent at " + plan.path("mods") + ", nothing changed");
-        } else {
-            int scale = 0;  // the composed scale, worked out once and only for a kind with title settings
-            for kind in kinds {
-                if (scale == 0 && !kind.titlePath.isEmpty()) { scale = SemuComposedScale.of(plan, system, emulator.id); }
-                SemuModInstaller.reconcile(plan, kind, stateRoot, off, scale, manifest, report);
-            }
-            if (off && !kinds.isEmpty()) { report.add("mods: off (paths.mods is empty)"); }
-        }
-        SemuTitleUpdates.write(plan, emulator, stateRoot, manifest, report);
-        if (!manifest.write(stateRoot)) { report.note("mods: could not write " + manifest.path); }
-        return report;
-    }
+	class SemuModInstallReport install(SemuPlan plan, SemuEmulator emulator, SemuSystem system) {  // the caller has bound state_root to this emulator
+		SemuModInstallReport report = SemuModInstallReport();
+		string stateRoot = plan.path("state_root");
+		SemuModManifest manifest = SemuModManifest.read(stateRoot);
+		Vector<SemuModKind> kinds = SemuModKind.declared(plan, emulator);
+		bool off = !SemuModLibrary.configured(plan);
+		if (!kinds.isEmpty() && !off && !SemuModLibrary.available(plan)) {
+			report.add("mods: library absent at " + plan.path("mods") + ", nothing changed");
+		} else {
+			int scale = 0;  // the composed scale, worked out once and only for a kind with title settings
+			for kind in kinds {
+				if (scale == 0 && !kind.titlePath.isEmpty()) { scale = SemuComposedScale.of(plan, system, emulator.id); }
+				SemuModInstaller.reconcile(plan, kind, stateRoot, off, scale, manifest, report);
+			}
+			if (off && !kinds.isEmpty()) { report.add("mods: off (paths.mods is empty)"); }
+		}
+		SemuTitleUpdates.write(plan, emulator, stateRoot, manifest, report);
+		if (!manifest.write(stateRoot)) { report.note("mods: could not write " + manifest.path); }
+		return report;
+	}
 
-    class SemuModInstallReport repair(SemuPlan plan, SemuEmulator emulator) {
-        SemuModInstallReport report = SemuModInstallReport();
-        if (!SemuModLibrary.available(plan)) { report.note("mods: library absent, nothing repaired"); return report; }
-        string stateRoot = plan.path("state_root");
-        SemuModManifest manifest = SemuModManifest.read(stateRoot);
-        for kind in SemuModKind.declared(plan, emulator) {
-            for entry in SemuModLibrary.entries(plan, kind) {
-                string place = SemuModInstaller.linkPath(kind.target, entry.linkRelative);
-                if (!entry.problem.isEmpty() || !SemuPaths.ownedPlace(stateRoot, place) || !FileSystem.isSymlink(place) || FileSystem.exists(place)) { continue; }
-                string original = FileSystem.readLink(place);
-                string history = PathTools.join(stateRoot, "semu-mod-repairs.tsv");
-                string record = SemuModRecord("link", kind.id, SemuPaths.relative(stateRoot, place), original).line() + "\n";
-                if (!SemuPaths.writeOwned(stateRoot, history, FileSystem.readText(history) + record)) { report.note("mods: could not record repair for " + place); continue; }
-                string outcome = SemuModInstaller.place(stateRoot, place, entry.source, true);
-                report.add(f"{kind.emulator} {kind.id} {entry.relative}: {outcome}");
-                if (outcome.startsWith("installed")) { manifest.records.push(SemuModRecord("link", kind.id, place, FileSystem.readLink(place))); }
-            }
-        }
-        if (!manifest.write(stateRoot)) { report.note("mods: could not write " + manifest.path); }
-        return report;
-    }
+	class SemuModInstallReport repair(SemuPlan plan, SemuEmulator emulator) {
+		SemuModInstallReport report = SemuModInstallReport();
+		if (!SemuModLibrary.available(plan)) { report.note("mods: library absent, nothing repaired"); return report; }
+		string stateRoot = plan.path("state_root");
+		SemuModManifest manifest = SemuModManifest.read(stateRoot);
+		for kind in SemuModKind.declared(plan, emulator) {
+			for entry in SemuModLibrary.entries(plan, kind) {
+				string place = SemuModInstaller.linkPath(kind.target, entry.linkRelative);
+				if (!entry.problem.isEmpty() || !SemuPaths.ownedPlace(stateRoot, place) || !FileSystem.isSymlink(place) || FileSystem.exists(place)) { continue; }
+				string original = FileSystem.readLink(place);
+				string history = PathTools.join(stateRoot, "semu-mod-repairs.tsv");
+				string record = SemuModRecord("link", kind.id, SemuPaths.relative(stateRoot, place), original).line() + "\n";
+				if (!SemuPaths.writeOwned(stateRoot, history, FileSystem.readText(history) + record)) { report.note("mods: could not record repair for " + place); continue; }
+				string outcome = SemuModInstaller.place(stateRoot, place, entry.source, true);
+				report.add(f"{kind.emulator} {kind.id} {entry.relative}: {outcome}");
+				if (outcome.startsWith("installed")) { manifest.records.push(SemuModRecord("link", kind.id, place, FileSystem.readLink(place))); }
+			}
+		}
+		if (!manifest.write(stateRoot)) { report.note("mods: could not write " + manifest.path); }
+		return report;
+	}
 
-    class string existingName(string directory, string name) {  // the spelling of a real folder whose name differs only in case: reused, never doubled
-        if (!FileSystem.isDir(directory)) { return name; }
-        string found = name;
-        for candidate in FileSystem.listDir(directory) {
-            string path = PathTools.join(directory, candidate);
-            if (candidate == name) { return name; }
-            if (candidate.toLower() == name.toLower() && FileSystem.isDir(path) && !FileSystem.isSymlink(path)) { found = candidate; }
-        }
-        return found;
-    }
+	class string existingName(string directory, string name) {  // the spelling of a real folder whose name differs only in case: reused, never doubled
+		if (!FileSystem.isDir(directory)) { return name; }
+		string found = name;
+		for candidate in FileSystem.listDir(directory) {
+			string path = PathTools.join(directory, candidate);
+			if (candidate == name) { return name; }
+			if (candidate.toLower() == name.toLower() && FileSystem.isDir(path) && !FileSystem.isSymlink(path)) { found = candidate; }
+		}
+		return found;
+	}
 
-    class string linkPath(string target, string linkRelative) {
-        Vector<string> parts = Strings.split(linkRelative, "/");
-        string current = target;
-        for (int index = 0; index + 1 < parts.length; index++) { current = PathTools.join(current, SemuModInstaller.existingName(current, parts.get(index))); }
-        return PathTools.join(current, parts.last());
-    }
+	class string linkPath(string target, string linkRelative) {
+		Vector<string> parts = Strings.split(linkRelative, "/");
+		string current = target;
+		for (int index = 0; index + 1 < parts.length; index++) { current = PathTools.join(current, SemuModInstaller.existingName(current, parts.get(index))); }
+		return PathTools.join(current, parts.last());
+	}
 
-    class string place(string stateRoot, string linkPath, string source, bool owned) {  // "installed..." when the link now names SOURCE
-        if (!SemuPaths.ownedPlace(stateRoot, linkPath) || !SemuPaths.prepareDirectory(PathTools.dirname(linkPath))) { return "skipped: a folder above it in the emulator's state is a link"; }
-        string target = SemuPaths.relative(PathTools.dirname(linkPath), source);
-        if (FileSystem.isSymlink(linkPath)) {
-            if (FileSystem.readLink(linkPath) == target) { return "installed"; }
-            if (!owned && SemuPaths.linkDestination(linkPath) != source) { return "shadowed by a link Semu did not make"; }
-            return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed (relinked)" : "failed: could not relink";
-        }
-        if (FileSystem.isDir(linkPath)) {  // an emulator makes an empty title folder before it looks for a pack
-            if (!SemuPaths.removeEmptyDirectory(stateRoot, linkPath)) { return "shadowed by a folder in the emulator's state"; }
-            return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed (replaced the emulator's empty folder)" : "failed: could not link";
-        }
-        if (FileSystem.exists(linkPath)) { return "shadowed by a file in the emulator's state"; }
-        return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed" : "failed: could not link";
-    }
+	class string place(string stateRoot, string linkPath, string source, bool owned) {  // "installed..." when the link now names SOURCE
+		if (!SemuPaths.ownedPlace(stateRoot, linkPath) || !SemuPaths.prepareDirectory(PathTools.dirname(linkPath))) { return "skipped: a folder above it in the emulator's state is a link"; }
+		string target = SemuPaths.relative(PathTools.dirname(linkPath), source);
+		if (FileSystem.isSymlink(linkPath)) {
+			if (FileSystem.readLink(linkPath) == target) { return "installed"; }
+			if (!owned && SemuPaths.linkDestination(linkPath) != source) { return "shadowed by a link Semu did not make"; }
+			return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed (relinked)" : "failed: could not relink";
+		}
+		if (FileSystem.isDir(linkPath)) {  // an emulator makes an empty title folder before it looks for a pack
+			if (!SemuPaths.removeEmptyDirectory(stateRoot, linkPath)) { return "shadowed by a folder in the emulator's state"; }
+			return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed (replaced the emulator's empty folder)" : "failed: could not link";
+		}
+		if (FileSystem.exists(linkPath)) { return "shadowed by a file in the emulator's state"; }
+		return SemuPaths.linkOwned(stateRoot, linkPath, target) ? "installed" : "failed: could not link";
+	}
 
-    class void reconcile(SemuPlan plan, SemuModKind kind, string stateRoot, bool off, int scale, SemuModManifest manifest, SemuModInstallReport report) {
-        string label = kind.emulator + " " + kind.id;
-        bool contained = !stateRoot.isEmpty() && SemuPaths.ownedPlace(stateRoot, kind.target) && !FileSystem.isSymlink(kind.target);
-        if (!contained || (!off && !SemuPaths.prepareDirectory(kind.target))) {
-            report.note(f"mods: {label} target {kind.target} is not a real folder in the emulator's state; left alone");
-            return;
-        }
-        Vector<SemuModRecord> links = [];
-        Vector<string> titles = [];
-        Vector<SemuModEntry> entries = [];
-        if (!off) { entries = SemuModLibrary.entries(plan, kind); }
-        for entry in entries {
-            if (!entry.problem.isEmpty()) {
-                report.add(f"{label} {entry.relative}: {entry.problem}");
-                continue;
-            }
-            string path = SemuModInstaller.linkPath(kind.target, entry.linkRelative);
-            string outcome = SemuModInstaller.place(stateRoot, path, entry.source, manifest.ownsLink(stateRoot, path));
-            report.add(f"{label} {entry.relative}: {outcome}");
-            if (!outcome.startsWith("installed")) { continue; }
-            links.push(SemuModRecord("link", kind.id, path, FileSystem.readLink(path)));
-            if (!titles.contains(entry.title())) { titles.push(entry.title()); }
-        }
-        for record in manifest.of("link", kind.id) {
-            bool kept = false;
-            for link in links { if (link.path == record.path) { kept = true; } }
-            if (!kept && SemuPaths.removeOwnedLink(stateRoot, record.path, record.target)) { report.add(f"{label} {PathTools.basename(record.path)}: link removed, the library no longer offers it"); }
-        }
-        manifest.replace("link", kind.id, links);
-        SemuModTitleSettings.write(plan, kind, stateRoot, titles, scale, manifest, report);
-    }
+	class void reconcile(SemuPlan plan, SemuModKind kind, string stateRoot, bool off, int scale, SemuModManifest manifest, SemuModInstallReport report) {
+		string label = kind.emulator + " " + kind.id;
+		bool contained = !stateRoot.isEmpty() && SemuPaths.ownedPlace(stateRoot, kind.target) && !FileSystem.isSymlink(kind.target);
+		if (!contained || (!off && !SemuPaths.prepareDirectory(kind.target))) {
+			report.note(f"mods: {label} target {kind.target} is not a real folder in the emulator's state; left alone");
+			return;
+		}
+		Vector<SemuModRecord> links = [];
+		Vector<string> titles = [];
+		Vector<SemuModEntry> entries = [];
+		if (!off) { entries = SemuModLibrary.entries(plan, kind); }
+		for entry in entries {
+			if (!entry.problem.isEmpty()) {
+				report.add(f"{label} {entry.relative}: {entry.problem}");
+				continue;
+			}
+			string path = SemuModInstaller.linkPath(kind.target, entry.linkRelative);
+			string outcome = SemuModInstaller.place(stateRoot, path, entry.source, manifest.ownsLink(stateRoot, path));
+			report.add(f"{label} {entry.relative}: {outcome}");
+			if (!outcome.startsWith("installed")) { continue; }
+			links.push(SemuModRecord("link", kind.id, path, FileSystem.readLink(path)));
+			if (!titles.contains(entry.title())) { titles.push(entry.title()); }
+		}
+		for record in manifest.of("link", kind.id) {
+			bool kept = false;
+			for link in links { if (link.path == record.path) { kept = true; } }
+			if (!kept && SemuPaths.removeOwnedLink(stateRoot, record.path, record.target)) { report.add(f"{label} {PathTools.basename(record.path)}: link removed, the library no longer offers it"); }
+		}
+		manifest.replace("link", kind.id, links);
+		SemuModTitleSettings.write(plan, kind, stateRoot, titles, scale, manifest, report);
+	}
 }

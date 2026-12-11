@@ -8,6 +8,9 @@ name = "semu"
 [dependencies]
 Steam = { path = "build/steam-cli" }
 
+[[native.include-directories]]
+path = "src/launch"
+
 # The kernel input codes are macros, so every module that names one declares
 # the binding here.
 
@@ -300,3 +303,81 @@ symbols = [
 	"KEY_RIGHTSHIFT",
 	"KEY_S"
 ]
+
+# -----------------------------------------------------------------------------
+# Declarative Workspace, Build Targets, Quality Gates, and Tasks (`btrc-build`)
+# -----------------------------------------------------------------------------
+
+[workspace]
+members = ["src/renderer", "src/renderer/loader", "src/renderer/retroarch"]
+build_dir = "build"
+
+[defaults]
+strict_imports = true
+module_units = false
+jobs = "auto"
+target = "host"
+
+[bin.semu]
+entry = "src/semu.btrc"
+
+[bin.semu-ui]
+entry = "src/ui/Main.btrc"
+
+[tests.ui]
+glob = "tests/ui/Test*.btrc"
+timeout_seconds = 120
+
+[tests.ui-audit]
+run = "semu-ui"
+args = ["--audit"]
+timeout_seconds = 60
+
+[checks]
+format = true
+pure_btrc = true
+max_class_loc = 2000
+warn_class_loc = 500
+pure_roots = ["src", "tests"]
+# Legacy C-ABI `--no-stdlib` renderer, Wave-2-pending OS supervisor/rename shims, and
+# C-struct contract/visual test suites are explicitly scoped here so `src/ui/`, `tests/ui/`,
+# `src/cache/`, `src/cli.btrc`, `src/model.btrc`, `src/resolve.btrc`, `src/check*.btrc`,
+# and all pure emitter/mods/steam modules stay strictly pure BTRC.
+pure_allow_paths = [
+	"src/renderer/",
+	"src/launch/",
+	"src/bezel/editor.btrc",
+	"src/emit/composed_scale.btrc",
+	"src/emit/render_choices.btrc",
+	"src/emit/render_variants.btrc",
+	"src/emit/rendering.btrc",
+	"src/emit/settings_ui.btrc",
+	"src/lib/paths.btrc",
+	"src/migrate.btrc",
+	"src/mods/migrate.btrc",
+	"src/mods/move.btrc",
+	"src/steam/shortcuts.btrc",
+	"tests/contracts/",
+	"tests/integration/",
+	"tests/visual/",
+]
+
+[task.ui-audit]
+description = "Audit ui/semu.ui.toml and ui/library.ui.toml across all 7 canonical screen profiles and modals"
+cmd = ["/bin/sh", "-c", "build/tools/btrc-ui-preview ui/semu.ui.toml --audit && build/tools/btrc-ui-preview ui/library.ui.toml --audit"]
+
+[task.repo-check]
+description = "Verify repository content policy (no unreviewed media, keys, or generated payloads)"
+cmd = ["tests/integration/repository-content.sh"]
+
+[task.contracts]
+description = "Run all host contract checks against the real config tree"
+cmd = ["make", "test"]
+
+[task.nix-build]
+description = "Build semu-renderer and semu-cli Nix packages"
+cmd = ["nix", "build", "--no-warn-dirty", "--no-link", ".#semu-renderer", ".#semu-cli"]
+
+[task.nix-check]
+description = "Run every Nix flake check for the host system"
+cmd = ["nix", "flake", "check", "--no-warn-dirty"]

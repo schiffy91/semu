@@ -11,7 +11,7 @@ forAllSystems (system:
       name = "semu-contracts";
       src = lib.fileset.toSource {
         root = repositoryRoot;
-        fileset = lib.fileset.unions [ ../../../btrc.toml ../../../btrc.lock ../../../input_codes_abi.h ../../../PLAN.md ../../../README.md ../../../.github ../../../src ../../../tests ../../../config ../../../packaging ];  # the specs read the plan's Status block, the publishing workflows and README, the ES-DE patch and package, the Deck scripts' plan and display rule, and the integration and visual harnesses' own text
+        fileset = lib.fileset.unions [ ../../../btrc.toml ../../../btrc.lock ../../../input_codes_abi.h ../../../Makefile ../../../PLAN.md ../../../README.md ../../../.github ../../../src ../../../tests ../../../config ../../../ui ../../../packaging ];  # the specs read the plan's Status block, the publishing workflows and README, the ES-DE patch and package, the Deck scripts' plan and display rule, the adaptive .ui.toml manifests, and the integration and visual harnesses' own text
       };
       nativeBuildInputs = [ packages.btrcpy ];
       SEMU_BEZEL_TREE = "${packages.bezel-tree}/share/semu/bezel/shaders";  # the placement and layer contracts run from pinned inputs
@@ -20,7 +20,10 @@ forAllSystems (system:
         export HOME="$TMPDIR"  # btrcpy writes its cache under $HOME
         mkdir -p build
         ln -s ${steamPackage} build/steam-cli  # where btrc.toml names the Steam package
+        cp btrc.toml btrc.toml.orig
+        awk '/^\[(workspace|defaults|bin(\.|\])|tests(\.|\])|checks(\.|\])|task(\.|\])).*$/ { skip=1; next } /^\[/ { skip=0 } !skip { print }' btrc.toml.orig > btrc.toml
         btrcpy tests/contracts/main.btrc -o contracts.c --strict-imports --no-cache
+        mv btrc.toml.orig btrc.toml
         $CC contracts.c -std=c11 -O1 -Isrc/launch -o contracts -lm
       '';
       installPhase = ''

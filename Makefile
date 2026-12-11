@@ -1,30 +1,31 @@
 SHELL := /bin/sh
-BTRC ?= $(shell command -v btrcpy 2>/dev/null || echo "nix run --no-warn-dirty .\#btrcpy --")
+BTRC ?= $(shell command -v btrcc 2>/dev/null || command -v btrcpy 2>/dev/null || echo "nix run --no-warn-dirty .\#btrcpy --")
+BTRC_BUILD ?= $(shell command -v btrc-build 2>/dev/null || echo "$(CURDIR)/$(BUILD)/tools/btrc-build")
+BTRC_UI_PREVIEW ?= $(shell command -v btrc-ui-preview 2>/dev/null || echo "$(CURDIR)/$(BUILD)/tools/btrc-ui-preview")
+BTRC_FORMAT ?= $(shell command -v btrc-format 2>/dev/null || echo "btrc-format")
 CC ?= cc
-CFLAGS ?= -std=c11 -O1 -Wno-unknown-warning-option -Wno-incompatible-pointer-types-discards-qualifiers -Wno-discarded-qualifiers  # BTRC passes volatile error slots
+CFLAGS ?= -std=c11 -O1 -Wno-unknown-warning-option -Wno-incompatible-pointer-types-discards-qualifiers -Wno-discarded-qualifiers
 INCLUDES := -I"$(CURDIR)/src/launch"
 LIBS ?= -lm
 TRANSPILE := $(BTRC) --strict-imports --no-cache
 
 BUILD := build
 SOURCES := $(shell find src tests/contracts \( -name '*.btrc' -o -name '*.h' \) | sort)
-CONFIG := $(shell find config -type f | sort)
+RENDERER_SOURCES := $(shell find src/renderer \( -name '*.btrc' -o -name '*.h' \) | sort)
 SEMU_BIN := $(BUILD)/semu
 CONTRACTS_BIN := $(BUILD)/contracts
+STEAM_PACKAGE := $(BUILD)/steam-cli
+BEZEL_TREE := $(BUILD)/bezel-tree
 TARGET ?= linux-desktop
 ASSET_ROOT ?= $(BUILD)/nix/result
 PORT ?= 8080
-CACHE_DIR ?= $(HOME)/.cache/nix-cache  # shared with the other repositories on this host
+CACHE_DIR ?= $(HOME)/.cache/nix-cache
 
-.PHONY: all build test repository-check bezel-tree render-host configs nix nix-check nix-eval prepare doctor cache cache-all cache-serve clean help
+.PHONY: all build ui-build ui-test ui-audit check format test repository-check bezel-tree render-host configs nix nix-check nix-eval prepare doctor cache cache-all cache-serve clean help
 
 all: build ## Build the semu CLI
 
 build: $(SEMU_BIN)
-
-# Steam's shortcut file is the Steam package of schiffy91/steam-cli. btrc.toml names it at build/steam-cli:
-# a Nix build places it there, and here it is linked there from the steam-cli this repository's lock names.
-STEAM_PACKAGE := $(BUILD)/steam-cli
 
 $(STEAM_PACKAGE): flake.lock
 	@mkdir -p "$(BUILD)"
@@ -44,7 +45,21 @@ $(BUILD)/contracts.c: $(SOURCES) | $(STEAM_PACKAGE)
 $(CONTRACTS_BIN): $(BUILD)/contracts.c
 	$(CC) $(CFLAGS) $(INCLUDES) "$(CURDIR)/$<" -o "$(CURDIR)/$@" $(LIBS)
 
-BEZEL_TREE := $(BUILD)/bezel-tree
+ui-build: | $(STEAM_PACKAGE) ## Build declarative .ui.toml shell via btrc-build
+	"$(BTRC_BUILD)" build semu-ui
+
+ui-test: | $(STEAM_PACKAGE) ## Run adaptive UI and gesture verification via btrc-build
+	"$(BTRC_BUILD)" test ui ui-audit
+
+ui-audit: ## Audit ui/semu.ui.toml and ui/library.ui.toml across all 7 canonical screen profiles
+	"$(BTRC_UI_PREVIEW)" ui/semu.ui.toml --audit
+	"$(BTRC_UI_PREVIEW)" ui/library.ui.toml --audit
+
+check: ## Run pure-BTRC, class-LOC (<=2000, warn>500), and format gates via btrc-build
+	"$(BTRC_BUILD)" check
+
+format: ## Format all .btrc sources in place
+	"$(BTRC_FORMAT)" write src tests
 
 bezel-tree: ## Link the pinned Mega Bezel tree (slang shaders and packs) at build/bezel-tree
 	@mkdir -p "$(BUILD)"
@@ -59,8 +74,6 @@ test: $(CONTRACTS_BIN) bezel-tree repository-check ## Run the contract tests aga
 configs: $(SEMU_BIN) ## Emit ES-DE documents and emulator profiles for TARGET
 	"$(CURDIR)/$(SEMU_BIN)" build configs --target "$(TARGET)" --project "$(CURDIR)" \
 		--asset-root "$(abspath $(ASSET_ROOT))" --output "$(CURDIR)/$(BUILD)/targets/$(TARGET)"
-
-RENDERER_SOURCES := $(shell find src/renderer \( -name '*.btrc' -o -name '*.h' \) | sort)
 
 render-host: $(BUILD)/render-host ## The real renderer offscreen on macOS for tests/visual/render.sh
 
@@ -96,9 +109,9 @@ cache: ## Build this host's .github/ci/targets.nix attrs, sign them, and add the
 cache-all: ## The same for the whole product (the composed bundle and the Deck release)
 	packaging/cache/publish.sh --all
 
-cache-serve: ## Serve build/cache over HTTP for the other machines (PORT=8080)
+cache-serve: $(SEMU_BIN) ## Serve build/cache over HTTP for the other machines (PORT=8080)
 	@printf 'serving %s on port %s; substituter: http://%s.local:%s\n' "$(CACHE_DIR)" "$(PORT)" "$$(hostname)" "$(PORT)"
-	@python3 -m http.server "$(PORT)" --directory "$(CACHE_DIR)"
+	@"$(CURDIR)/$(SEMU_BIN)" cache serve --port "$(PORT)" --dir "$(CACHE_DIR)"
 
 clean:
 	rm -rf "$(BUILD)"

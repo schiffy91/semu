@@ -1,0 +1,100 @@
+// Pure-BTRC static HTTP file server for the local Nix binary cache (`semu cache serve`).
+// Replaces `python3 -m http.server` in Makefile with zero external runtime dependencies.
+
+import Library.System.Terminal.Console;
+import Library.System.FileSystem;
+import Library.Net.HTTP;
+
+import ../lib/paths.btrc;
+
+class SemuCacheServer {
+	public string rootDir;
+	public int port;
+	public bool bindAny;
+
+	public SemuCacheServer(string rootDir, int port) {
+		self.rootDir = SemuPaths.normalize(FileSystem.absolutePath(rootDir));
+		self.port = port;
+		self.bindAny = true;
+	}
+
+	class string contentType(string filePath) {
+		string lower = filePath.toLower();
+		if (lower.endsWith(".narinfo")) { return "text/x-nix-narinfo; charset=utf-8"; }
+		if (PathTools.basename(lower) == "nix-cache-info") { return "text/x-nix-cache-info; charset=utf-8"; }
+		if (lower.endsWith(".nar.xz")) { return "application/x-xz"; }
+		if (lower.endsWith(".nar.zst")) { return "application/zstd"; }
+		if (lower.endsWith(".nar")) { return "application/x-nix-archive"; }
+		if (lower.endsWith(".json") || lower.endsWith(".ls")) { return "application/json; charset=utf-8"; }
+		if (lower.endsWith(".html") || lower.endsWith(".htm")) { return "text/html; charset=utf-8"; }
+		if (lower.endsWith(".css")) { return "text/css; charset=utf-8"; }
+		if (lower.endsWith(".js")) { return "application/javascript; charset=utf-8"; }
+		if (lower.endsWith(".png")) { return "image/png"; }
+		if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) { return "image/jpeg"; }
+		if (lower.endsWith(".txt") || lower.endsWith(".log")) { return "text/plain; charset=utf-8"; }
+		return "application/octet-stream";
+	}
+
+	class bool hasTraversal(string decodedPath) {
+		if (decodedPath.contains("\\")) { return true; }
+		for segment in Strings.split(decodedPath, "/") {
+			if (segment == "..") { return true; }
+		}
+		return false;
+	}
+
+	public string resolveFile(string rawPath) {  // empty string when outside rootDir or missing
+		string decoded = HTTPUrl.decode(rawPath);
+		if (decoded.isEmpty() || !decoded.startsWith("/") || SemuCacheServer.hasTraversal(decoded)) { return ""; }
+		string relative = decoded.substring(1, decoded.length - 1);
+		while (relative.startsWith("/")) { relative = relative.substring(1, relative.length - 1); }
+		string candidate = relative.isEmpty() ? self.rootDir : PathTools.join(self.rootDir, relative);
+		if (FileSystem.isDir(candidate)) { candidate = PathTools.join(candidate, "index.html"); }
+		return SemuPaths.fileInside(self.rootDir, candidate) ? candidate : "";
+	}
+
+	public HTTPResponse route(HTTPRequest request) {
+		if (!request.valid) { return HTTPResponse.error(400, request.error); }
+		if (request.method != "GET" && request.method != "HEAD") {
+			return HTTPResponse.error(405, "Method Not Allowed");
+		}
+		string decoded = HTTPUrl.decode(request.path);
+		if (decoded.isEmpty() || !decoded.startsWith("/") || SemuCacheServer.hasTraversal(decoded)) {
+			return HTTPResponse.error(403, "Forbidden");
+		}
+		string file = self.resolveFile(request.path);
+		if (file.isEmpty()) { return HTTPResponse.notFound(); }
+		string mime = SemuCacheServer.contentType(file);
+		if (request.method == "HEAD") { return HTTPResponse(200, mime, ""); }
+		Bytes data = SemuPaths.readBytes(file);
+		return HTTPResponse.bytes(200, mime, data);
+	}
+
+	public int serve() {
+		if (self.port <= 0 || self.port > 65535) {
+			Console.error(f"semu cache serve: invalid port {self.port}");
+			return 64;
+		}
+		if (!FileSystem.isDir(self.rootDir)) {
+			Console.error("semu cache serve: directory does not exist: " + self.rootDir);
+			return 1;
+		}
+		HTTPServer server = HTTPServer(self.port);
+		server.bindAny = self.bindAny;
+		server.timeoutSecs = 30;
+		if (!server.start()) {
+			Console.error(f"semu cache serve: cannot listen on port {self.port}");
+			return 1;
+		}
+		Console.log(f"semu cache serve: listening on port {self.port} for {self.rootDir} (Ctrl-C stops)");
+		while (true) {
+			int connection = server.acceptConn();
+			if (connection < 0) { continue; }
+			HTTPRequest request = server.readRequest(connection);
+			HTTPResponse response = self.route(request);
+			server.respond(connection, response);
+			server.closeConn(connection);
+		}
+		return 0;
+	}
+}

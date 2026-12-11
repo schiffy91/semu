@@ -5,7 +5,10 @@ let
   repositoryRoot = ../..;
   runtimeSource = lib.fileset.toSource {
     root = repositoryRoot;
-    fileset = repositoryRoot + "/config";
+    fileset = lib.fileset.unions [
+      (repositoryRoot + "/config")
+      (repositoryRoot + "/ui")
+    ];
   };
 in
 stdenvNoCC.mkDerivation {
@@ -17,6 +20,7 @@ stdenvNoCC.mkDerivation {
   installPhase = ''
     mkdir -p "$out/share/semu"
     cp -r config "$out/share/semu/config"
+    cp -r ui "$out/share/semu/ui"
   '';
 
   meta = {

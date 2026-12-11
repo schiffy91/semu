@@ -2,18 +2,18 @@
 // the owner should hear about. Mods never stop a launch.
 
 class SemuModInstallReport {
-    public Vector<string> lines;  // e.g. "<emulator> <kind> <entry>: installed"
-    public string notice;
+	public Vector<string> lines;  // e.g. "<emulator> <kind> <entry>: installed"
+	public string notice;
 
-    public SemuModInstallReport() {
-        self.lines = [];
-        self.notice = "";
-    }
+	public SemuModInstallReport() {
+		self.lines = [];
+		self.notice = "";
+	}
 
-    public void add(string line) { self.lines.push(line); }
+	public void add(string line) { self.lines.push(line); }
 
-    public void note(string message) {  // reported in the launch notice and the lines
-        self.lines.push(message);
-        self.notice = self.notice.isEmpty() ? message : self.notice + "; " + message;
-    }
+	public void note(string message) {  // reported in the launch notice and the lines
+		self.lines.push(message);
+		self.notice = self.notice.isEmpty() ? message : self.notice + "; " + message;
+	}
 }

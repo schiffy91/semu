@@ -114,8 +114,8 @@
     "doc": "Cemu 2.6 has no save states (profile.json actions.unsupported)."
   },
   "menu": {
-    "pause": "none",
-    "doc": "Cemu declares no pause action, so the Semu menu draws over the running game; on Linux it holds the pad while it is open, so the game sees none of the menu's input."
+    "pause": "signal",
+    "doc": "Cemu 2.6 has no native pause hotkey, so opening or closing the Semu menu pauses and resumes the emulator process group via SIGSTOP/SIGCONT (resuming before quit/stop), and on Linux it holds the pad while it is open, so the game sees none of the menu's input."
   },
   "players": {
     "max": 4,

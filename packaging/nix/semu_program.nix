@@ -40,7 +40,10 @@ stdenv.mkDerivation {
     export HOME="$TMPDIR"  # btrcpy writes its cache under $HOME
     mkdir -p build
     ln -s ${steamPackage} build/steam-cli  # where btrc.toml names the Steam package
+    cp btrc.toml btrc.toml.orig
+    awk '/^\[(workspace|defaults|bin(\.|\])|tests(\.|\])|checks(\.|\])|task(\.|\])).*$/ { skip=1; next } /^\[/ { skip=0 } !skip { print }' btrc.toml.orig > btrc.toml
     btrcpy src/semu.btrc -o semu.c --strict-imports --no-cache
+    mv btrc.toml.orig btrc.toml
     $CC semu.c -std=c11 -O2 -Isrc/launch ${xcbDefines} -o semu-btrc -lm
   '';
 

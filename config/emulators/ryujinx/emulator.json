@@ -3,6 +3,7 @@
   "name": "Ryujinx",
   "input": {
     "actions": [
+      "ui.pause",
       "app.quit"
     ]
   },
@@ -259,8 +260,8 @@
     "doc": "Ryujinx has no save states."
   },
   "menu": {
-    "pause": "none",
-    "doc": "Ryujinx declares no pause action, so the Semu menu draws over the running game; on Linux it holds the pad while it is open, so the game sees none of the menu's input."
+    "pause": "emulator",
+    "doc": "Opening or closing the Semu menu dispatches ui.pause (Ryujinx hotkeys.pause, F5) so Ryujinx pauses emulation while the menu is open, and on Linux it holds the pad while it is open (EVIOCGRAB once every pad is at rest, released after the closing press), so the game sees none of the menu's input."
   },
   "players": {
     "max": 4,
