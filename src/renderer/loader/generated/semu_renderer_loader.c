@@ -39,12 +39,18 @@ typedef struct {
     int arc_stripe;
     void* arc_deferred_head;
     void* arc_deferred_tail;
+    void* arc_incoming_free;
+    int arc_incoming_free_count;
     void (*abandon_drain_callback)(void);
     void** abandon_queue;
     int abandon_count;
     int abandon_cap;
 } __btrc_tls_record;
+#ifdef BTRC_SINGLE_THREADED
+static __btrc_tls_record __btrc_tls;
+#else
 static _Thread_local __btrc_tls_record __btrc_tls;
+#endif
 
 static inline void __btrc_copy_error_message(
         char* destination, size_t capacity, const char* source) {
@@ -60,7 +66,17 @@ static inline void __btrc_copy_error_message(
 }
 
 /* Type-erased ARC metadata shared by ownership paths. */
+#ifdef BTRC_SINGLE_THREADED
+typedef int __btrc_arc_count;
+#define __BTRC_ARC_AT(T) T
+#define __BTRC_AL(p, mo) (*(p))
+#define __BTRC_AS(p, v, mo) ((void)(*(p) = (v)))
+#else
 typedef _Atomic int __btrc_arc_count;
+#define __BTRC_ARC_AT(T) _Atomic(T)
+#define __BTRC_AL(p, mo) atomic_load_explicit((p), (mo))
+#define __BTRC_AS(p, v, mo) atomic_store_explicit((p), (v), (mo))
+#endif
 typedef struct __btrc_arc_type __btrc_arc_type;
 typedef struct __btrc_arc_incoming __btrc_arc_incoming;
 typedef enum {
@@ -72,15 +88,17 @@ typedef struct __btrc_arc_header {
     __btrc_arc_count rc;
     __btrc_arc_count edge_rc;
     /* One current incoming-edge owner, or self as a full-snapshot sentinel. */
-    _Atomic(void*) live_witness;
+    __BTRC_ARC_AT(void*) live_witness;
     const __btrc_arc_type* type;
     __btrc_arc_incoming* incoming;
     void* deferred_next;
     unsigned char suppress_hook;
-    _Atomic unsigned char in_suspects;
+    __BTRC_ARC_AT(unsigned char) in_suspects;
     /* Bit 15: per-object edge spinlock; bits 0..14: active witness-walk pins. */
-    _Atomic unsigned short pin_lock;
-    _Atomic int state;
+    __BTRC_ARC_AT(unsigned short) pin_lock;
+    __BTRC_ARC_AT(int) state;
+    __BTRC_ARC_AT(unsigned char) witness_root;
+    __BTRC_ARC_AT(unsigned long long) live_epoch;
 } __btrc_arc_header;
 struct __btrc_arc_incoming {
     void* owner;

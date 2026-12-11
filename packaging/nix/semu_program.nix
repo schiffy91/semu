@@ -16,11 +16,6 @@ let
       (repositoryRoot + "/tests/contracts/spec/input_devices.btrc")
       (repositoryRoot + "/tests/contracts/spec/menu_modal.btrc")
       (repositoryRoot + "/tests/contracts/spec/visual_cycle.btrc")
-      (repositoryRoot + "/tests/contracts/main.btrc")
-      (repositoryRoot + "/tests/contracts/spec/input_delivery.btrc")
-      (repositoryRoot + "/tests/contracts/spec/input_devices.btrc")
-      (repositoryRoot + "/tests/contracts/spec/menu_modal.btrc")
-      (repositoryRoot + "/tests/contracts/spec/visual_cycle.btrc")
     ];
   };
   # Linux: the supervisor's optional X key adapter dlopens libxcb from its store path, which also
@@ -40,10 +35,7 @@ stdenv.mkDerivation {
     export HOME="$TMPDIR"  # btrcpy writes its cache under $HOME
     mkdir -p build
     ln -s ${steamPackage} build/steam-cli  # where btrc.toml names the Steam package
-    cp btrc.toml btrc.toml.orig
-    awk '/^\[(workspace|defaults|bin(\.|\])|tests(\.|\])|checks(\.|\])|task(\.|\])).*$/ { skip=1; next } /^\[/ { skip=0 } !skip { print }' btrc.toml.orig > btrc.toml
     btrcpy src/semu.btrc -o semu.c --strict-imports --no-cache
-    mv btrc.toml.orig btrc.toml
     $CC semu.c -std=c11 -O2 -Isrc/launch ${xcbDefines} -o semu-btrc -lm
   '';
 
